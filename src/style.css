@@ -1221,3 +1221,29 @@ progress::-moz-progress-bar {
 .credencial-cacador h3 {
   margin: 0.35rem 0;
 }
+
+#manifestacao {
+  position: absolute;
+  z-index: 7;
+  top: 46%;
+  left: 50%;
+  width: min(86%, 460px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#manifestacao .toast {
+  padding: clamp(14px, 4vw, 26px);
+  border: 1px solid #aea3ff;
+  background: linear-gradient(125deg, #0e2038f5, #211747f5);
+  box-shadow: inset 0 0 30px #5362ed35, 0 0 32px #7455e786;
+  text-align: center;
+  animation: chegada-sistema 480ms ease-out both;
+}
+#manifestacao small { color: #bfb2ff; letter-spacing: .17em; }
+@keyframes chegada-sistema {
+  from { opacity: 0; transform: translateY(8px) scale(.96); clip-path: inset(44% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #manifestacao .toast { animation: none; }
+}

@@ -1,3 +1,4 @@
+import { migrarSistema } from "./system-state.js";
 import { rankElegivel } from "./rank.js";
 import {
   SLOTS,
@@ -177,6 +178,7 @@ export function migrar(dados) {
         )
         .slice(0, 12)
     : [];
+  s.sistema = migrarSistema(fonte.sistema);
   return s;
 }
 

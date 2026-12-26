@@ -561,3 +561,9 @@ Maelis orienta o acesso ao interior em Veyr. A identificação dos balcões é f
 A reputação individual é calculada a partir de Fendas, incursões e rupturas, mais o mérito obtido com contratos, operações e descobertas. O rank oficial é persistido separadamente do nível. No primeiro carregamento, personagens anteriores recebem o maior rank compatível com seus requisitos já alcançados. Avaliações futuras são registradas por Auren. Delegações antigas seguem seu prazo e recompensa originais. O registro de guilda e o recrutamento desta etapa pertencem à campanha local e usam NPCs.
 
 O Arquivo de Inteligência libera o contrato Ressonância da Cripta ao registrar coordenadas da fenda oculta ou uma assinatura inédita de operação. O mandato de guilda Selo do Reino Perdido usa o mapa existente, exige credencial de operações especiais e uma equipe, e concede uma recompensa diária própria.
+
+## 0.4 — O Despertar do Sistema
+
+A direção artística oficial combina cenários semirrealistas detalhados em 2.5D com personagens, NPCs e monstros em sprites LPC. A interface holográfica azul e roxa acompanha a atmosfera de fantasia sombria e a evolução sobrenatural. As próximas iterações trabalham com os assets disponíveis e refinam seus encaixes, animações, sombras, efeitos e variações.
+
+A auditoria encontrou três bases que serão ampliadas. O mural privado já reúne contratos, o jogo já separa mensagens pessoais dos comunicados da Associação e os mapas já comportam Fendas dinâmicas, uma passagem oculta e rupturas. O Sistema passa a reagir a eventos do jogo por meio dessas integrações. Nível, rank oficial, reputação, forja, proficiência de arma e campanha conservam estados próprios. A nova ressonância do Sistema e a prática de habilidades são registradas separadamente no save.
