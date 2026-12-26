@@ -185,6 +185,21 @@ const OFICIAIS = [
     "Pátio de Veyr",
     "Credencial de área restrita",
   ],
+  [
+    "ressonancia",
+    "Inteligência",
+    "Ressonância da Cripta",
+    "Feche a Cripta para medir a ressonância do selo",
+    0,
+    1,
+    10_800,
+    120,
+    12,
+    () => s.tot.por[0] ?? 0,
+    () => s.descobertas.some((id) => id === "portal" || id === "assinatura"),
+    "Cripta dos Esquecidos",
+    "Descoberta arquivada na Inteligência",
+  ],
 ];
 
 export function contratosOficiais(pai) {
@@ -206,6 +221,7 @@ export function contratosOficiais(pai) {
     local,
     requisitoEquipe,
   ] of OFICIAIS) {
+    if (id === "ressonancia" && !equipe()) continue;
     const item = el("article", "", grade);
     item.className = "atlas-info";
     el("small", `${grupo.toUpperCase()} · RANK ${RK[rank]}`, item);

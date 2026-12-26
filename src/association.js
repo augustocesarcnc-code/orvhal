@@ -139,6 +139,16 @@ export function telaInteligencia(pai) {
       : "Arquive uma descoberta de campo e solicite a credencial de Inteligência.",
   );
   const fontes = [
+    [
+      "portal",
+      "Coordenadas da fenda oculta do Bosque",
+      s.exploracao?.fendaOculta === true,
+    ],
+    [
+      "assinatura",
+      "Assinatura dimensional inédita",
+      s.relatorios.some((r) => r.descoberta && r.resultado === "Concluída"),
+    ],
     ["cripta", "Resíduo do selo da Cripta", s.tot.por[0] >= 1],
     ["ruptura", "Amostra de ruptura dimensional", s.rupturasContidas >= 1],
     ["campo", "Anomalia registrada em operação", s.operacoesConcluidas >= 1],
@@ -152,6 +162,9 @@ export function telaInteligencia(pai) {
         (s.descobertas ??= []).push(id);
         s.meritoAssociacao = (s.meritoAssociacao ?? 0) + 5;
         avisar("mundo", `Descoberta arquivada · ${titulo}`);
+        if (["portal", "assinatura"].includes(id)) {
+          avisar("mundo", "Novo contrato no mural · Ressonância da Cripta");
+        }
         feito();
       },
       pai,
