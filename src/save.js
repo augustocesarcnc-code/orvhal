@@ -44,10 +44,20 @@ export function migrar(dados) {
     cab: inteiro(fonte.cab, 0, 0, CAB.length - 1),
     cor: inteiro(fonte.cor, 0, 0, CORES.length - 1),
     pele: inteiro(fonte.pele, 0, 0, PELES.length - 1),
-    classe: Object.hasOwn(CLASSES, fonte.classe) ? fonte.classe : null,
+    classe:
+      fonte.classe === "berserker"
+        ? "guerreiro"
+        : Object.hasOwn(CLASSES, fonte.classe)
+          ? fonte.classe
+          : null,
     guilda: Object.hasOwn(GUILDAS, fonte.guilda) ? fonte.guilda : null,
     doado: contadores(fonte.doado, Object.keys(GUILDAS)),
     gemas: contadores(fonte.gemas, Object.keys(GEMAS)),
+    materiais: contadores(fonte.materiais, ["fragmento", "mana", "essencia"]),
+    comercio:
+      typeof fonte.comercio?.dia === "string"
+        ? { dia: fonte.comercio.dia, itens: registro(fonte.comercio.itens) }
+        : null,
     tot: {
       ...contadores(fonte.tot, ["k", "f"]),
       por: contadores(
@@ -57,14 +67,14 @@ export function migrar(dados) {
     },
     eq: { ...registro(fonte.eq) },
     bag: [],
-    cfg: { mus: 0.3, sfx: 0.5, tremor: 1, part: 1, num: 1, brilho: 1 },
+    cfg: { mus: 0.3, sfx: 0.5, tremor: 1, part: 1, num: 1, brilho: 1, aura: 1 },
     hab: {},
   };
   for (const chave of ["mus", "sfx"]) {
     const valor = fonte.cfg?.[chave];
     if (Number.isFinite(valor)) s.cfg[chave] = Math.max(0, Math.min(1, valor));
   }
-  for (const chave of ["tremor", "part", "num", "brilho"]) {
+  for (const chave of ["tremor", "part", "num", "brilho", "aura"]) {
     const valor = fonte.cfg?.[chave];
     if (typeof valor === "boolean" || valor === 0 || valor === 1)
       s.cfg[chave] = Number(valor);
@@ -98,7 +108,7 @@ export function migrar(dados) {
     ids.add(item.id);
     s.bag.push({
       ...item,
-      up: inteiro(item.up, 0, 0, 10),
+      up: inteiro(item.up, 0, 0, 15),
       g: Array.isArray(item.g)
         ? item.g.filter((g) => Object.hasOwn(GEMAS, g)).slice(0, 2)
         : [],

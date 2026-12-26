@@ -1,4 +1,4 @@
-import { val } from "./items.js";
+import { val, podeEquipar } from "./items.js";
 import { SLOTS } from "./catalogs.js";
 import { TOM, esp, tinta } from "./assets.js";
 import { s } from "./save.js";
@@ -7,9 +7,11 @@ import { cabelo, pele } from "./characters.js";
 const custo = (i) =>
   Math.round(30 * ((i.up || 0) + 1) * (i.t + 1) * (1 - bonusG("forja")));
 
-const corBrilho = (u) => (u > 6 ? "#ffd54a" : u > 3 ? "#c77dff" : "#5fe1ff");
+const corBrilho = (u) =>
+  u >= 15 ? "#ff515d" : u >= 13 ? "#ffd54a" : u >= 10 ? "#c77dff" : "#5fe1ff";
 
-const usa = (k) => s.bag.find((item) => item.id === s.eq[k]);
+const usa = (k) =>
+  s.bag.find((item) => item.id === s.eq[k] && podeEquipar(item));
 
 function bonus(slot) {
   const item = usa(slot);
@@ -32,6 +34,23 @@ function icone(i) {
     "width:48px;border:0;display:inline-block;vertical-align:middle;margin-right:8px";
   const x = c.getContext("2d");
   x.imageSmoothingEnabled = false;
+  if (i.armaTipo && ["arco", "cajado", "maça", "adaga"].includes(i.armaTipo)) {
+    x.strokeStyle = TOM[i.t] || "#bfd4ef";
+    x.lineWidth = 3;
+    x.beginPath();
+    if (i.armaTipo === "arco") {
+      x.moveTo(15, 6);
+      x.quadraticCurveTo(44, 22, 15, 42);
+      x.lineTo(15, 6);
+    } else {
+      x.moveTo(12, 38);
+      x.lineTo(33, i.armaTipo === "adaga" ? 16 : 8);
+      x.moveTo(27, 10);
+      x.lineTo(39, 13);
+    }
+    x.stroke();
+    return c;
+  }
   if (i.slot === "anel" || i.slot === "amuleto") {
     x.strokeStyle = TOM[i.t] || "#d5dbe2";
     x.lineWidth = 5;
@@ -80,7 +99,10 @@ function joias(k) {
 
 const camadas = () => {
   const e = usa("escudo"),
-    m = usa("arma") ? usa("arma").t : null,
+    m =
+      usa("arma") && !["arco", "cajado", "maça"].includes(usa("arma").armaTipo)
+        ? usa("arma").t
+        : null,
     p = (k) => (usa(k) ? [k + usa(k).t] : []);
   return [
     ...(e ? ["escudobg" + e.t] : []),
@@ -96,4 +118,6 @@ const camadas = () => {
     ...(m !== null ? [esp(m, "fg")] : []),
   ];
 };
+export const imbuicoes = (k) =>
+  Object.keys(SLOTS).filter((slot) => usa(slot)?.imbuido === k).length;
 export { SLOTS, custo, corBrilho, usa, bonus, icone, joias, camadas };

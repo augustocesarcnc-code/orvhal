@@ -1,0 +1,300 @@
+import { runtime } from "./runtime.js";
+import { s } from "./save.js";
+import { SLOTS, ARMAS, CLASSES } from "./catalogs.js";
+import { el, bt } from "./dom.js";
+import { menu, feito } from "./interface.js";
+import { icone, usa } from "./equipment.js";
+import { ganhar, nome, val } from "./items.js";
+import { MATERIAIS, alterarMaterial } from "./materiais.js";
+
+const CATEGORIAS = [
+  { id: "armas", titulo: "Armeiro", slots: ["arma", "escudo"] },
+  {
+    id: "armaduras",
+    titulo: "Armaduras",
+    slots: [
+      "elmo",
+      "peito",
+      "botas",
+      "pernas",
+      "capa",
+      "luvas",
+      "cinto",
+      "anel",
+      "amuleto",
+      "brinco",
+    ],
+  },
+  { id: "alquimia", titulo: "Alquimista" },
+  { id: "materiais", titulo: "Materiais" },
+];
+const PRODUTOS = [
+  ...CATEGORIAS.flatMap((c) =>
+    (c.slots ?? []).flatMap((slot) =>
+      [0, 1].map((t) => ({
+        id: slot + t,
+        cat: c.id,
+        slot,
+        t,
+        preco: t ? 150 : 40,
+        estoque: t ? 2 : 4,
+        nivel: t ? 3 : 1,
+      })),
+    ),
+  ),
+  ...Object.entries(ARMAS).map(([armaTipo, a]) => ({
+    id: armaTipo,
+    cat: "armas",
+    slot: "arma",
+    armaTipo,
+    t: 1,
+    preco: 135,
+    estoque: 2,
+    nivel: 3,
+    descricao: a.detalhe,
+  })),
+  {
+    id: "pocao",
+    cat: "alquimia",
+    titulo: "Poção de cura",
+    preco: 20,
+    estoque: 12,
+    nivel: 1,
+  },
+  ...[
+    "fragmento",
+    "mana",
+    "essencia",
+    "rubi",
+    "safira",
+    "esmeralda",
+    "topazio",
+  ].map((id, i) => ({
+    id,
+    cat: "materiais",
+    titulo: MATERIAIS[id],
+    preco: [12, 32, 58, 38, 38, 38, 38][i],
+    estoque: i < 3 ? 6 : 3,
+    nivel: 1,
+  })),
+];
+let categoria = "armas",
+  selecao = null,
+  pesquisa = "",
+  soDisponivel = false,
+  confirmacao = null;
+const vendavel = (i) => !i.protegido && s.eq[i.slot] !== i.id;
+const titulo = (p) => p.titulo ?? nome(p);
+const valorVenda = (i) => 15 * (i.t + 1) + 2 * (i.up || 0);
+const dia = () => new Date().toLocaleDateString("sv-SE");
+
+function estoque(p) {
+  return (
+    p.estoque - (s.comercio?.dia === dia() ? (s.comercio.itens[p.id] ?? 0) : 0)
+  );
+}
+function podeComprar(p) {
+  return s.ouro >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
+}
+function negociar() {
+  if (selecao.tipo === "venda") {
+    const i = s.bag.find((i) => i.id === selecao.id);
+    if (!i || !vendavel(i)) return;
+    s.bag = s.bag.filter((x) => x !== i);
+    s.ouro += valorVenda(i);
+  } else {
+    const p = PRODUTOS.find((p) => p.id === selecao.id);
+    if (!p || !podeComprar(p)) return;
+    if (s.comercio?.dia !== dia()) s.comercio = { dia: dia(), itens: {} };
+    s.comercio.itens[p.id] = (s.comercio.itens[p.id] ?? 0) + 1;
+    s.ouro -= p.preco;
+    if (p.slot) ganhar(p.slot, p.t, p.armaTipo);
+    else if (p.id === "pocao") s.pocoes++;
+    else alterarMaterial(p.id, 1);
+  }
+  confirmacao = null;
+  feito();
+}
+
+function imagem(p, pai) {
+  if (p.slot) pai.append(icone(p));
+  else {
+    const i = el(
+      "span",
+      p.id === "pocao" ? "✚" : p.id === "fragmento" ? "⬙" : "◆",
+      pai,
+    );
+    i.className = "insignia-produto";
+    i.setAttribute("aria-hidden", "true");
+  }
+}
+export function telaLoja(d) {
+  d.classList.add("mercado");
+  if (runtime.categoriaLoja) {
+    categoria = runtime.categoriaLoja;
+    runtime.categoriaLoja = null;
+    selecao = null;
+    confirmacao = null;
+  }
+  const guias = el("nav", "", d);
+  guias.className = "trilhas-tabs";
+  for (const c of [...CATEGORIAS, { id: "venda", titulo: "Venda" }]) {
+    const b = bt(
+      c.titulo,
+      () => {
+        categoria = c.id;
+        selecao = null;
+        pesquisa = "";
+        confirmacao = null;
+        menu();
+      },
+      guias,
+    );
+    if (categoria === c.id) b.classList.add("on");
+  }
+  const filtros = el("div", "", d);
+  filtros.className = "filtros";
+  const busca = el("input", "", filtros);
+  busca.type = "search";
+  busca.placeholder = "Buscar no catálogo";
+  busca.setAttribute("aria-label", busca.placeholder);
+  busca.value = pesquisa;
+  const filtro = bt(
+    "",
+    () => {
+      soDisponivel = !soDisponivel;
+      pintarGrade();
+    },
+    filtros,
+  );
+  el("strong", s.ouro + " ouro", filtros);
+  const corpo = el("div", "", d);
+  corpo.className = "balcao";
+  const grade = el("div", "", corpo);
+  grade.className = "itens";
+  const ficha = el("section", "", corpo);
+  ficha.className = "atlas-info";
+  function pintarGrade() {
+    grade.replaceChildren();
+    filtro.textContent = soDisponivel
+      ? "Somente disponíveis"
+      : "Todo o catálogo";
+    const vender = categoria === "venda";
+    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria);
+    for (const item of lista) {
+      const disponivel = vender ? vendavel(item) : podeComprar(item);
+      if (
+        (soDisponivel && !disponivel) ||
+        !titulo(item)
+          .toLocaleLowerCase("pt-BR")
+          .includes(pesquisa.trim().toLocaleLowerCase("pt-BR"))
+      )
+        continue;
+      const card = bt(
+        "",
+        () => {
+          selecao = { id: item.id, tipo: vender ? "venda" : "compra" };
+          confirmacao = null;
+          pintarFicha();
+        },
+        grade,
+      );
+      imagem(item, card);
+      el("strong", titulo(item), card);
+      el("small", (vender ? valorVenda(item) : item.preco) + " ouro", card);
+      el(
+        "small",
+        vender
+          ? disponivel
+            ? "Disponível para venda"
+            : "Protegido ou equipado"
+          : `${estoque(item)} disponíveis`,
+        card,
+      );
+    }
+    if (!grade.children.length) el("p", "Nenhuma peça encontrada.", grade);
+  }
+  function pintarFicha() {
+    ficha.replaceChildren();
+    const vender = selecao?.tipo === "venda";
+    const item = (vender ? s.bag : PRODUTOS).find((p) => p.id === selecao?.id);
+    if (!item) {
+      el("p", "Selecione um produto para examinar a peça.", ficha);
+      return;
+    }
+    imagem(item, ficha);
+    el("h3", titulo(item), ficha);
+    if (item.slot) {
+      el(
+        "small",
+        ["Comum", "Incomum", "Raro", "Mítico", "Celestial"][item.t],
+        ficha,
+      );
+      el("p", `+${val(item)} ${SLOTS[item.slot][1]}`, ficha);
+      if (item.armaTipo) {
+        el(
+          "small",
+          ARMAS[item.armaTipo].classes.map((c) => CLASSES[c][0]).join(" · "),
+          ficha,
+        );
+        el("p", item.descricao ?? ARMAS[item.armaTipo].detalhe, ficha);
+      }
+      const atual = usa(item.slot);
+      if (atual && atual !== item)
+        el(
+          "p",
+          `${val(item) - val(atual) >= 0 ? "+" : ""}${val(item) - val(atual)} em relação à peça equipada`,
+          ficha,
+        );
+    } else
+      el(
+        "p",
+        item.id === "pocao"
+          ? "Restaura até 60 de vida numa incursão."
+          : "Insumo utilizado na Forja de Veyr.",
+        ficha,
+      );
+    if (!vender)
+      el("p", `Requer nível ${item.nivel} · Estoque: ${estoque(item)}`, ficha);
+    const etiqueta = vender
+      ? `Vender por ${valorVenda(item)}`
+      : `Comprar por ${item.preco}`;
+    const acao = bt(
+      etiqueta,
+      () => {
+        confirmacao = item.id;
+        pintarFicha();
+      },
+      ficha,
+      vender ? !vendavel(item) : !podeComprar(item),
+    );
+    acao.className = "primario";
+    if (confirmacao === item.id) {
+      acao.hidden = true;
+      el(
+        "p",
+        `Confirmar ${vender ? "venda" : "compra"} de ${titulo(item)}?`,
+        ficha,
+      );
+      bt(
+        vender ? "Confirmar venda" : "Confirmar compra",
+        negociar,
+        ficha,
+      ).className = "primario";
+      bt(
+        "Cancelar",
+        () => {
+          confirmacao = null;
+          pintarFicha();
+        },
+        ficha,
+      );
+    }
+  }
+  busca.oninput = () => {
+    pesquisa = busca.value;
+    pintarGrade();
+  };
+  pintarGrade();
+  pintarFicha();
+}

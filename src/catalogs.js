@@ -23,14 +23,19 @@ const CLASSES = {
     "Mil cortes",
   ],
   mago: ["Mago", "habilidades 60% mais fortes", "#6fd8ff", "Tempestade"],
-  guardiao: ["Guardião", "+30% de vida e +6 de defesa", "#7dffa8", "Bastião"],
-  berserker: [
-    "Berserker",
-    "+30% de ataque, -15% de vida",
-    "#ff5a4a",
-    "Frenesi",
+  guardiao: ["Tanque", "+30% de vida e +6 de defesa", "#7dffa8", "Bastião"],
+  arqueiro: [
+    "Arqueiro",
+    "Disparo à distância e precisão",
+    "#64dbc5",
+    "Saraivada",
   ],
-  clerigo: ["Clérigo", "regenera vida e +10% de vida", "#fff2a8", "Julgamento"],
+  clerigo: [
+    "Curandeiro",
+    "regenera vida e +10% de vida",
+    "#fff2a8",
+    "Julgamento",
+  ],
 };
 
 const CAB = ["cabelo", "cab0", "cab1", "cab2", "cab3"],
@@ -69,3 +74,26 @@ const EXPS = [
 ];
 
 export { SLOTS, MAT, CLASSES, CAB, CORES, PELES, GUILDAS, GEMAS, EXPS };
+
+export const ARMAS = {
+  adaga: {
+    nome: "Adaga",
+    classes: ["assassino"],
+    detalhe: "Precisão e combate próximo.",
+  },
+  arco: {
+    nome: "Arco",
+    classes: ["arqueiro"],
+    detalhe: "Ataques à distância e mobilidade.",
+  },
+  cajado: {
+    nome: "Cajado",
+    classes: ["mago", "clerigo"],
+    detalhe: "Canalização mágica e suporte.",
+  },
+  maça: {
+    nome: "Maça",
+    classes: ["guardiao", "guerreiro"],
+    detalhe: "Frente de combate e controle.",
+  },
+};
