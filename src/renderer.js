@@ -1,3 +1,4 @@
+import { pintarAlvo } from "./treinamento.js";
 import {
   pintarAmbiente,
   pintarBau,
@@ -7,16 +8,16 @@ import {
 } from "./ambientes.js";
 import { pintarPortal } from "./portais.js";
 import { pintarExploracao, pintarNevoa } from "./expedicoes.js";
-import { pontosCripta, tesouro } from "./roteiro.js";
+import { pontosCripta, bauAtual, saidaAtual } from "./roteiro.js";
 import { ctx, brilho, forma } from "./canvas.js";
 import { s } from "./save.js";
 import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
 import { corClasse } from "./player.js";
 import { runtime } from "./runtime.js";
-import { NPCS } from "./npcs.js";
-import { TEMAS, fenda } from "./dungeons.js";
+import { NPCS, trajeNpc, perfilNpc } from "./npcs.js";
+import { RK, TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
-import { aliados, ALIADOS } from "./party.js";
+import { aliados } from "./party.js";
 import { VW, VH, W, H, fundo, cam, MATIZ } from "./maps.js";
 import { esp } from "./assets.js";
 import { boneco } from "./animation.js";
@@ -64,15 +65,16 @@ function desenhar(t) {
       brilho(ctx, x, y, 45 + Math.sin(t / 240 + x) * 3, "#f4a35429");
     if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, 0, t);
     if (runtime.criptaNova && runtime.saidaCripta)
-      pintarPortal(600, 141, 0.75, 1, t);
+      pintarPortal(saidaAtual().x, saidaAtual().y, 0.75, fenda + 1, t);
   }
   if (runtime.exploracao) pintarExploracao(t);
   if (runtime.criptaNova && runtime.onda >= 3 && !runtime.bauCripta)
-    pintarBau(tesouro.x, tesouro.y, t);
+    pintarBau(bauAtual().x, bauAtual().y, t);
   for (const ponto of pontosCripta())
     brilho(ctx, ponto.x, ponto.y, 22, ponto.cor + "4d");
   for (const a of [
     ...runtime.ms.flatMap((m) => m.areas || []),
+    ...(runtime.treino?.impacto ? [runtime.treino.impacto] : []),
     ...runtime.meteoros.map((q) => ({ ...q, r: 100 })),
   ]) {
     ctx.fillStyle = "#ff2d5544";
@@ -89,8 +91,8 @@ function desenhar(t) {
   runtime.brilhos = {};
   for (const k in SLOTS) {
     const i = usa(k);
-    if (i?.up) {
-      const u = [corBrilho(i.up), 4 + i.up * 1.6];
+    if (s.cfg.brilho && i?.up >= 7) {
+      const u = [corBrilho(i.up), 5 + (i.up - 7) * 1.2, i.up];
       if (k === "arma")
         for (const g of ["bg", "fg"]) runtime.brilhos[esp(i.t, g)] = u;
       else {
@@ -106,33 +108,13 @@ function desenhar(t) {
           pocao: "#ff5a78",
           item: "#6fe0ff",
           joia: "#e07bff",
+          material: "#7fbcff",
         }[d.tipo],
         y = d.y + Math.sin(t / 200 + d.x) * 2;
       brilho(ctx, d.x, y, d.tipo === "item" ? 26 : 14, c + "99");
       ctx.fillStyle = c;
       ctx.fillRect(d.x - 4, y - 4, 8, 8);
     }
-  {
-    const rk = meuRank();
-    if (rk > 0)
-      for (let i = 0; i < 10; i++) {
-        const a = (t / 600 + i / 10) % 1;
-        ctx.globalAlpha = (1 - a) * 0.7;
-        forma(
-          ctx,
-          [
-            [runtime.h.x - 14 + i * 3, runtime.h.y + 12],
-            [
-              runtime.h.x - 12 + i * 3 + Math.sin(t / 120 + i) * 3,
-              runtime.h.y + 4 - a * (22 + rk * 6),
-            ],
-            [runtime.h.x - 10 + i * 3, runtime.h.y + 12],
-          ],
-          CORR[rk],
-        );
-      }
-    ctx.globalAlpha = 1;
-  }
   const heroi = camadas(),
     companhia = aliados.map((a) => Object.assign(a, { aliado: 1 })),
     lista =
@@ -141,46 +123,38 @@ function desenhar(t) {
             ...NPCS.map((n) =>
               Object.assign(n, {
                 ang:
-                  Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 90
-                    ? Math.atan2(runtime.h.y - n.y, runtime.h.x - n.x)
-                    : Math.PI / 2,
+                  n.rota && n.anda
+                    ? n.ang
+                    : Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 90
+                      ? Math.atan2(runtime.h.y - n.y, runtime.h.x - n.x)
+                      : Math.PI / 2,
               }),
             ),
             runtime.h,
           ]
-        : [...runtime.ms, ...companhia, runtime.h];
+        : [...runtime.ms, ...(runtime.treino ? [] : companhia), runtime.h];
   if (arte) lista.push(...camadasFrente(lista));
   lista
     .sort((a, b) => a.y - b.y)
     .forEach((o) => {
+      if (o.treino) {
+        pintarAlvo(o);
+        return;
+      }
       if (o.pintar) {
         o.pintar();
         return;
       }
+      if (o === runtime.h || Number.isInteger(o.rank))
+        pintarAura(o, o === runtime.h ? meuRank() : o.rank, t);
       boneco(
         o,
+        o === runtime.h ? heroi : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
         o === runtime.h
-          ? heroi
-          : o.aliado
-            ? [
-                "corpo",
-                "calca",
-                ...(ALIADOS[o.n][0] === "camisa"
-                  ? ["camisa"]
-                  : [ALIADOS[o.n][0]]),
-                "cabeca",
-                ALIADOS[o.n][1],
-                "steelfg",
-              ]
-            : o.p
-              ? [
-                  "corpo",
-                  "calca",
-                  o.p === "portal" ? "peito" : "camisa",
-                  "cabeca",
-                  "cabelo",
-                ]
-              : inimigo(o),
+          ? { maça: "martelo", arco: "arco", cajado: "cajado" }[
+              usa("arma")?.armaTipo
+            ]
+          : (o.utensilio ?? (o.aliado ? perfilNpc(o.n)?.utensilio : null)),
       );
     });
   ctx.textAlign = "center";
@@ -189,15 +163,25 @@ function desenhar(t) {
   ctx.fillText(s.nome || "", runtime.h.x, runtime.h.y - 40);
   if (runtime.local !== "cidade") {
     ctx.fillStyle = "#d9a6ff";
-    for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
+    if (!runtime.treino)
+      for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
   }
   if (runtime.local === "cidade")
     for (const n of NPCS) {
       ctx.fillStyle = "#9fe4ff";
-      ctx.fillText(n.n, n.x, n.y - 40);
+      ctx.fillText(
+        n.n + (Number.isInteger(n.rank) ? " · " + RK[n.rank] : ""),
+        n.x,
+        n.y - 40,
+      );
     }
   else {
     for (const o of runtime.ms) {
+      if (o.treino) {
+        ctx.fillStyle = "#c7daeb";
+        ctx.fillText(o.nome, o.x, o.y - 48);
+        continue;
+      }
       barra(
         o.x - 16 * o.esc,
         o.y - 44 * o.esc,
@@ -255,7 +239,7 @@ function desenhar(t) {
     g.addColorStop(1, cid ? "#05061acc" : "#02010aa8");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, VW, VH);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; s.cfg.part && i < 5; i++) {
       const x = ((i * 190 + t / (40 + i * 7)) % (VW + 300)) - 150,
         y = 60 + ((i * 137) % VH);
       brilho(
@@ -327,6 +311,21 @@ function desenhar(t) {
     5,
   );
   ctx.textAlign = "start";
+}
+
+function pintarAura(o, rank, t) {
+  if (!s.cfg.aura || !s.cfg.part) return;
+  const intensidade = 6 + rank * 2;
+  const altura = 15 + rank * 5;
+  ctx.save();
+  ctx.fillStyle = CORR[rank];
+  for (let i = 0; i < intensidade; i++) {
+    const p = (t / (720 - rank * 38) + i / intensidade) % 1;
+    const x = o.x + Math.sin(i * 1.92 + t / 930) * (14 + rank);
+    ctx.globalAlpha = (1 - p) * (0.3 + rank * 0.055);
+    ctx.fillRect(x, o.y + 9 - p * altura, rank > 3 ? 2 : 1, rank > 4 ? 3 : 2);
+  }
+  ctx.restore();
 }
 
 function efeitosDesenhar() {

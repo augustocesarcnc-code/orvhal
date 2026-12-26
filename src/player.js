@@ -1,6 +1,6 @@
 import { s } from "./save.js";
 import { CLASSES } from "./characters.js";
-import { bonus, joias } from "./equipment.js";
+import { bonus, joias, imbuicoes } from "./equipment.js";
 import { runtime } from "./runtime.js";
 import { poder } from "./progression.js";
 const cls = (k) => s.classe === k,
@@ -25,10 +25,16 @@ const vidaMax = () =>
   ataque = () =>
     Math.round(
       (1 + joias("rubi") * 0.04) *
-        (12 + s.forca * 3 + bonus("arma") + bonus("anel") + bonus("luvas")) *
+        (12 +
+          2 * Math.min(3, imbuicoes("brasa")) +
+          s.forca * 3 +
+          bonus("arma") +
+          bonus("anel") +
+          bonus("luvas")) *
         (cls("guerreiro") ? 1.2 : cls("berserker") ? 1.3 : 1),
     ),
   defesa0 = () =>
+    2 * Math.min(3, imbuicoes("guarda")) +
     bonus("elmo") +
     bonus("peito") +
     bonus("pernas") +

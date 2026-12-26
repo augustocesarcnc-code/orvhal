@@ -17,7 +17,8 @@ const nome = (i) =>
   (i.up ? " +" + i.up : "");
 
 export const podeEquipar = (i, classe = s.classe) =>
-  !ARMAS[i.armaTipo] || ARMAS[i.armaTipo].classes.includes(classe);
+  !Object.hasOwn(ARMAS, i.armaTipo) ||
+  ARMAS[i.armaTipo].classes.includes(classe);
 
 function ganhar(slot, t, armaTipo) {
   const i = { id: Date.now() + slot + Math.random(), slot, t };

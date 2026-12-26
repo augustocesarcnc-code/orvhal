@@ -57,11 +57,11 @@ function quadro(nome, col, lin, x, y, esc, lado) {
     );
 }
 
-function boneco(o, partes) {
+function boneco(o, partes, utensilio) {
   const bate = o.golpe > 0,
     dur = o === runtime.h ? 0.42 : 0.6,
     col = bate
-      ? Math.min(5, Math.floor((1 - o.golpe / dur) * 6))
+      ? Math.max(0, Math.min(5, Math.floor((1 - o.golpe / dur) * 6)))
       : o.anda
         ? 1 + (Math.floor(o.anda * 11) % 8)
         : 0,
@@ -84,6 +84,52 @@ function boneco(o, partes) {
       ? u[1] * (1 + 0.35 * Math.sin(performance.now() / 200))
       : 0;
     quadro(p + (bate ? "_slash" : "_walk"), col, lin, o.x, o.y + resp, e, lado);
+    if (u?.[2] === 15 && s.cfg.part && /fg/.test(p)) {
+      ctx.save();
+      ctx.shadowBlur = 3;
+      ctx.shadowColor = "#ff4450";
+      const t = performance.now() / 135;
+      const ladoArma = lin === 1 ? -1 : 1;
+      ctx.fillStyle = "#ffac85";
+      for (let j = 0; j < 4; j++) {
+        const f = (t * 0.17 + j * 0.25) % 1;
+        ctx.globalAlpha = (1 - f) * 0.8;
+        ctx.fillRect(
+          o.x + ladoArma * (10 + Math.sin(j + t) * 6) * e,
+          o.y - (8 + f * 21) * e,
+          2,
+          2,
+        );
+      }
+      ctx.restore();
+    }
+  }
+  if (utensilio) {
+    ctx.save();
+    ctx.translate(o.x + (lin === 1 ? -10 : 10) * e, o.y - 13 * e + resp);
+    ctx.scale(e, e);
+    ctx.rotate(bate ? 0.55 : -0.18);
+    ctx.strokeStyle = utensilio === "martelo" ? "#866247" : "#c29358";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (utensilio === "arco") {
+      ctx.moveTo(0, -11);
+      ctx.quadraticCurveTo(12, 0, 0, 11);
+      ctx.stroke();
+      ctx.strokeStyle = "#cdd8d5";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(0, 11);
+      ctx.stroke();
+    } else {
+      ctx.moveTo(0, 11);
+      ctx.lineTo(0, -11);
+      ctx.stroke();
+      ctx.fillStyle = utensilio === "martelo" ? "#9ba9bd" : "#979bff";
+      ctx.fillRect(-3, -13, 7, 5);
+    }
+    ctx.restore();
   }
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 1;

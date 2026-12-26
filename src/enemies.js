@@ -5,7 +5,7 @@ import { texto } from "./effects.js";
 
 export function atualizarInimigos(dt) {
   for (const m of runtime.ms) {
-    if (m.vida <= 0) continue;
+    if (m.vida <= 0 || m.treino) continue;
     m.dor -= dt;
     if (m.nasce > 0) {
       m.nasce -= dt;

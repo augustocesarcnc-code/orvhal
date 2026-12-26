@@ -1,4 +1,4 @@
-import { val, nome } from "./items.js";
+import { val, nome, podeEquipar } from "./items.js";
 import { s } from "./save.js";
 import { SLOTS, usa, icone, camadas } from "./equipment.js";
 import { feito, menu } from "./interface.js";
@@ -6,40 +6,9 @@ import { el, bt } from "./dom.js";
 import { runtime } from "./runtime.js";
 import { somInterface } from "./audio.js";
 import { tinta } from "./assets.js";
-import { GEMAS } from "./progression.js";
+import { MATERIAIS, quantidade } from "./materiais.js";
 const RARO = ["#8a93a8", "#5fd08a", "#ffc93c", "#b47cff", "#6fe8ff"];
-
-function abaJoias(d) {
-  el(
-    "p",
-    "Joias: " +
-      Object.keys(GEMAS)
-        .map((k) => `${GEMAS[k][0]} ${s.gemas[k]}`)
-        .join(" · "),
-    d,
-  );
-  el("small", "Cada item aceita 2 joias. Os chefes deixam joias.", d);
-  for (const i of s.bag.filter((x) => s.eq[x.slot] === x.id)) {
-    const l = el("div", "", d);
-    el(
-      "span",
-      `${nome(i)} [${(i.g || []).map((g) => GEMAS[g][0]).join(", ") || "vazio"}] `,
-      l,
-    );
-    if ((i.g || []).length < 2)
-      for (const k in GEMAS)
-        if (s.gemas[k])
-          bt(
-            "+ " + GEMAS[k][0],
-            () => {
-              s.gemas[k]--;
-              i.g = [...(i.g || []), k];
-              feito();
-            },
-            l,
-          ).style.color = GEMAS[k][2];
-  }
-}
+let mostrarMateriais = false;
 function retrato(d) {
   const c = el("canvas", "", d);
   c.width = c.height = 64;
@@ -87,7 +56,25 @@ function mochila(d) {
   bolsa.className = "bolsa";
   const cab = el("div", "", bolsa);
   cab.className = "bolsa-cab";
-  el("h3", "Mochila", cab);
+  el("h3", mostrarMateriais ? "Materiais de aprimoramento" : "Mochila", cab);
+  bt(
+    mostrarMateriais ? "Equipamentos" : "Materiais",
+    () => {
+      mostrarMateriais = !mostrarMateriais;
+      menu();
+    },
+    cab,
+  );
+  if (mostrarMateriais) {
+    const lista = el("div", "", bolsa);
+    lista.className = "itens";
+    for (const [k, n] of Object.entries(MATERIAIS)) {
+      const card = el("article", "", lista);
+      el("strong", n, card);
+      el("p", quantidade(k), card);
+    }
+    return;
+  }
   el("small", `${s.bag.length} ${s.bag.length === 1 ? "peça" : "peças"}`, cab);
   const filtros = el("div", "", bolsa);
   filtros.className = "filtros";
@@ -153,7 +140,8 @@ function mochila(d) {
     return;
   }
   const equipado = usa(i.slot);
-  const on = equipado === i;
+  const on = s.eq[i.slot] === i.id;
+  const compativel = podeEquipar(i);
   const [, atributo] = SLOTS[i.slot];
   const preco = 15 * (i.t + 1);
   detalhe.append(icone(i));
@@ -171,7 +159,7 @@ function mochila(d) {
   const acoes = el("div", "", detalhe);
   acoes.className = "acoes-item";
   bt(
-    on ? "Tirar" : "Equipar",
+    on ? "Tirar" : compativel ? "Equipar" : "Classe incompatível",
     () => {
       if (on) delete s.eq[i.slot];
       else s.eq[i.slot] = i.id;
@@ -179,8 +167,17 @@ function mochila(d) {
       feito();
     },
     acoes,
+    !on && !compativel,
   ).className = "primario";
-  if (!on) {
+  bt(
+    i.protegido ? "Retirar proteção" : "Proteger peça",
+    () => {
+      i.protegido = !i.protegido;
+      feito();
+    },
+    acoes,
+  );
+  if (!on && !i.protegido) {
     const venda = bt(
       `Vender por ${preco}`,
       () => {
@@ -214,4 +211,4 @@ function mochila(d) {
   }
 }
 
-export { retrato, mochila, abaJoias };
+export { retrato, mochila };

@@ -1,3 +1,6 @@
+import { atualizarSistema } from "./sistema.js";
+import { atualizarIncursao } from "./incursoes.js";
+import { circularVeyr } from "./npcs.js";
 import { ativarAmbiente } from "./ambientes.js";
 import { tocarAmbiente } from "./portais.js";
 import { atualizarHUD } from "./visual.js";
@@ -16,6 +19,9 @@ function loop(t) {
   const dt = runtime.ant ? Math.min(0.05, (t - runtime.ant) / 1000) : 0;
   runtime.ant = t;
   passo(dt);
+  circularVeyr(dt);
+  atualizarIncursao(dt);
+  atualizarSistema(dt);
   tocarAmbiente(dt);
   barraViva();
   runtime.faixa.t -= dt;

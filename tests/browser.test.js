@@ -9,14 +9,11 @@ let browser;
 let url;
 
 before(async () => {
-  server = spawn("python3", [
-    "-u",
-    "-m",
-    "http.server",
-    "0",
-    "--bind",
-    "127.0.0.1",
-  ]);
+  server = spawn(
+    "python3",
+    ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1"],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  );
   url = await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.once("exit", (code) =>
@@ -273,7 +270,6 @@ test("janelas da 0.3 abrem e mantêm ações de mercado, inventário, atributos 
     Status: "Status",
     Despertar: "Despertar",
     Poderes: "Habilidades",
-    Joias: "Joias",
     Missões: "Missões diárias",
     Forja: "Forja",
     Guilda: "Guildas",
@@ -310,7 +306,10 @@ test("janelas da 0.3 abrem e mantêm ações de mercado, inventário, atributos 
   assert.equal((await ficha(page)).ouro, 135);
   await page.keyboard.press("Escape");
   await abrirJanela("Mercado");
-  await botao(page, "Poção: 20 de ouro").click();
+  await botao(page, "Alquimista").click();
+  await dialogo.getByRole("button", { name: /Poção de cura.*20 ouro/ }).click();
+  await botao(page, "Comprar por 20").click();
+  await botao(page, "Confirmar compra").click();
   assert.equal((await ficha(page)).pocoes, 3);
   await page.keyboard.press("Escape");
   await abrirJanela("Status");
@@ -410,4 +409,218 @@ test("Atlas abre o Bosque com névoa, coleta persistente, elite e retorno seguro
   assert.equal(save.tot.f, 0);
   assert.deepEqual(save.exploracao.marcos, ["monumento", "ervas", "bau"]);
   await botao(page, "Fendas").waitFor();
+});
+
+test("forja preserva a peça após falhas, garante proteção e persiste +15", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Nara",
+      lv: 20,
+      ouro: 90000,
+      materiais: { fragmento: 100, mana: 100, essencia: 100 },
+      gemas: { rubi: 50 },
+      bag: [{ id: "ferro", slot: "arma", t: 0, up: 14 }],
+      eq: { arma: "ferro" },
+    },
+  });
+  await botao(page, "Forja").waitFor();
+  const r = await page.evaluate(async () => {
+    const { s, salvar } = await import("/src/save.js");
+    const { aprimorar, planoDeForja } = await import("/src/forja.js");
+    const item = s.bag[0];
+    const chances = [planoDeForja(item).chance];
+    const resultados = [];
+    for (let i = 0; i < 5 && item.up < 15; i++) {
+      resultados.push(aprimorar(item, () => 0.999));
+      chances.push(planoDeForja(item).chance);
+    }
+    salvar();
+    return {
+      chances,
+      resultados,
+      up: item.up,
+      existe: s.eq.arma === item.id,
+      gemas: s.gemas.rubi,
+    };
+  });
+  assert.equal(r.resultados[0], false);
+  assert.equal(r.resultados.at(-1), true);
+  assert.ok(r.chances[1] > r.chances[0]);
+  assert.equal(r.up, 15);
+  assert.equal(r.existe, true);
+  assert.ok(r.gemas < 50);
+  await page.reload();
+  await botao(page, "Forja").click();
+  await page.getByText("Aprimoramento máximo.").waitFor();
+  await botao(page, "Reciclar").click();
+  assert.equal(await botao(page, "Reciclar equipamento").isDisabled(), true);
+  await page.keyboard.press("Escape");
+  await botao(page, "Mochila").click();
+  await botao(page, "Materiais").click();
+  await page.getByText("Rubi", { exact: true }).waitFor();
+});
+
+test("Associação detecta, recruta, convoca NPCs e paga a conclusão da incursão", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Nara",
+      lv: 22,
+      forca: 48,
+      vigor: 35,
+      agil: 12,
+      classe: "guerreiro",
+    },
+  });
+  await botao(page, "Fendas").click();
+  const avancar = (dt) =>
+    page.evaluate(
+      async (dt) => (await import("/src/incursoes.js")).atualizarIncursao(dt),
+      dt,
+    );
+  await avancar(3.1);
+  await avancar(5.1);
+  await botao(page, "Solicitar participação").click();
+  await avancar(5.1);
+  await page.getByText("Kael · Tanque · NPC", { exact: true }).waitFor();
+  await page.getByText("Élia · Curandeiro · NPC", { exact: true }).waitFor();
+  await botao(page, "Aceitar convocação").click();
+  await botao(page, "Fugir").waitFor();
+  await page.getByRole("button", { name: /Auto off/ }).click();
+  let terminou;
+  for (let i = 0; i < 300; i++) {
+    terminou = await page.evaluate(async () => {
+      const { runtime } = await import("/src/runtime.js");
+      window.avancarFrames(12);
+      return !runtime.ativo;
+    });
+    if (terminou) break;
+  }
+  assert.equal(terminou, true);
+  const x = await ficha(page);
+  assert.equal(x.incursao.fase, "concluida");
+  assert.equal(x.incursaoVitorias, 1);
+  assert.equal(x.tot.f, 1);
+  assert.equal(x.materiais.essencia, 1);
+  assert.equal(x.treinamento.proficiencia.guerreiro, 1);
+});
+
+test("ruptura abre uma defesa real em Veyr e paga contenção uma vez", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Nara", lv: 22, forca: 60, vigor: 30 },
+  });
+  await botao(page, "Fendas").click();
+  await page.evaluate(async () => {
+    const { atualizarIncursao } = await import("/src/incursoes.js");
+    for (const dt of [4, 6, 151, 23]) atualizarIncursao(dt);
+  });
+  await botao(page, "Responder à ruptura em Veyr").click();
+  await botao(page, "Fugir").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { ferir } = await import("/src/combat.js");
+    window.avancarFrames(28);
+    if (runtime.ms.length !== 4) throw Error("Invasores não apareceram");
+    for (const o of runtime.ms) ferir(o, o.vida);
+    window.avancarFrames(1);
+  });
+  await botao(page, "Fendas").waitFor();
+  const x = await ficha(page);
+  assert.equal(x.rupturasContidas, 1);
+  assert.equal(x.ouro, 90);
+  assert.equal(x.materiais.essencia, 2);
+});
+
+test("Salão de Treinamento mede DPS e não gera XP de combate", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Nara", lv: 8, xp: 75, classe: "arqueiro" },
+  });
+  await botao(page, "Fendas").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    Object.assign(runtime.h, { x: 845, y: 730 });
+    window.avancarFrames(1);
+  });
+  await botao(page, "E · Salão de Treinamento").click();
+  await botao(page, "Entrar no Salão de Treinamento").click();
+  await botao(page, "Fugir").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { ferir } = await import("/src/combat.js");
+    for (let i = 0; i < 8; i++) ferir(runtime.ms[0], 30);
+    runtime.treino.restante = 0.04;
+    window.avancarFrames(2);
+  });
+  const x = await ficha(page);
+  assert.equal(x.xp, 75);
+  assert.equal(x.treinamento.historico.at(-1).dps, 8);
+  assert.equal(x.treinamento.historico.at(-1).golpes, 8);
+});
+
+test("as dez Fendas carregam arte e piso navegável no ponto inicial", async (t) => {
+  const page = await abrir(t, { manual: true, save: { nome: "Nara", lv: 30 } });
+  await botao(page, "Fendas").waitFor();
+  const mapas = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { entrar, fim } = await import("/src/dungeons.js");
+    const { pisoLivre } = await import("/src/ambientes.js");
+    const mapas = [];
+    for (let i = 0; i < 10; i++) {
+      await entrar(i);
+      if (!runtime.ativo || !pisoLivre(runtime.h.x, runtime.h.y))
+        throw Error("Entrada inválida " + i);
+      mapas.push(runtime.arteCampo);
+      window.avancarFrames(1);
+      fim("Fim da inspeção");
+    }
+    return mapas;
+  });
+  assert.equal(new Set(mapas).size, 10);
+});
+
+test("o atlas abre as seis regiões de campo quando o rank permite", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Nara",
+      lv: 70,
+      forca: 18,
+      vigor: 14,
+      bag: [{ id: "prova", slot: "arma", t: 4, up: 10 }],
+      tot: {
+        k: 9200,
+        f: 245,
+        por: { 0: 25, 1: 25, 2: 25, 3: 25, 4: 25, 5: 25 },
+      },
+    },
+  });
+  const nav = page.locator("#topo");
+  const mapas = [];
+  for (const nome of [
+    "Bosque Sombrio",
+    "Ruínas de Nhal",
+    "Vale dos Ecos",
+    "Montanhas de Vhar",
+    "Terras Corrompidas",
+    "Abismo Perdido",
+  ]) {
+    await nav.getByRole("button", { name: "Expedições", exact: true }).click();
+    await botao(page, nome).click();
+    await botao(page, "Explorar " + nome).click();
+    await botao(page, "Fugir").waitFor();
+    mapas.push(
+      await page.evaluate(async () => {
+        const { runtime } = await import("/src/runtime.js");
+        const { pisoLivre } = await import("/src/ambientes.js");
+        if (!pisoLivre(runtime.h.x, runtime.h.y))
+          throw Error("Região sem ponto inicial navegável");
+        return runtime.arteCampo;
+      }),
+    );
+    await botao(page, "Fugir").click();
+  }
+  assert.equal(new Set(mapas).size, 6);
 });

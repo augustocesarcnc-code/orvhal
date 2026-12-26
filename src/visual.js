@@ -1,4 +1,4 @@
-import { acaoCripta, criptaSalas } from "./roteiro.js";
+import { acaoCripta, salasAtuais } from "./roteiro.js";
 import { acaoExpedicao, objetivoExpedicao } from "./expedicoes.js";
 import { abrir } from "./interface.js";
 import { $ } from "./canvas.js";
@@ -55,7 +55,6 @@ export function medidor(rotulo, valor, max, pai, tipo = "") {
 }
 
 let hp, xp, objetivo, vidaChefe;
-let faixaAtual;
 let vidaCalculada = 100;
 export function montarHUD() {
   const painel = $("hud-personagem");
@@ -84,40 +83,55 @@ export function atualizarHUD() {
   xp(s.xp, s.lv * 60);
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
-  const local = runtime.exploracao
-    ? "Bosque Sombrio"
-    : runtime.criptaNova
-      ? "Cripta dos Esquecidos"
-      : runtime.ativo
-        ? TEMAS[fenda][0]
-        : "Veyr";
-  const detalhe = runtime.exploracao
-    ? objetivoExpedicao()
-    : runtime.criptaNova
-      ? runtime.saidaCripta
-        ? "Alcance o portal de saída"
-        : chefe
-          ? TEMAS[fenda][1]
-          : (criptaSalas[runtime.ms.length ? runtime.onda - 1 : runtime.onda]
-              ?.nome ?? "Recolha o saque")
-      : runtime.ativo
-        ? chefe
-          ? TEMAS[fenda][1]
-          : `Onda ${Math.min(runtime.onda, 3)} de 3`
-        : npc
-          ? `E · Falar com ${npc.n}`
-          : "Centro dos caçadores";
+  const local = runtime.treino
+    ? "Salão de Treinamento"
+    : runtime.exploracao
+      ? runtime.exploracao.nome
+      : runtime.defesaRuptura
+        ? "Defesa de Veyr"
+        : runtime.criptaNova
+          ? runtime.campoFenda
+            ? TEMAS[fenda][0]
+            : "Cripta dos Esquecidos"
+          : runtime.ativo
+            ? TEMAS[fenda][0]
+            : "Veyr";
+  const detalhe = runtime.treino
+    ? `${Math.ceil(runtime.treino.restante)}s · ${Math.round(runtime.treino.dano / Math.max(1, 30 - runtime.treino.restante))} DPS · U · Histórico`
+    : runtime.exploracao
+      ? objetivoExpedicao()
+      : runtime.defesaRuptura
+        ? `${runtime.ms.length} invasores no pátio`
+        : runtime.criptaNova
+          ? runtime.saidaCripta
+            ? "Alcance o portal de saída"
+            : chefe
+              ? TEMAS[fenda][1]
+              : (salasAtuais()[
+                  runtime.ms.length ? runtime.onda - 1 : runtime.onda
+                ]?.nome ?? "Recolha o saque")
+          : runtime.ativo
+            ? chefe
+              ? TEMAS[fenda][1]
+              : `Onda ${Math.min(runtime.onda, 3)} de 3`
+            : npc
+              ? `E · Falar com ${npc.n}`
+              : "Centro dos caçadores";
   const chave = local + detalhe;
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;
     objetivo.replaceChildren();
     el(
       "small",
-      runtime.exploracao
-        ? "EXPEDIÇÃO"
-        : runtime.ativo
-          ? "FENDA ATIVA"
-          : "REFÚGIO",
+      runtime.treino
+        ? "EXERCÍCIO"
+        : runtime.defesaRuptura
+          ? "EMERGÊNCIA"
+          : runtime.exploracao
+            ? "EXPEDIÇÃO"
+            : runtime.ativo
+              ? "FENDA ATIVA"
+              : "REFÚGIO",
       objetivo,
     );
     el("strong", local, objetivo);
@@ -130,7 +144,15 @@ export function atualizarHUD() {
   const acao =
     acaoExpedicao() ??
     acaoCripta() ??
-    (npc ? { rotulo: npc.setor, executar: () => abrir(npc.p) } : null);
+    (npc
+      ? {
+          rotulo: npc.setor,
+          executar: () => {
+            runtime.categoriaLoja = npc.categoria;
+            abrir(npc.p);
+          },
+        }
+      : null);
   const botao = $("interagir");
   botao.hidden = !acao || Boolean(runtime.aba);
   if (acao && botao.dataset.rotulo !== acao.rotulo) {
@@ -138,18 +160,4 @@ export function atualizarHUD() {
     botao.textContent = "E · " + acao.rotulo;
   }
   if (acao) botao.onclick = acao.executar;
-  const faixa = runtime.faixa;
-  const toast = $("notificacao");
-  if (faixa.t <= 0) {
-    toast.hidden = true;
-    faixaAtual = null;
-  } else if (faixaAtual !== faixa) {
-    faixaAtual = faixa;
-    const nota = document.createElement("div");
-    nota.className = "toast";
-    el("small", "SISTEMA", nota);
-    el("strong", faixa.txt, nota);
-    toast.replaceChildren(nota);
-    toast.hidden = false;
-  }
 }

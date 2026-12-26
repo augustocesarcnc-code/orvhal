@@ -138,8 +138,8 @@ function suprema() {
   else if (c === "guardiao") {
     runtime.barreira = 10;
     runtime.h.vida = vidaMax();
-  } else if (c === "berserker") {
-    runtime.furia = 14;
+  } else if (c === "arqueiro") {
+    runtime.furia = 0;
     todos((m) => ferir(m, v * 2.5), "#ff5a4a");
   } else {
     runtime.h.vida = vidaMax();

@@ -41,13 +41,13 @@ const aberta = (i) =>
   i < 7 ? i <= meuRank() : meuRank() === 6 && s.lv >= [75, 85, 95][i - 7];
 
 const CORR = [
-    "#9aa6c0",
-    "#5fd08a",
-    "#59c8ff",
-    "#7a7cff",
-    "#c77dff",
-    "#ffd54a",
-    "#ff5a6a",
+    "#508dff",
+    "#57e2ef",
+    "#67df83",
+    "#b37dff",
+    "#ebc65a",
+    "#ff914d",
+    "#ff5158",
   ],
   corRank = () => CORR[meuRank()];
 

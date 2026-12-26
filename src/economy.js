@@ -1,42 +1,14 @@
+import { alterarMaterial, MATERIAIS } from "./materiais.js";
 import { nome, ganhar } from "./items.js";
 import { s, salvar } from "./save.js";
-import { SLOTS, custo, icone } from "./equipment.js";
+import { SLOTS } from "./equipment.js";
 import { bonusG } from "./guilds.js";
 import { runtime } from "./runtime.js";
-import { el, bt } from "./dom.js";
-import { feito } from "./interface.js";
 import { MULT, fenda } from "./dungeons.js";
 import { GEMAS } from "./progression.js";
 import { sfx } from "./audio.js";
 import { texto, faiscas } from "./effects.js";
 import { chat } from "./party.js";
-function abaForja(d) {
-  el(
-    "p",
-    "Forja: cada nível dá +15% no item, até +10. Peças visíveis passam a brilhar.",
-    d,
-  );
-  if (!s.bag.length) el("p", "Você ainda não tem itens.", d);
-  s.bag.forEach((i) => {
-    const max = (i.up || 0) >= 10,
-      l = el("div", "", d),
-      b = bt(
-        max
-          ? `${nome(i)}: máximo`
-          : `Melhorar ${nome(i)} por ${custo(i)} de ouro`,
-        () => {
-          s.ouro -= custo(i);
-          i.up = (i.up || 0) + 1;
-          runtime.aviso = `${nome(i)} forjado!`;
-          feito();
-        },
-        l,
-        max || s.ouro < custo(i),
-      );
-    b.prepend(icone(i));
-  });
-}
-
 function soltar(m) {
   const add = (tipo, v) =>
     runtime.drops.push({
@@ -53,6 +25,8 @@ function soltar(m) {
   if (Math.random() < 0.08) add("pocao");
   if (Math.random() < (m.chefe ? 1 : 0.025))
     add("joia", Object.keys(GEMAS)[Math.floor(Math.random() * 4)]);
+  if (m.chefe) add("material", fenda >= 3 ? "essencia" : "mana");
+  else if (Math.random() < 0.22) add("material", "fragmento");
   if (m.chefe || Math.random() < 0.04) {
     const k = Object.keys(SLOTS);
     add("item", {
@@ -74,6 +48,9 @@ function coletar(dt) {
       s.gemas[d.v]++;
       texto(runtime.h.x, runtime.h.y - 55, GEMAS[d.v][0], GEMAS[d.v][2]);
       chat("sis", "Drop", "Joia: " + GEMAS[d.v][0]);
+    } else if (d.tipo === "material") {
+      alterarMaterial(d.v, 1);
+      chat("sis", "Drop", MATERIAIS[d.v]);
     } else if (d.tipo === "ouro") {
       s.ouro += d.v;
       texto(runtime.h.x, runtime.h.y - 48, "+" + d.v + " ouro", "#ffd54a");
@@ -93,4 +70,4 @@ function coletar(dt) {
     return false;
   });
 }
-export { abaForja, soltar, coletar };
+export { soltar, coletar };

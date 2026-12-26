@@ -1,3 +1,5 @@
+import { TERRITORIOS } from "./territorios.js";
+import { alterarMaterial } from "./materiais.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
 import { meuRank } from "./progression.js";
@@ -108,6 +110,38 @@ const MARCOS = [
   },
   { id: "bau", nome: "Carga perdida", x: 843, y: 340, bau: true, ouro: 28 },
 ];
+const ARTES = ["bosque", "nhal", "ecos", "vhar", "corrompidas", "perdido"];
+const CRIATURAS = [
+  ["wolf", "#7f9198"],
+  ["vampire", "#8f99b2"],
+  ["wolf", "#a891b2"],
+  ["troll", "#9dcbd9"],
+  ["orc", "#85a582"],
+  ["vampire", "#a58ad9"],
+];
+function marcosRegiao(indice) {
+  if (indice === 0) return MARCOS;
+  const [, a, b, c] = TERRITORIOS[ARTES[indice]].roteiro;
+  return [
+    { ...a, id: ARTES[indice] + "-marco", material: "resina", ouro: 12 },
+    { ...b, id: ARTES[indice] + "-recurso", material: "erva", ouro: 11 },
+    {
+      ...c,
+      id: ARTES[indice] + "-guarda",
+      guardado: true,
+      material: "resina",
+      ouro: 17,
+    },
+    {
+      x: 760,
+      y: 410,
+      id: ARTES[indice] + "-bau",
+      nome: "Baú da patrulha",
+      bau: true,
+      ouro: 35,
+    },
+  ];
+}
 const volta = { x: 600, y: 745 };
 const portal = { x: 603, y: 165 };
 const ranks = ["E", "D", "C", "B", "A"];
@@ -215,29 +249,28 @@ export function telaExpedicoes(d) {
   const dados = registro();
   el(
     "p",
-    `Registro: ${dados.marcos.length}/4 marcos · ${dados.materiais.erva ?? 0} erva · ${dados.materiais.resina ?? 0} resina`,
+    `Registro: ${dados.marcos.length} marcos · ${dados.materiais.erva ?? 0} erva · ${dados.materiais.resina ?? 0} resina`,
     detalhes,
   );
   const rankSuficiente = meuRank() >= r.rank;
   bt(
-    regiao === 0
-      ? "Explorar Bosque Sombrio"
-      : rankSuficiente
-        ? "Rota ainda não aberta"
-        : `Requer Rank ${ranks[r.rank]}`,
+    rankSuficiente ? "Explorar " + r.nome : `Requer Rank ${ranks[r.rank]}`,
     iniciarExpedicao,
     detalhes,
-    regiao !== 0 || !rankSuficiente,
+    !rankSuficiente,
   ).className = "primario";
 }
 
 async function iniciarExpedicao() {
-  if (runtime.carregando) return;
+  if (runtime.carregando || meuRank() < REGIOES[regiao].rank) return;
+  const indice = regiao;
+  const arte = ARTES[indice];
+  const tema = CRIATURAS[indice];
   runtime.carregando = true;
   try {
-    await Promise.all([ativarAmbiente("bosque"), prepararBau()]);
+    await Promise.all([ativarAmbiente(arte), prepararBau()]);
   } catch {
-    runtime.faixa = { txt: "Não foi possível carregar o Bosque.", t: 3 };
+    runtime.faixa = { txt: "Não foi possível carregar a expedição.", t: 3 };
     return;
   } finally {
     runtime.carregando = false;
@@ -246,6 +279,7 @@ async function iniciarExpedicao() {
   Object.assign(runtime.h, { x: 600, y: 710 });
   Object.assign(runtime, {
     local: "expedicao",
+    arteCampo: arte,
     ativo: true,
     aba: "",
     onda: 0,
@@ -260,8 +294,12 @@ async function iniciarExpedicao() {
     meteoros: [],
     efeitos: [],
     drops: [],
-    faixa: { txt: "Expedição · Bosque Sombrio", t: 3 },
+    faixa: { txt: "Expedição · " + REGIOES[indice].nome, t: 3 },
     exploracao: {
+      indice,
+      nome: REGIOES[indice].nome,
+      marcos: marcosRegiao(indice),
+      tema,
       visitado: new Uint8Array(COLUNAS * LINHAS),
       colhidos: new Set(),
       emboscada: false,
@@ -270,8 +308,8 @@ async function iniciarExpedicao() {
       imprevisto: Math.random() < 0.5,
     },
     ms: [
-      criatura(530, 510, 35, 7, false, ["wolf", "#7f9198"]),
-      criatura(744, 420, 35, 7, false, ["wolf", "#7f9198"]),
+      criatura(530, 510, 35 + indice * 20, 7 + indice * 2, false, tema),
+      criatura(744, 420, 35 + indice * 20, 7 + indice * 2, false, tema),
     ],
   });
   aliados.forEach((a, i) => {
@@ -294,10 +332,19 @@ export function avancarExpedicao() {
         e.nevoaSuja = true;
       }
   }
-  if (!e.emboscada && pertoDo(MARCOS[0], 80)) {
+  if (!e.emboscada && pertoDo(e.marcos[0], 80)) {
     e.emboscada = true;
     if (e.imprevisto) {
-      runtime.ms.push(criatura(292, 376, 42, 8, false, ["wolf", "#818b96"]));
+      runtime.ms.push(
+        criatura(
+          e.marcos[0].x + 17,
+          e.marcos[0].y + 24,
+          42 + e.indice * 20,
+          8 + e.indice * 2,
+          false,
+          e.tema,
+        ),
+      );
       runtime.faixa = { txt: "Evento · uma matilha seguia a patrulha", t: 3 };
     } else {
       e.recompensa = 6;
@@ -307,9 +354,16 @@ export function avancarExpedicao() {
       };
     }
   }
-  if (!e.elite && pertoDo(MARCOS[2], 120)) {
+  if (!e.elite && pertoDo(e.marcos[2], 120)) {
     e.elite = true;
-    const guardiao = criatura(584, 223, 125, 13, false, ["orc", "#62796f"]);
+    const guardiao = criatura(
+      e.marcos[2].x - 19,
+      e.marcos[2].y + 20,
+      125 + e.indice * 34,
+      13 + e.indice * 3,
+      false,
+      e.indice ? e.tema : ["orc", "#62796f"],
+    );
     guardiao.esc = 1.45;
     guardiao.elite = true;
     runtime.ms.push(guardiao);
@@ -351,11 +405,11 @@ export function acaoExpedicao() {
         void entrar(0);
       },
     };
-  for (const marco of MARCOS) {
+  for (const marco of e.marcos) {
     if (
       e.colhidos.has(marco.id) ||
       !pertoDo(marco, 46) ||
-      (marco.id === "capela" && !e.segura)
+      ((marco.id === "capela" || marco.guardado) && !e.segura)
     )
       continue;
     return {
@@ -366,6 +420,10 @@ export function acaoExpedicao() {
         if (marco.material)
           dados.materiais[marco.material] =
             Math.max(0, Number(dados.materiais[marco.material]) || 0) + 1;
+        alterarMaterial(
+          marco.bau ? "essencia" : e.indice >= 2 ? "mana" : "fragmento",
+          1,
+        );
         s.ouro +=
           marco.ouro + (marco.id === "monumento" ? (e.recompensa ?? 0) : 0);
         if (marco.bau)
@@ -383,7 +441,7 @@ export function acaoExpedicao() {
 export function pintarExploracao(t) {
   const e = runtime.exploracao;
   if (!e) return;
-  for (const o of [volta, ...MARCOS]) {
+  for (const o of [volta, ...e.marcos]) {
     if (
       e.colhidos.has(o.id) ||
       !e.visitado[Math.floor(o.y / GRID) * COLUNAS + Math.floor(o.x / GRID)]

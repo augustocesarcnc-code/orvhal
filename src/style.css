@@ -1045,3 +1045,78 @@ progress::-moz-progress-bar {
     font-size: 0.7rem;
   }
 }
+#painel[data-tela="loja"] .painel-corpo.mercado {
+  display: block;
+}
+.balcao,
+.forja-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(190px, 1fr);
+  gap: 13px;
+}
+.balcao .itens {
+  align-content: start;
+}
+.insignia-produto {
+  font-size: 1.65rem;
+  color: #aab6ff;
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+}
+.mercado .filtros {
+  margin: 12px 0;
+}
+.balcao .atlas-info p {
+  margin: 6px 0;
+}
+.balcao .atlas-info button {
+  margin: 4px 4px 0 0;
+}
+@media (max-width: 600px) {
+  .balcao,
+  .forja-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.itens article {
+  background: #101d35;
+  border: 1px solid #405381;
+  padding: 8px;
+  border-radius: 4px;
+}
+.forja-layout .atlas-info button {
+  margin: 5px 3px;
+}
+#notificacao {
+  top: auto;
+  bottom: 8%;
+}
+#notificacao-mundo {
+  position: absolute;
+  z-index: 2;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, 82%);
+  pointer-events: none;
+}
+#notificacao-mundo .toast {
+  border-left-color: #d4a663;
+}
+.quadro-incursao {
+  margin-bottom: 14px;
+}
+.quadro-incursao button {
+  margin-right: 5px;
+}
+.contratos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.forja-layout > .itens {
+  align-content: start;
+  grid-auto-rows: minmax(85px, max-content);
+}

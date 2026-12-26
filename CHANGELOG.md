@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.2 — A Era dos Caçadores
+
+- Novas pinturas 2.5D para as nove Fendas restantes, cinco territórios de expedição e Salão de Treinamento.
+- Catálogo comercial com estoque, comparação, compra e venda confirmadas.
+- Forja até +15 com proteção contra falhas, imbuimento, engaste, reciclagem e materiais na mochila.
+- Trajes de NPC, classes revistas, auras configuráveis e efeitos por faixa do equipamento.
+- Associação local com detecção, recrutamento, aliados NPC, conclusão remunerada e contenção de rupturas.
+- Exercícios de treinamento, registros de DPS, contratos e notificações em filas separadas.
+
 ## 0.3.1 — Reconstrução artística do mundo
 
 - Veyr e Cripta reconstruídas com arte de cenário 2.5D, iluminação, colisões, minimapa e oclusão.

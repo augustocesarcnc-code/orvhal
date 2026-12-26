@@ -1,3 +1,4 @@
+import { guardarTreino } from "./treinamento.js";
 import { acaoCripta } from "./roteiro.js";
 import { acaoExpedicao } from "./expedicoes.js";
 import { $ } from "./canvas.js";
@@ -34,6 +35,11 @@ function lidarTecla(e) {
     $("chat").querySelector("input").focus();
     return;
   }
+  if (runtime.treino && k === "h") guardarTreino();
+  if (runtime.treino && k === "u") {
+    abrir("treino");
+    return;
+  }
   if (k === "e" && runtime.ativo) {
     const acao = acaoCripta() ?? acaoExpedicao();
     if (acao) {
@@ -68,6 +74,7 @@ function lidarTecla(e) {
     const p =
       { i: "inv", c: "status", j: "quests" }[k] || (k === "e" && perto()?.p);
     if (p) {
+      if (p === "loja" && k === "e") runtime.categoriaLoja = perto()?.categoria;
       abrir(p);
     }
   }

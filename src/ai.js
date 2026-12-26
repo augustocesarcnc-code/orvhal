@@ -28,7 +28,9 @@ function piloto() {
   }
   if (s.pocoes && runtime.h.vida < vidaMax() * 0.4) pocao();
   if (!alvoB) {
-    const d = runtime.criptaNova ? guiaCripta() ?? runtime.drops[0] : runtime.drops[0];
+    const d = runtime.criptaNova
+      ? (guiaCripta() ?? runtime.drops[0])
+      : runtime.drops[0];
     return d ? [d.x - runtime.h.x, d.y - runtime.h.y] : [0, 0];
   }
   const dx = alvoB.x - runtime.h.x,

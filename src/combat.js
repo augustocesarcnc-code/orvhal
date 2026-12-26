@@ -1,3 +1,6 @@
+import { concluirRuptura } from "./incursoes.js";
+import { avancarTreino, registrarGolpeTreino } from "./treinamento.js";
+import { imbuicoes } from "./equipment.js";
 import { avancarCripta } from "./roteiro.js";
 import { avancarExpedicao, derrotaExpedicao } from "./expedicoes.js";
 import { moverNoPiso } from "./ambientes.js";
@@ -32,11 +35,15 @@ function ferir(m, v) {
     Math.random() < (cls("assassino") ? 0.25 : 0) + (poder(1) ? 0.15 : 0);
   if (poder(2) && runtime.h.vida > 0)
     runtime.h.vida = Math.min(vidaMax(), runtime.h.vida + vidaMax() * 0.006);
+  const roubo = Math.min(3, imbuicoes("sede"));
+  if (roubo && runtime.h.vida > 0)
+    runtime.h.vida = Math.min(vidaMax(), runtime.h.vida + (v * roubo) / 100);
   if (crit) {
     v *= 2;
     runtime.tremor = 0.12;
   }
-  m.vida -= v;
+  if (m.treino) registrarGolpeTreino(v);
+  else m.vida -= v;
   m.dor = 0.15;
   texto(
     m.x,
@@ -72,8 +79,8 @@ function passo(dt) {
   runtime.h.dor -= dt;
   for (let i = 0; i < runtime.rec.length; i++)
     runtime.rec[i] = Math.max(0, runtime.rec[i] - dt);
-  grupo(dt);
-  if (poder(3))
+  if (runtime.ativo && !runtime.treino) grupo(dt);
+  if (poder(3) && !runtime.treino)
     for (const m of runtime.ms)
       if (m.nasce <= 0 && Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) < 75)
         m.vida -= ataque() * 0.35 * dt;
@@ -117,13 +124,26 @@ function passo(dt) {
         b = m.y - runtime.h.y,
         d = Math.hypot(a, b),
         frente = a * Math.cos(runtime.h.ang) + b * Math.sin(runtime.h.ang);
-      if (m.nasce <= 0 && d < 48 * m.esc && (frente > 0 || d < 18)) {
+      if (
+        m.nasce <= 0 &&
+        d < (cls("arqueiro") ? 142 : 48) * m.esc &&
+        (frente > 0 || d < 18)
+      ) {
+        if (cls("arqueiro"))
+          runtime.efeitos.push({
+            linha: [runtime.h.x, runtime.h.y - 10, m.x, m.y - 15],
+            t: 0.3,
+          });
         ferir(m, ataque());
         if (!m.chefe) {
           moverNoPiso(m, (a / (d || 1)) * 12, (b / (d || 1)) * 12);
         }
       }
     }
+  }
+  if (runtime.treino) {
+    avancarTreino(dt);
+    return;
   }
   atualizarInimigos(dt);
   atualizarChefes(dt);
@@ -139,6 +159,7 @@ function passo(dt) {
   const nivelAnterior = s.lv;
   const rankAnterior = meuRank();
   for (const m of derrotados) {
+    if (runtime.defesaRuptura) continue;
     if (runtime.exploracao) {
       derrotaExpedicao(m);
       continue;
@@ -160,7 +181,9 @@ function passo(dt) {
     checarRank();
     salvar();
   }
-  if (runtime.exploracao) avancarExpedicao();
+  if (runtime.defesaRuptura) {
+    if (!runtime.ms.length) concluirRuptura();
+  } else if (runtime.exploracao) avancarExpedicao();
   else if (runtime.criptaNova) avancarCripta();
   else if (!runtime.ms.length) {
     if (runtime.onda < 4) chamar();

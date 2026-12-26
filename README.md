@@ -1,6 +1,6 @@
 # ORVHAL — A Cripta
 
-RPG de ação local ambientado em Veyr, uma cidade de caçadores que guarda portais para fendas dimensionais. A versão em avaliação é **0.3.1**, com cenários reconstruídos em Veyr, na Cripta dos Esquecidos e no Bosque Sombrio. A tag `v0.2.0` identifica a fundação publicada.
+RPG de ação local ambientado em Veyr, uma cidade de caçadores que guarda portais para fendas dimensionais. A versão em avaliação é **0.3.2 — A Era dos Caçadores**, com expansão dos cenários, mercado, Forja, treinamento e incursões locais da Associação. A tag `v0.2.0` identifica a fundação publicada.
 
 ## Executar
 
@@ -30,6 +30,7 @@ Em máquinas sem Chromium do sistema, execute `npx playwright install chromium` 
 
 ## Desenvolvimento
 
+- [A Era dos Caçadores 0.3.2](docs/ERA-DOS-CACADORES.md)
 - [Mundo e expedições 0.3.1](docs/MUNDO.md)
 - [Auditoria e arquitetura](docs/AUDITORIA.md)
 - [Changelog](CHANGELOG.md)

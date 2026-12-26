@@ -1,12 +1,15 @@
+import { tarefasDoSistema } from "./missoes.js";
+import { quadroIncursao } from "./incursoes.js";
+import { historicoSistema } from "./sistema.js";
+import { telaTreino, guardarTreino } from "./treinamento.js";
+import { telaLoja } from "./lojas.js";
 import { telaExpedicoes } from "./expedicoes.js";
 import { svg, skillIcon, medalha, medidor, montarHUD } from "./visual.js";
 import { somInterface } from "./audio.js";
-import { ganhar } from "./items.js";
 import { el, bt } from "./dom.js";
 import { config } from "./configuration.js";
 import { $ } from "./canvas.js";
 import { s, salvar, avisoSave } from "./save.js";
-import { SLOTS, MAT } from "./catalogs.js";
 import {
   CLASSES,
   CORES,
@@ -17,7 +20,7 @@ import {
 } from "./characters.js";
 import { vidaMax, ataque, defesa, veloc } from "./player.js";
 import { runtime } from "./runtime.js";
-import { retrato, mochila, abaJoias } from "./inventory.js";
+import { retrato, mochila } from "./inventory.js";
 import { RK, TEMAS, entrar, fim, pocao } from "./dungeons.js";
 import {
   REQ,
@@ -33,7 +36,7 @@ import {
 } from "./progression.js";
 import { abaQuests } from "./quests.js";
 import { abaGuilda } from "./guilds.js";
-import { abaForja } from "./economy.js";
+import { telaForja } from "./forja.js";
 import { HAB, habilidade, suprema } from "./skills.js";
 import { aliados, ALIADOS, convidar } from "./party.js";
 import { atacar } from "./combat.js";
@@ -46,6 +49,7 @@ const feito = () => {
 
 const TIT = {
   perso: "Personagem",
+  treino: "Salão de Treinamento",
   inv: "Inventário",
   status: "Status",
   quests: "Missões diárias",
@@ -196,7 +200,6 @@ function menu() {
         "status",
         "rank",
         "poder",
-        "joias",
         "quests",
         "forja",
         "guilda",
@@ -290,6 +293,11 @@ function menu() {
     null,
     "0",
   ).className = runtime.auto ? "on" : "";
+  if (runtime.treino) {
+    bt("Guardar", guardarTreino, dock).title = "Erguer guarda · H";
+    bt("Histórico", () => abrir("treino"), dock).title =
+      "Exercícios e histórico · U";
+  }
   if (!s.criado) {
     runtime.aba = "perso";
     topo.innerHTML = barra.innerHTML = "";
@@ -322,12 +330,12 @@ function menu() {
   d.className = "painel-corpo";
   if (runtime.aba === "inv") mochila(d);
   if (runtime.aba === "perso") perso(d);
+  if (runtime.aba === "treino") telaTreino(d);
   if (runtime.aba === "config") config(d);
-  if (runtime.aba === "forja") abaForja(d);
+  if (runtime.aba === "forja") telaForja(d);
   if (runtime.aba === "guilda") abaGuilda(d);
   if (runtime.aba === "rank") abaDespertar(d);
   if (runtime.aba === "poder") abaPoderes(d);
-  if (runtime.aba === "joias") abaJoias(d);
   if (runtime.aba === "grupo") {
     el("p", "Leve até 2 companheiros (NPCs) para lutar com você.", d);
     for (const n in ALIADOS)
@@ -337,60 +345,19 @@ function menu() {
         d,
       );
   }
-  if (runtime.aba === "quests") abaQuests(d);
+  if (runtime.aba === "quests") {
+    abaQuests(d);
+    tarefasDoSistema(d);
+    historicoSistema(d);
+  }
   if (runtime.aba === "exp") telaExpedicoes(d);
   if (runtime.aba === "status") abaStatus(d);
-  if (runtime.aba === "loja") {
-    bt(
-      "Poção: 20 de ouro",
-      () => {
-        s.ouro -= 20;
-        s.pocoes++;
-        feito();
-      },
-      d,
-      s.ouro < 20,
-    );
-    for (const k in SLOTS)
-      for (const [n, c] of [
-        [0, 40],
-        [1, 150],
-      ])
-        bt(
-          `${SLOTS[k][0]} ${MAT[n]}: ${c}`,
-          () => {
-            s.ouro -= c;
-            ganhar(k, n);
-            feito();
-          },
-          d,
-          s.ouro < c,
-        );
-  }
+  if (runtime.aba === "loja") telaLoja(d);
   if (runtime.aba === "portal") {
-    d.classList.add("fendas");
-    TEMAS.forEach(([nome, chefe], i) => {
-      const card = bt("", () => entrar(i), d, !aberta(i));
-      card.className = "fenda";
-      card.style.setProperty("--fenda", `${210 + i * 14}deg`);
-      card.setAttribute("aria-label", `${RK[i]} · ${nome}`);
-      medalha(RK[i], card);
-      const detalhe = el("div", "", card);
-      el("strong", nome, detalhe);
-      el(
-        "small",
-        aberta(i)
-          ? chefe
-          : i < 7
-            ? "Rank necessário " + RK[i]
-            : `SS · Nível ${[75, 85, 95][i - 7]}`,
-        detalhe,
-      );
-      el("span", aberta(i) ? "↗" : "◇", card).setAttribute(
-        "aria-hidden",
-        "true",
-      );
-    });
+    quadroIncursao(d);
+    el("h3", "Treinamento de campo", d);
+    const b = bt("E · Cripta", () => entrar(0), d);
+    b.title = "Acesso individual à rota da Cripta para reconhecimento.";
   }
   p.scrollTop = y;
 }

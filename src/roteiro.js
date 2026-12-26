@@ -12,14 +12,19 @@ export const criptaSalas = [
 
 export const pertoDo = (o, raio) =>
   Math.hypot(runtime.h.x - o.x, runtime.h.y - o.y) < raio;
-export const tesouro = { x: 1023, y: 411 };
+const tesouro = { x: 1023, y: 411 };
 const saida = { x: 600, y: 142 };
 
+export const salasAtuais = () => runtime.campoFenda?.roteiro ?? criptaSalas;
+export const saidaAtual = () => runtime.campoFenda?.saida ?? saida;
+export const bauAtual = () => runtime.campoFenda?.tesouro ?? tesouro;
+
 export function guiaCripta() {
-  if (runtime.saidaCripta) return saida;
+  if (runtime.saidaCripta) return saidaAtual();
   if (runtime.ms.length) return null;
-  const sala = criptaSalas[runtime.onda];
+  const sala = salasAtuais()[runtime.onda];
   if (!sala) return null;
+  if (runtime.campoFenda) return sala;
   if (runtime.onda === 1 && runtime.h.y > 434) return { x: 600, y: 409 };
   if (runtime.onda === 2 && runtime.h.x < 458) return { x: 510, y: 413 };
   if (runtime.onda === 3 && (runtime.h.x < 468 || runtime.h.x > 732))
@@ -30,27 +35,30 @@ export function guiaCripta() {
 export function avancarCripta() {
   if (!runtime.criptaNova || runtime.ms.length) return;
   if (runtime.saidaCripta) {
-    if (runtime.auto && pertoDo(saida, 44)) concluirFenda();
+    if (runtime.auto && pertoDo(saidaAtual(), 44)) concluirFenda();
     return;
   }
-  const sala = criptaSalas[runtime.onda];
+  const sala = salasAtuais()[runtime.onda];
   if (sala && pertoDo(sala, 97) && runtime.h.y <= sala.entrada) {
     chamar();
     runtime.faixa = { txt: sala.nome, t: 2 };
   } else if (runtime.onda === 4 && !runtime.drops.length) {
     runtime.saidaCripta = true;
-    runtime.faixa = { txt: "O sepulcro cedeu · portal de saída aberto", t: 3 };
+    runtime.faixa = {
+      txt: "Guardião derrotado · portal de saída aberto",
+      t: 3,
+    };
   }
 }
 
 export function acaoCripta() {
   if (!runtime.criptaNova) return null;
-  if (runtime.saidaCripta && pertoDo(saida, 48))
+  if (runtime.saidaCripta && pertoDo(saidaAtual(), 48))
     return {
       rotulo: "Atravessar portal de saída",
       executar: concluirFenda,
     };
-  if (!runtime.bauCripta && runtime.onda >= 3 && pertoDo(tesouro, 44))
+  if (!runtime.bauCripta && runtime.onda >= 3 && pertoDo(bauAtual(), 44))
     return {
       rotulo: "Abrir baú da passagem lateral",
       executar() {
@@ -67,9 +75,9 @@ export function acaoCripta() {
 
 export function pontosCripta() {
   if (!runtime.criptaNova) return [];
-  if (runtime.saidaCripta) return [{ ...saida, cor: "#85e3ff" }];
+  if (runtime.saidaCripta) return [{ ...saidaAtual(), cor: "#85e3ff" }];
   if (runtime.onda >= 3 && !runtime.bauCripta)
-    return [{ ...tesouro, cor: "#dfb479" }];
+    return [{ ...bauAtual(), cor: "#dfb479" }];
   const alvo = guiaCripta();
   return alvo ? [{ ...alvo, cor: "#99aaf2" }] : [];
 }

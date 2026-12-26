@@ -1,6 +1,7 @@
+import { moverNoPiso } from "./ambientes.js";
 import { $ } from "./canvas.js";
 import { s } from "./save.js";
-import { ataque, direcao } from "./player.js";
+import { ataque, direcao, vidaMax } from "./player.js";
 import { runtime } from "./runtime.js";
 import { el, bt } from "./dom.js";
 import { menu } from "./interface.js";
@@ -136,6 +137,27 @@ function convidar(n) {
 
 function grupo(dt) {
   aliados.forEach((a, i) => {
+    if (a.funcao) {
+      a.assist = Math.max(0, (a.assist ?? 0) - dt);
+      if (a.assist === 0) {
+        if (a.funcao === "Curandeiro" && runtime.h.vida < vidaMax() * 0.72) {
+          runtime.h.vida = Math.min(
+            vidaMax(),
+            runtime.h.vida + vidaMax() * 0.16,
+          );
+          runtime.efeitos.push({ aura: 1, t: 0.6 });
+          a.assist = 10;
+        } else if (
+          a.funcao === "Tanque" &&
+          runtime.ms.some(
+            (m) => Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) < 56,
+          )
+        ) {
+          runtime.barreira = Math.max(runtime.barreira, 1.4);
+          a.assist = 12;
+        }
+      }
+    }
     let alvoA = null,
       d = 300;
     for (const m of runtime.ms) {
@@ -152,19 +174,26 @@ function grupo(dt) {
       dx = dest.x - a.x,
       dy = dest.y - a.y,
       l = Math.hypot(dx, dy),
-      alc = alvoA ? 34 * alvoA.esc : 12;
+      alc = alvoA
+        ? (["Arqueiro", "Curandeiro", "Mago"].includes(a.funcao) ? 92 : 34) *
+          alvoA.esc
+        : 12;
     a.golpe -= dt;
     a.cd -= dt;
     if (l > alc) {
       const v = Math.min(l, 135 * dt);
-      a.x += (dx / l) * v;
-      a.y += (dy / l) * v;
+      moverNoPiso(a, (dx / l) * v, (dy / l) * v);
       a.anda += dt;
     } else {
       a.anda = 0;
       if (alvoA && a.cd <= 0) {
         a.cd = 1;
         a.golpe = 0.42;
+        if (a.funcao === "Arqueiro" || a.funcao === "Mago")
+          runtime.efeitos.push({
+            linha: [a.x, a.y - 12, alvoA.x, alvoA.y - 12],
+            t: 0.3,
+          });
         ferir(alvoA, ataque() * 0.35);
       }
     }

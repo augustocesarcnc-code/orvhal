@@ -1,6 +1,7 @@
+import { ctx } from "./canvas.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
-import { ativarAmbiente } from "./ambientes.js";
+import { ativarAmbiente, carregarArte } from "./ambientes.js";
 import { criatura, fim } from "./dungeons.js";
 import { novo } from "./player.js";
 import { bt, el } from "./dom.js";
@@ -8,6 +9,7 @@ import { menu } from "./interface.js";
 import { transicaoPortal } from "./portais.js";
 
 const TEMPO = 30;
+let desenhoAlvo;
 const ALVOS = [
   [483, 446, "Boneco de combate"],
   [732, 439, "Alvo de arco"],
@@ -88,6 +90,7 @@ function novaSessao() {
     ...criatura(x, y, 999999, 0),
     treino: true,
     nome,
+    alvoTipo: i,
     tema: [i === 1 ? "esq" : "corpo", i === 1 ? "esq" : "#b49c80"],
     nasce: 0,
     esc: 1.08,
@@ -99,7 +102,10 @@ async function entrarTreino() {
   if (runtime.carregando) return;
   runtime.carregando = true;
   try {
-    await ativarAmbiente("treino");
+    [desenhoAlvo] = await Promise.all([
+      carregarArte("boneco"),
+      ativarAmbiente("treino"),
+    ]);
   } catch {
     runtime.faixa = { txt: "O salão ainda não pôde ser carregado.", t: 3 };
     return;
@@ -181,4 +187,25 @@ export function avancarTreino(dt) {
   }
   salvar();
   runtime.faixa = { txt: `Sessão registrada · ${dps} DPS`, t: 3 };
+}
+
+export function pintarAlvo(o) {
+  if (!desenhoAlvo) return;
+  const h = 60,
+    w = (h * desenhoAlvo.width) / desenhoAlvo.height;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = "#0008";
+  ctx.beginPath();
+  ctx.ellipse(o.x, o.y + 3, 14, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (o.dor > 0) {
+    ctx.shadowColor = "#ff9267";
+    ctx.shadowBlur = 11;
+  } else if (o.alvoTipo === 2) {
+    ctx.shadowColor = "#7663fe";
+    ctx.shadowBlur = 12;
+  }
+  ctx.drawImage(desenhoAlvo, o.x - w / 2 + (o.dor > 0 ? 3 : 0), o.y - h, w, h);
+  ctx.restore();
 }

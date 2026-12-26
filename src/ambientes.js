@@ -1,3 +1,4 @@
+import { campoPorArte } from "./territorios.js";
 import { ctx } from "./canvas.js";
 import { runtime } from "./runtime.js";
 
@@ -145,8 +146,7 @@ export async function ativarAmbiente(chave) {
 
 function malha() {
   if (runtime.local === "cidade") return malhas.cidade;
-  if (runtime.local === "expedicao") return malhas.bosque;
-  return runtime.criptaNova ? malhas.cripta : null;
+  return malhas[runtime.arteCampo] ?? campoPorArte(runtime.arteCampo);
 }
 
 function dentro([x1, y1, x2, y2], x, y) {
@@ -173,7 +173,7 @@ export function moverNoPiso(entidade, dx, dy) {
 }
 
 export function pintarAmbiente() {
-  const chave = runtime.local === "expedicao" ? "bosque" : runtime.local;
+  const chave = runtime.local === "cidade" ? "cidade" : runtime.arteCampo;
   if (!imagemAtual || chave !== ambienteChave || !malha()) return false;
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(imagemAtual, 0, 0, W, H);

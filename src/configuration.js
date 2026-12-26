@@ -32,6 +32,7 @@ function config(d) {
     ["part", "Partículas"],
     ["num", "Números de dano"],
     ["brilho", "Brilho da forja"],
+    ["aura", "Aura de rank"],
   ])
     bt(
       `${n}: ${c[k] ? "sim" : "não"}`,
