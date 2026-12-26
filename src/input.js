@@ -14,19 +14,25 @@ import { VW, VH, cam } from "./maps.js";
 import { perto } from "./npcs.js";
 function lidarTecla(e) {
   const k = e.key.toLowerCase();
-  if (runtime.aba && s.criado) {
-    if (k === "escape") {
-      e.preventDefault();
-      abrir(runtime.aba);
+  if (k === "escape" && s.criado && !e.repeat) {
+    if (
+      !runtime.aba &&
+      e.target.closest("input, textarea, select, [contenteditable=true]")
+    ) {
+      e.target.blur();
+      return;
     }
+    e.preventDefault();
+    abrir(runtime.aba || "menuJogo");
     return;
   }
   if (
+    runtime.aba ||
     !s.criado ||
     e.target.closest("input, textarea, select, [contenteditable=true]")
   )
     return;
-  if (e.repeat && ["0", "b", "m", "escape"].includes(k)) return;
+  if (e.repeat && ["0", "b", "m"].includes(k)) return;
   runtime.teclas[k] = true;
   if (k.startsWith("arrow") || (k === " " && runtime.ativo)) e.preventDefault();
   if (k === "enter" && e.target.tagName !== "BUTTON") {

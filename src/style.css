@@ -1146,10 +1146,29 @@ progress::-moz-progress-bar {
 .lista-atalhos { list-style: none; padding: 0; display: grid; gap: 8px; }
 .lista-atalhos li { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 8px; padding: 8px; border: 1px solid #3d5074; border-radius: 6px; }
 .lista-atalhos svg { width: 24px; height: 24px; }
-#conta { z-index: 110; width: min(94vw, 420px); padding: 22px; color: #edf2ff; background: #10162a; border: 1px solid #8a83d7; border-radius: 9px; box-shadow: 0 12px 50px #000b; }
-#conta::backdrop { background: #040713c9; }
-#conta > header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
-#conta h2 { font: 500 1.5rem Georgia, serif; }
-#conta form, #conta label { display: grid; gap: 8px; margin: 9px 0; }
+#abertura .menu { overflow-y: auto; padding-block: 24px; }
+#abertura .menu > h1 { font-size: clamp(38px, 6vw, 78px); }
+#conta {
+  width: min(100%, 360px);
+  padding: 18px 20px;
+  color: #edf2ff;
+  background: linear-gradient(145deg, #131a31e8, #121026ef);
+  border: 1px solid #8a83d7;
+  border-radius: 9px;
+  box-shadow: 0 12px 50px #000b;
+}
+#conta h2 { margin: 0 0 8px; font: 500 1.5rem Georgia, serif; }
+#abertura #conta p { margin: 7px 0; letter-spacing: normal; font-size: .86rem; overflow-wrap: anywhere; }
+#conta p:empty { display: none; }
+#conta form, #conta label { display: grid; gap: 6px; }
+#conta form { row-gap: 11px; }
 #conta input { width: 100%; }
-#conta button { margin: 3px 5px 3px 0; }
+#conta .conta-acoes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 10px; }
+#abertura #conta button { min-width: 0; padding: 9px 12px; font: inherit; }
+#abertura #conta .conta-acoes button { background: transparent; border-color: transparent; color: #cfcbff; padding-inline: 2px; text-decoration: underline; }
+#abertura [data-entrar] { padding-block: 10px; min-width: 0; font-size: 1rem; }
+#painel[data-tela="menuJogo"] { max-width: 420px; }
+.menu-jogo-acoes { display: grid; gap: 8px; }
+@media (max-width: 700px), (max-height: 570px) {
+  #abertura .menu { justify-content: flex-start; }
+}

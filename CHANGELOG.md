@@ -2,8 +2,8 @@
 
 ## 0.3.3 — A Ascensão dos Caçadores
 
-- Tela inicial, três personagens locais, tutorial e visuais de saque importados da atualização enviada.
-- Editor de atalhos na barra de habilidades e jogo contínuo ao pressionar Esc.
+- Tela inicial com login direto e atalhos para recuperação de senha e cadastro. Três personagens locais, tutorial e visuais de saque.
+- Editor de atalhos na barra de habilidades e menu Esc para troca de personagem e ajustes de áudio e vídeo, durante a simulação.
 - Cadastro, login, recuperação, verificação de e-mail e sessões em SQLite.
 - Proficiência por arma, ajustes de classe e curva de combate no fim da progressão.
 

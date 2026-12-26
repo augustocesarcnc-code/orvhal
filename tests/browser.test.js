@@ -1,17 +1,29 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { before, after, test } from "node:test";
 import { chromium } from "playwright";
 
 let server;
 let browser;
 let url;
+let dadosTemporarios;
 
 before(async () => {
+  dadosTemporarios = await mkdtemp(join(tmpdir(), "orvhal-jogo-"));
   server = spawn(
     "python3",
-    ["-u", "-m", "http.server", "0", "--bind", "127.0.0.1"],
+    [
+      "server/orvhal.py",
+      "--port",
+      "0",
+      "--local-http",
+      "--database",
+      join(dadosTemporarios, "contas.sqlite3"),
+    ],
     { stdio: ["ignore", "pipe", "ignore"] },
   );
   url = await new Promise((resolve, reject) => {
@@ -33,11 +45,16 @@ before(async () => {
 
 after(async () => {
   await browser?.close();
-  server?.kill();
+  if (server && server.exitCode === null) {
+    server.kill();
+    await once(server, "exit");
+  }
+  if (dadosTemporarios)
+    await rm(dadosTemporarios, { recursive: true, force: true });
 });
 
 async function entrar(page) {
-  await page.click("#abertura button");
+  await page.click("#abertura [data-entrar]");
   await page.click(".personagens button");
   await page.waitForSelector("#abertura", { state: "detached" });
 }
@@ -640,13 +657,13 @@ test("três personagens têm progresso separado e a exclusão pede confirmação
     save: { versao: 1, criado: 1, nome: "Augusto", lv: 9 },
   });
   await page.reload();
-  await page.click("#abertura button");
+  await page.click("#abertura [data-entrar]");
   assert.match(await page.textContent(".personagens"), /Augusto · Nv 9/);
   await page.click(".personagens div:nth-of-type(2) button");
   await page.waitForSelector("#abertura", { state: "detached" });
   await page.waitForSelector("text=Começar aventura");
   await page.reload();
-  await page.click("#abertura button");
+  await page.click("#abertura [data-entrar]");
   const excluir = ".personagens div:nth-of-type(1) .excluir";
   await page.click(excluir);
   assert.notEqual(
@@ -660,21 +677,28 @@ test("três personagens têm progresso separado e a exclusão pede confirmação
   );
 });
 
-test("Esc não pausa e a edição no fim da barra persiste", async (t) => {
+test("Esc abre opções sem pausar e a edição no fim da barra persiste", async (t) => {
   const page = await abrir(t, {
     manual: true,
     save: { versao: 1, criado: 1, nome: "Teste", lv: 30 },
   });
   await page.keyboard.press("Escape");
-  assert.equal(await page.locator("#painel").isVisible(), false);
+  const painel = page.getByRole("dialog");
+  await painel.getByRole("heading", { name: "Menu do jogo" }).waitFor();
   await page.evaluate(async () => {
     const { runtime } = await import("/src/runtime.js");
-    const x = runtime.h.x;
-    runtime.teclas.d = true;
-    window.avancarFrames(5);
-    if (runtime.h.x <= x) throw new Error("Esc interrompeu o movimento");
-    delete runtime.teclas.d;
+    runtime.rec[0] = 3;
+    window.avancarFrames(6);
+    if (runtime.rec[0] >= 3) throw new Error("Esc parou a simulação");
   });
+  await botao(page, "Áudio e vídeo").click();
+  await painel.getByRole("heading", { name: "Áudio", exact: true }).waitFor();
+  await painel.getByRole("heading", { name: "Vídeo", exact: true }).waitFor();
+  const volume = painel.getByRole("slider", { name: "Música" });
+  await volume.fill("0.1");
+  assert.equal((await ficha(page)).cfg.mus, 0.1);
+  await page.keyboard.press("Escape");
+  await painel.waitFor({ state: "hidden" });
   const editar = page.locator(".dock button").last();
   assert.equal(
     await editar.getAttribute("aria-label"),
@@ -685,8 +709,11 @@ test("Esc não pausa e a edição no fim da barra persiste", async (t) => {
   assert.deepEqual((await ficha(page)).barra, [1, 0, 2, 3, 4, 5, 6]);
   await page.keyboard.press("Escape");
   await page.locator("#painel").waitFor({ state: "hidden" });
-  await page.reload();
-  await entrar(page);
+  await page.keyboard.press("Escape");
+  await botao(page, "Trocar personagem").click();
+  const personagens = page.locator(".personagens");
+  await personagens.getByRole("button", { name: /Teste · Nv 30/ }).click();
+  await page.locator("#abertura").waitFor({ state: "detached" });
   assert.deepEqual((await ficha(page)).barra, [1, 0, 2, 3, 4, 5, 6]);
 });
 

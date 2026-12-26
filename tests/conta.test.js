@@ -57,8 +57,13 @@ with serve(".",temp/"accounts.db","127.0.0.1",0,"https://orvhal.test",False,emai
     return linhas.find((linha) => linha[1] === tipo)[2];
   }
   await page.goto(url);
-  await botao("Minha conta").click();
-  await botao("Criar conta").click();
+  assert.equal(await email().isVisible(), true);
+  assert.equal(
+    await page.getByLabel("Senha", { exact: true }).isVisible(),
+    true,
+  );
+  await botao("Esqueci a senha").waitFor();
+  await botao("Cadastre-se").click();
   await email().fill(endereco);
   await page.getByLabel("Senha", { exact: true }).fill(senha);
   await botao("Criar conta").click();
@@ -80,8 +85,7 @@ with serve(".",temp/"accounts.db","127.0.0.1",0,"https://orvhal.test",False,emai
   );
   await page.goto(await link("verify"));
   await assertTexto("E-mail verificado.");
-  await botao("Fechar").click();
-  await botao("Minha conta").click();
+  await page.reload();
   await botao("Sair da conta").click();
   await assertTexto("Sessão encerrada.");
   await email().fill(endereco);

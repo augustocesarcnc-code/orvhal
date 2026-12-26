@@ -9,7 +9,7 @@ import { telaExpedicoes } from "./expedicoes.js";
 import { svg, skillIcon, medalha, medidor, montarHUD } from "./visual.js";
 import { somInterface } from "./audio.js";
 import { el, bt } from "./dom.js";
-import { config } from "./configuration.js";
+import { config, trocarPersonagem } from "./configuration.js";
 import { $ } from "./canvas.js";
 import { s, salvar, avisoSave } from "./save.js";
 import {
@@ -52,6 +52,7 @@ const feito = () => {
 const TIT = {
   perso: "Personagem",
   editarBarra: "Editar barra de habilidades",
+  menuJogo: "Menu do jogo",
   treino: "Salão de Treinamento",
   inv: "Inventário",
   status: "Status",
@@ -344,6 +345,11 @@ function menu() {
   if (runtime.aba === "inv") mochila(d);
   if (runtime.aba === "perso") perso(d);
   if (runtime.aba === "treino") telaTreino(d);
+  if (runtime.aba === "menuJogo") {
+    d.classList.add("menu-jogo-acoes");
+    bt("Trocar personagem", trocarPersonagem, d);
+    bt("Áudio e vídeo", () => abrir("config"), d);
+  }
   if (runtime.aba === "config") config(d);
   if (runtime.aba === "editarBarra") editarHabilidades(d);
   if (runtime.aba === "forja") telaForja(d);

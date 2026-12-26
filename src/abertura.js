@@ -1,6 +1,7 @@
 // Tela inicial e seleção de personagem. O login entra com as contas da 0.3.3A.
 import { TOTAL, chaveDoSlot, escolherSlot } from "./slots.js";
 import { CLASSES } from "./catalogs.js";
+import { instalarConta } from "./conta.js";
 
 const tela = document.querySelector("#abertura");
 const jogo = document.querySelector("#orvhal");
@@ -32,7 +33,8 @@ function ler(n) {
 }
 
 function selecao() {
-  menu.querySelector("[data-entrar]")?.remove();
+  menu.querySelector("[data-entrar]").hidden = true;
+  menu.querySelector("#conta").hidden = true;
   menu.querySelector(".personagens")?.remove();
   const lista = criar("div", "", menu);
   lista.className = "personagens";
@@ -65,6 +67,14 @@ function selecao() {
       selecao();
     });
   }
+  const voltar = criar("button", "Voltar à tela inicial", lista);
+  voltar.type = "button";
+  voltar.onclick = () => {
+    lista.remove();
+    menu.querySelector("#conta").hidden = false;
+    iniciar.hidden = false;
+    iniciar.focus();
+  };
   lista.querySelector("button").focus();
 }
 
@@ -83,8 +93,10 @@ async function entrar(n) {
   setTimeout(() => tela.remove(), reduzido ? 0 : 700);
 }
 
-const iniciar = menu.querySelector("button");
-iniciar.dataset.entrar = "";
+const iniciar = menu.querySelector("[data-entrar]");
 iniciar.addEventListener("click", selecao);
-import { instalarConta } from "./conta.js";
 instalarConta(menu);
+if (location.hash === "#personagens") {
+  history.replaceState(null, "", location.pathname + location.search);
+  selecao();
+}

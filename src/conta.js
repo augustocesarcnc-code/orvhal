@@ -33,18 +33,9 @@ function elemento(tag, texto, pai) {
 export function instalarConta(menu) {
   const controle = new AbortController();
   menu.addEventListener("orvhal-jogar", () => controle.abort(), { once: true });
-  const atalho = elemento("button", "Minha conta", menu);
-  atalho.type = "button";
-  const caixa = document.createElement("dialog");
-  caixa.id = "conta";
-  caixa.setAttribute("aria-labelledby", "titulo-conta");
-  document.body.append(caixa);
+  const caixa = menu.querySelector("#conta");
   let operacao = 0;
   let token;
-  caixa.addEventListener("close", () => {
-    operacao++;
-  });
-  atalho.addEventListener("click", abrirConta);
 
   function botao(pai, texto, acao) {
     const b = elemento("button", texto, pai);
@@ -54,32 +45,29 @@ export function instalarConta(menu) {
   }
 
   function moldura(nome) {
+    operacao++;
     caixa.replaceChildren();
     const cab = elemento("header", "", caixa);
     elemento("h2", nome, cab).id = "titulo-conta";
-    botao(cab, "Fechar", () => caixa.close());
     const status = elemento("p", "", caixa);
     status.setAttribute("role", "status");
     return status;
   }
 
-  async function abrirConta() {
-    if (!caixa.open) caixa.showModal();
-    const status = moldura("Conta Orvhal");
-    status.textContent = "Consultando sessão…";
-    const id = ++operacao;
+  async function carregarSessao() {
+    const id = operacao;
     try {
       const dados = await api("session");
-      if (id !== operacao) return;
-      if (dados.account) mostrarConta(dados);
-      else tela("login");
-    } catch (e) {
-      if (id === operacao) status.textContent = e.message;
+      if (id === operacao && !controle.signal.aborted && dados.account)
+        mostrarConta(dados);
+    } catch {
+      // O formulário permanece disponível para uma nova tentativa.
     }
   }
 
   function mostrarConta(dados) {
     const status = moldura("Conta Orvhal");
+    menu.querySelector("[data-entrar]").textContent = "Escolher personagem";
     elemento("p", dados.account.email, caixa);
     elemento(
       "p",
@@ -127,6 +115,7 @@ export function instalarConta(menu) {
 
   function tela(modo, mensagem = "") {
     const status = moldura(titulo[modo]);
+    menu.querySelector("[data-entrar]").textContent = "Entrar em Veyr";
     status.textContent = mensagem;
     const form = elemento("form", "", caixa);
     if (modo !== "reset") campo(form, "E-mail", "email", "email", "email");
@@ -170,8 +159,10 @@ export function instalarConta(menu) {
     };
     if (modo !== "login") botao(caixa, "Voltar ao login", () => tela("login"));
     else {
-      botao(caixa, "Criar conta", () => tela("register"));
-      botao(caixa, "Esqueci a senha", () => tela("forgot"));
+      const acoes = elemento("div", "", caixa);
+      acoes.className = "conta-acoes";
+      botao(acoes, "Esqueci a senha", () => tela("forgot"));
+      botao(acoes, "Cadastre-se", () => tela("register"));
     }
   }
 
@@ -181,8 +172,9 @@ export function instalarConta(menu) {
     );
     if (link) {
       history.replaceState(null, "", location.pathname + location.search);
-      if (!caixa.open) caixa.showModal();
-      operacao++;
+      if (caixa.hidden) menu.querySelector(".personagens")?.remove();
+      caixa.hidden = false;
+      menu.querySelector("[data-entrar]").hidden = false;
       if (link[1] === "reset") {
         token = link[2];
         tela("reset");
@@ -197,8 +189,13 @@ export function instalarConta(menu) {
           });
         botao(caixa, "Entrar", () => tela("login"));
       }
+      return true;
     }
+    return false;
   }
   window.addEventListener("hashchange", abrirLink, { signal: controle.signal });
-  abrirLink();
+  if (!abrirLink()) {
+    tela("login");
+    void carregarSessao();
+  }
 }

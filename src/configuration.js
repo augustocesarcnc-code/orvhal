@@ -3,6 +3,12 @@ import { runtime } from "./runtime.js";
 import { el, bt } from "./dom.js";
 import { feito, menu } from "./interface.js";
 
+export function trocarPersonagem() {
+  salvar();
+  location.hash = "personagens";
+  location.reload();
+}
+
 function config(d) {
   const c = s.cfg;
   if (avisoSave) el("p", avisoSave, d).setAttribute("role", "status");
@@ -53,14 +59,7 @@ function config(d) {
     },
     video,
   );
-  bt(
-    "Voltar à seleção de personagens",
-    () => {
-      salvar();
-      location.reload();
-    },
-    d,
-  );
+  bt("Voltar à seleção de personagens", trocarPersonagem, d);
   let certeza = 0;
   const z = bt(
     "Novo personagem (apaga o progresso)",
