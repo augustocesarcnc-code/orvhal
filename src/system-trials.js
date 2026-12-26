@@ -1,0 +1,161 @@
+import { s, salvar } from "./save.js";
+import { runtime } from "./runtime.js";
+import { aliados } from "./party.js";
+import { entrar, criatura, fim } from "./dungeons.js";
+import { podeEquipar } from "./items.js";
+import { usa } from "./equipment.js";
+import { CLASSES } from "./catalogs.js";
+import { menu } from "./interface.js";
+import { vozDoSistema } from "./sistema.js";
+import { premiarProva, premiarSistema } from "./system-journey.js";
+import { vidaMax } from "./player.js";
+
+export const PROVAS = {
+  dupla: { nome: "Fenda dupla · Duas Margens", minutos: 12, penalidade: 0 },
+  vigilia: { nome: "Sobrevivência · A Vigília", minutos: 3, penalidade: 2 },
+  classe: { nome: "Prova de mudança de classe", minutos: 8, penalidade: 2 },
+};
+
+export function resolverProva(sucesso) {
+  const sistema = s.sistema;
+  if (!sistema.prova) return;
+  const { tipo, alvo } = sistema.prova;
+  const partida = runtime.provaAtiva;
+  if (partida) aliados.splice(0, aliados.length, ...partida.aliados);
+  runtime.provaAtiva = null;
+  sistema.prova = null;
+  if (sucesso) {
+    if (tipo === "classe") {
+      s.classe = alvo;
+      if (!sistema.ramos.includes(alvo)) sistema.ramos.push(alvo);
+      for (const slot of Object.keys(s.eq)) {
+        const item = usa(slot);
+        if (item && !podeEquipar(item)) delete s.eq[slot];
+      }
+      premiarSistema({ ecos: 12, pontos: 1, cura: 1 });
+      vozDoSistema(`Mudança de classe concluída · ${CLASSES[alvo][0]}.`, true);
+    } else {
+      premiarProva(tipo);
+      vozDoSistema(`${PROVAS[tipo].nome} concluída.`);
+    }
+  } else {
+    const penalidade = Math.min(sistema.sigilos, PROVAS[tipo].penalidade);
+    sistema.sigilos -= penalidade;
+    // An interrupted campaign run refunds the story key until the chapter is complete.
+    if (tipo === "dupla" && sistema.capitulo === 3)
+      sistema.chaves.dupla = Math.min(99, sistema.chaves.dupla + 1);
+    vozDoSistema(
+      penalidade
+        ? `Prova encerrada · ${penalidade} sigilos consumidos.`
+        : "O Sistema registrou uma tentativa interrompida.",
+    );
+  }
+  salvar();
+}
+
+export async function iniciarProva(tipo, alvo = "") {
+  const sistema = s.sistema;
+  if (
+    !Object.hasOwn(PROVAS, tipo) ||
+    !sistema.manifesto ||
+    sistema.capitulo < 3 ||
+    runtime.ativo ||
+    runtime.carregando ||
+    sistema.prova
+  )
+    return false;
+  if (tipo === "classe") {
+    if (
+      !Object.hasOwn(CLASSES, alvo) ||
+      !s.classe ||
+      alvo === s.classe ||
+      s.lv < 6
+    )
+      return false;
+  } else if (!sistema.chaves[tipo]) return false;
+  if (tipo === "vigilia" && sistema.ecos < 15) return false;
+
+  if (!(await entrar(0))) return false;
+  if (tipo !== "classe") sistema.chaves[tipo]--;
+  sistema.prova = {
+    tipo,
+    alvo,
+    prazo: Date.now() + PROVAS[tipo].minutos * 60_000,
+  };
+  runtime.provaAtiva = {
+    tipo,
+    etapa: 1,
+    aliados: aliados.splice(0),
+    restante: 45,
+    reforco: 0,
+    trocando: false,
+  };
+  if (tipo === "vigilia") {
+    runtime.h.x = 600;
+    runtime.h.y = 648;
+  }
+  vozDoSistema(
+    `${PROVAS[tipo].nome} aberta. Esta passagem reconhece uma única assinatura.`,
+    true,
+  );
+  salvar();
+  menu();
+  return true;
+}
+
+export function atravessarProva() {
+  const prova = runtime.provaAtiva;
+  if (!prova || prova.trocando) return;
+  if (Date.now() >= s.sistema.prova.prazo)
+    return fim("O prazo da prova terminou.");
+  if (prova.tipo === "dupla" && prova.etapa === 1) {
+    prova.trocando = true;
+    const vida = runtime.h.vida;
+    void entrar(1).then((entrou) => {
+      prova.trocando = false;
+      if (!entrou || runtime.provaAtiva !== prova) return;
+      prova.etapa = 2;
+      runtime.h.vida = Math.min(vida, vidaMax());
+      vozDoSistema(
+        "A segunda margem recebeu você. A vitalidade atravessou com o mesmo pulso.",
+        true,
+      );
+    });
+    return;
+  }
+  resolverProva(true);
+  fim("Prova do Sistema concluída.");
+}
+
+export function passoProva(dt) {
+  const prova = runtime.provaAtiva;
+  if (!prova || prova.trocando) return;
+  if (Date.now() >= s.sistema.prova.prazo) {
+    fim("O prazo da prova terminou.");
+    return;
+  }
+  if (prova.tipo !== "vigilia" || runtime.saidaCripta) return;
+  prova.restante = Math.max(0, prova.restante - dt);
+  prova.reforco -= dt;
+  if (prova.restante > 0 && prova.reforco <= 0) {
+    prova.reforco = 9;
+    for (const [i, x] of [548, 599, 651].entries())
+      runtime.ms.push(
+        criatura(
+          x,
+          579 + i * 6,
+          22 + 3 * Math.floor((45 - prova.restante) / 9),
+          6,
+          false,
+        ),
+      );
+  }
+  if (
+    !prova.restante &&
+    runtime.ms.length === 0 &&
+    runtime.drops.length === 0
+  ) {
+    runtime.saidaCripta = true;
+    vozDoSistema("Câmara estabilizada. Alcance o portal de saída.");
+  }
+}

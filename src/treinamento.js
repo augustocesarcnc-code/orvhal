@@ -125,7 +125,7 @@ async function entrarTreino() {
     auto: false,
     teclas: {},
     alvo: null,
-    rec: Array(8).fill(0),
+    rec: Array(9).fill(0),
     barreira: 0,
     furia: 0,
     meteoros: [],

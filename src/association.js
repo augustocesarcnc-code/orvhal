@@ -1,3 +1,4 @@
+import { sincronizarCampanha } from "./system-journey.js";
 import { s } from "./save.js";
 import { RK, TEMAS } from "./dungeons.js";
 import { meuRank } from "./progression.js";
@@ -73,6 +74,7 @@ export function telaLicenca(pai) {
       () => {
         s.registroCacador =
           "VEYR-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+        sincronizarCampanha();
         avisar("mundo", "Registro oficial de caçador expedido.");
         feito();
       },

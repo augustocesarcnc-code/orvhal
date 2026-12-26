@@ -66,10 +66,19 @@ function boneco(o, partes, utensilio) {
         ? 1 + (Math.floor(o.anda * 11) % 8)
         : 0,
     e = o.esc || 1;
-  ctx.fillStyle = "#0007";
-  ctx.beginPath();
-  ctx.ellipse(o.x, o.y + 12 * e, 14 * e, 5 * e, 0, 0, 7);
-  ctx.fill();
+  const sombra = o.nasce > 0 ? 1 - o.nasce / 0.8 : 1;
+  ctx.save();
+  ctx.globalAlpha = sombra;
+  for (const [dx, dy, rx, ry, cor] of [
+    [3, 14, 17, 5.5, "#01091853"],
+    [0, 11.5, 9.5, 3, "#0009"],
+  ]) {
+    ctx.fillStyle = cor;
+    ctx.beginPath();
+    ctx.ellipse(o.x + dx * e, o.y + dy * e, rx * e, ry * e, 0, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
   ctx.globalAlpha = o.nasce > 0 ? 1 - o.nasce / 0.8 : o.dor > 0 ? 0.5 : 1;
   const oito =
       ((Math.round((o.ang ?? Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8,
@@ -106,9 +115,17 @@ function boneco(o, partes, utensilio) {
   }
   if (utensilio) {
     ctx.save();
-    ctx.translate(o.x + (lin === 1 ? -10 : 10) * e, o.y - 13 * e + resp);
+    const mao = [-8, 9, 9, 11][lin];
+    const fase = bate ? 1 - o.golpe / dur : 0;
+    const arco = bate
+      ? Math.sin(fase * Math.PI) * (utensilio === "arco" ? 0.24 : 0.8)
+      : 0;
+    ctx.translate(
+      o.x + (mao + arco * 4) * e,
+      o.y - (lin === 0 ? 18 : 14) * e + resp,
+    );
     ctx.scale(e, e);
-    ctx.rotate(bate ? 0.55 : -0.18);
+    ctx.rotate((mao < 0 ? -1 : 1) * (arco - 0.18));
     ctx.strokeStyle = utensilio === "martelo" ? "#866247" : "#c29358";
     ctx.lineWidth = 2;
     ctx.beginPath();

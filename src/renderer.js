@@ -66,7 +66,14 @@ function desenhar(t) {
       brilho(ctx, x, y, raio + Math.sin(t / 240 + x) * 3, cor);
     if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, meuRank(), t);
     if (runtime.criptaNova && runtime.saidaCripta)
-      pintarPortal(saidaAtual().x, saidaAtual().y, 0.75, fenda + 1, t);
+      pintarPortal(
+        saidaAtual().x,
+        saidaAtual().y,
+        0.75,
+        fenda + 1,
+        t,
+        Boolean(runtime.provaAtiva),
+      );
   }
   if (runtime.local === "cidade") {
     ctx.fillStyle = "#0b1324ed";
@@ -295,8 +302,16 @@ function desenhar(t) {
   pintarPlanta(mx, my, m / W);
   pintarNevoa(mx, my, m / W);
   for (const ponto of pontosCripta()) {
-    ctx.fillStyle = ponto.cor;
-    ctx.fillRect(mx + (ponto.x * m) / W - 1, my + (ponto.y * m) / W - 1, 3, 3);
+    const px = mx + (ponto.x * m) / W;
+    const py = my + (ponto.y * m) / W;
+    ctx.fillStyle = runtime.provaAtiva ? "#c0a1ff" : ponto.cor;
+    ctx.beginPath();
+    ctx.moveTo(px, py - 4);
+    ctx.lineTo(px + 4, py);
+    ctx.lineTo(px, py + 4);
+    ctx.lineTo(px - 4, py);
+    ctx.closePath();
+    ctx.fill();
   }
   for (const o of areaCivil()
     ? npcsDaArea()
@@ -306,13 +321,18 @@ function desenhar(t) {
     ctx.fillStyle = o.p ? "#9fe4ff" : "#ff5a6a";
     ctx.fillRect(mx + (o.x * m) / W - 2, my + (o.y * m) / W - 2, 4, 4);
   }
+  ctx.save();
+  ctx.translate(mx + (runtime.h.x * m) / W, my + (runtime.h.y * m) / W);
+  ctx.rotate(runtime.h.ang);
   ctx.fillStyle = "#ffe08a";
-  ctx.fillRect(
-    mx + (runtime.h.x * m) / W - 2,
-    my + (runtime.h.y * m) / W - 2,
-    5,
-    5,
-  );
+  ctx.beginPath();
+  ctx.moveTo(5, 0);
+  ctx.lineTo(-3, 3);
+  ctx.lineTo(-2, 0);
+  ctx.lineTo(-3, -3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
   ctx.textAlign = "start";
 }
 
@@ -321,6 +341,21 @@ function pintarAura(o, rank, t) {
   const intensidade = 6 + rank * 2;
   const altura = 15 + rank * 5;
   ctx.save();
+  if (rank >= 3) {
+    ctx.strokeStyle = CORR[rank];
+    ctx.globalAlpha = 0.2 + 0.08 * Math.sin(t / 340 + rank);
+    ctx.beginPath();
+    ctx.ellipse(
+      o.x,
+      o.y + 10,
+      17 + rank * 1.5,
+      6 + rank * 0.45,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.stroke();
+  }
   ctx.fillStyle = CORR[rank];
   for (let i = 0; i < intensidade; i++) {
     const p = (t / (720 - rank * 38) + i / intensidade) % 1;

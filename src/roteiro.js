@@ -22,6 +22,7 @@ export const bauAtual = () => runtime.campoFenda?.tesouro ?? tesouro;
 export function guiaCripta() {
   if (runtime.saidaCripta) return saidaAtual();
   if (runtime.ms.length) return null;
+  if (runtime.provaAtiva?.tipo === "vigilia") return null;
   const sala = salasAtuais()[runtime.onda];
   if (!sala) return null;
   if (runtime.campoFenda) return sala;
@@ -55,7 +56,10 @@ export function acaoCripta() {
   if (!runtime.criptaNova) return null;
   if (runtime.saidaCripta && pertoDo(saidaAtual(), 48))
     return {
-      rotulo: "Atravessar portal de saída",
+      rotulo:
+        runtime.provaAtiva?.tipo === "dupla" && runtime.provaAtiva.etapa === 1
+          ? "Atravessar para a segunda margem"
+          : "Atravessar portal de saída",
       executar: concluirFenda,
     };
   if (!runtime.bauCripta && runtime.onda >= 3 && pertoDo(bauAtual(), 44))

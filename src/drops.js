@@ -24,6 +24,11 @@ export function desenharDrop(d, t) {
   const x = d.x,
     y = d.y + Math.sin(t / 220 + d.x) * 2;
   ctx.save();
+  const largura = d.tipo === "item" ? 12 : 8;
+  ctx.fillStyle = "#02051188";
+  ctx.beginPath();
+  ctx.ellipse(x, d.y + 8, largura, 2.7, 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.lineWidth = 1;
   ctx.strokeStyle = "#140d18";
   if (d.tipo === "ouro") {
@@ -106,7 +111,7 @@ export function desenharDrop(d, t) {
           cor,
         );
   } else {
-    const chave = d.v.slot + d.v.t;
+    const chave = [d.v.slot, d.v.t, d.v.armaTipo].join(":");
     if (!icones.has(chave)) icones.set(chave, icone(d.v));
     const [, cor] = raridade(d.v);
     if (indiceRaridade(d.v) >= 2) {

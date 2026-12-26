@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — O Despertar do Sistema · abertura jogável
+
+- Campanha em Veyr com quatro capítulos de abertura, a manifestação do Intervalo e o arquivo privado persistente.
+- Missões diárias e emergenciais, condições secretas, títulos com bônus, prática de habilidades, Pulso do Intervalo e recompensas em atributos e vitalidade.
+- Loja de sigilos, inventário dimensional, Fenda dupla, Vigília de sobrevivência e prova de mudança de classe.
+- Portais do Sistema, minimapa direcional, sombras de contato e variações de aparência com os sprites LPC e cenários 2.5D existentes.
+
 ## 0.3.3 — A Ascensão dos Caçadores
 
 - Tela inicial com login direto e atalhos para recuperação de senha e cadastro. Três personagens locais, tutorial e visuais de saque.

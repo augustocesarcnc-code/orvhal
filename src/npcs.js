@@ -178,6 +178,18 @@ const NPCS = [
   ang: Math.PI / 2,
 }));
 
+const PERFIS_ASSOCIACAO = {
+  Seren: { cabelo: "cab3|#653333", tom: "#b07850" },
+  Auren: { cabelo: "cab2|#d6c5da", utensilio: "cajado" },
+  Iria: { cabelo: "cab1|#221b43", tom: "#7a4c34", roupa: "peito3" },
+  Thane: { cabelo: "cab0|#594039", roupa: "peito2" },
+  Mira: { cabelo: "cab3|#a96e4e", roupa: "peito1" },
+  Selys: { cabelo: "cab2|#b7bbd8", tom: "#b07850" },
+  Edrin: { cabelo: "cab1|#534737" },
+  Neris: { cabelo: "cab3|#e4c899", tom: "#b07850", utensilio: "arco" },
+  Lucan: { cabelo: "cab0|#6b5747", roupa: "peito0" },
+};
+
 const FUNCIONARIOS = [
   ["Seren", "licenca", "Recepção e registro", 342, 307, "#405882"],
   ["Auren", "avaliacao", "Avaliação de energia", 600, 335, "#634879"],
@@ -197,7 +209,8 @@ const FUNCIONARIOS = [
   rank,
   roupa: "camisa|" + cor,
   cabelo: "cab2|#c1ac95",
-  arma: rank ? "ironfg" : undefined,
+  arma: rank && !PERFIS_ASSOCIACAO[n]?.utensilio ? "ironfg" : undefined,
+  ...PERFIS_ASSOCIACAO[n],
   ang: Math.PI / 2,
   anda: 0,
   golpe: 0,
@@ -214,11 +227,11 @@ export function trajeNpc(nome) {
   const n = perfilNpc(nome);
   if (!n) return ["corpo", "calca", "camisa", "cabeca", "cabelo"];
   return [
-    "corpo",
+    n.tom ? "corpo|" + n.tom : "corpo",
     "calca",
     "botas0",
     n.roupa,
-    "cabeca",
+    n.tom ? "cabeca|" + n.tom : "cabeca",
     n.cabelo,
     n.escudo,
     n.arma,

@@ -1,3 +1,5 @@
+import { observarDerrota } from "./system-journey.js";
+import { passoProva } from "./system-trials.js";
 import { registrarUsoArma, nivelArma } from "./proficiencia.js";
 import { concluirRuptura } from "./incursoes.js";
 import { avancarTreino, registrarGolpeTreino } from "./treinamento.js";
@@ -168,6 +170,7 @@ function passo(dt) {
       derrotaExpedicao(m);
       continue;
     }
+    observarDerrota(m, fenda, meuRank());
     dia().mortes++;
     s.tot.k++;
     soltar(m);
@@ -188,8 +191,12 @@ function passo(dt) {
   if (runtime.defesaRuptura) {
     if (!runtime.ms.length) concluirRuptura();
   } else if (runtime.exploracao) avancarExpedicao();
-  else if (runtime.criptaNova) avancarCripta();
-  else if (!runtime.ms.length) {
+  else if (runtime.criptaNova) {
+    if (runtime.provaAtiva) passoProva(dt);
+    if (runtime.ativo && runtime.provaAtiva?.tipo !== "vigilia")
+      avancarCripta();
+    else if (runtime.saidaCripta && runtime.auto) avancarCripta();
+  } else if (!runtime.ms.length) {
     if (runtime.onda < 4) chamar();
     else if (!runtime.drops.length) concluirFenda();
   }

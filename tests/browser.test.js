@@ -903,3 +903,262 @@ test("TAB exibe e recolhe saque em +0 nos dois modos e preserva peça +15", asyn
   await page.keyboard.press("Tab");
   await ouro.waitFor({ state: "hidden" });
 });
+
+test("0.4 abre a campanha com o registro, manifesta o Sistema e conclui as duas margens", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    viewport: { width: 1440, height: 950 },
+    save: {
+      nome: "Líria",
+      criado: 1,
+      classe: "mago",
+      tutorial: 5,
+      lv: 8,
+      forca: 20,
+    },
+  });
+  await botao(page, "Campanha").click();
+  await page.getByText("I · O registro de Veyr", { exact: true }).waitFor();
+  assert.equal(
+    await page
+      .locator("#topo")
+      .getByRole("button", { name: "Sistema", exact: true })
+      .count(),
+    0,
+  );
+  await page.keyboard.press("Escape");
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    Object.assign(runtime.h, { x: 280, y: 306 });
+    window.avancarFrames(1);
+  });
+  await botao(page, "E · Entrar na Associação").click();
+  await page.waitForFunction(
+    async () =>
+      (await import("/src/runtime.js")).runtime.local === "associacao",
+  );
+  const mover = (x, y) =>
+    page.evaluate(
+      async ([x, y]) => {
+        const { runtime } = await import("/src/runtime.js");
+        Object.assign(runtime.h, { x, y });
+        window.avancarFrames(1);
+      },
+      [x, y],
+    );
+  await mover(342, 316);
+  await botao(page, "E · Recepção e registro").click();
+  await botao(page, "Emitir licença de caçador").click();
+  assert.equal((await ficha(page)).sistema.capitulo, 1);
+  await page.keyboard.press("Escape");
+  await mover(600, 651);
+  await botao(page, "E · Voltar a Veyr").click();
+  await page.waitForFunction(
+    async () => (await import("/src/runtime.js")).runtime.local === "cidade",
+  );
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+
+  async function derrotarGuardiao() {
+    await page.evaluate(async () => {
+      const { runtime } = await import("/src/runtime.js");
+      const { criatura } = await import("/src/dungeons.js");
+      const { ferir } = await import("/src/combat.js");
+      const { saidaAtual } = await import("/src/roteiro.js");
+      window.avancarFrames(1);
+      const guardiao = criatura(600, 440, 30, 1, true);
+      guardiao.nasce = 0;
+      runtime.onda = 4;
+      runtime.h.vida = 12;
+      runtime.ms = [guardiao];
+      ferir(guardiao, 200);
+      window.avancarFrames(1);
+      window.avancarFrames(520);
+      Object.assign(runtime.h, saidaAtual());
+      window.avancarFrames(1);
+    });
+  }
+
+  // Capture the actual first manifestation with the expedition still active.
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { criatura } = await import("/src/dungeons.js");
+    const { ferir } = await import("/src/combat.js");
+    const guardiao = criatura(600, 440, 5, 0, true);
+    guardiao.nasce = 0;
+    runtime.ms = [guardiao];
+    runtime.onda = 4;
+    runtime.h.vida = 12;
+    ferir(guardiao, 20);
+    window.avancarFrames(1);
+  });
+  await page
+    .locator("#manifestacao")
+    .getByText(/segunda inscrição/)
+    .waitFor();
+  await page.screenshot({
+    path: "artifacts/04-manifestacao.png",
+    animations: "disabled",
+  });
+  assert.equal((await ficha(page)).sistema.capitulo, 2);
+  assert.ok((await ficha(page)).sistema.titulos.includes("limiar"));
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { saidaAtual } = await import("/src/roteiro.js");
+    window.avancarFrames(520);
+    Object.assign(runtime.h, saidaAtual());
+    window.avancarFrames(1);
+  });
+  await botao(page, "E · Atravessar portal de saída").click();
+  assert.equal((await ficha(page)).sistema.chaves.dupla, 1);
+  await frames(page, 2);
+  await page
+    .locator("#topo")
+    .getByRole("button", { name: "Sistema", exact: true })
+    .click();
+  await page.getByText("IV · Duas margens", { exact: true }).waitFor();
+  await page.screenshot({
+    path: "artifacts/04-campanha.png",
+    animations: "disabled",
+  });
+  await botao(page, "Arquivo dimensional").click();
+  await botao(page, "Equipar · Sobrevivente do Limiar · +3 defesa").click();
+  assert.equal((await ficha(page)).sistema.titulo, "limiar");
+  await botao(page, "Provas").click();
+  await botao(page, "Abrir Fenda dupla").click();
+  await botao(page, "Fugir").waitFor();
+  await derrotarGuardiao();
+  await botao(page, "E · Atravessar para a segunda margem").click();
+  await page.waitForFunction(
+    async () =>
+      (await import("/src/runtime.js")).runtime.provaAtiva?.etapa === 2,
+  );
+  await frames(page, 1);
+  await page.getByText(/Margem 2\/2/).waitFor();
+  await page.screenshot({
+    path: "artifacts/04-segunda-margem.png",
+    animations: "disabled",
+  });
+  await derrotarGuardiao();
+  await botao(page, "E · Atravessar portal de saída").click();
+  const salvo = await ficha(page);
+  assert.equal(salvo.sistema.capitulo, 4);
+  assert.equal(salvo.tot.f, 1);
+  assert.equal(salvo.rankOficial, 0);
+  assert.equal(salvo.sistema.prova, null);
+  assert.ok(salvo.sistema.titulos.includes("testemunha"));
+  await page.reload();
+  await entrar(page);
+  assert.equal((await ficha(page)).sistema.capitulo, 4);
+});
+
+test("0.4 pratica uma habilidade, compra uma chave e aplica a penalidade uma vez", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Vale",
+      criado: 1,
+      classe: "guerreiro",
+      lv: 8,
+      ouro: 80,
+      tutorial: 5,
+      sistema: {
+        manifesto: true,
+        capitulo: 3,
+        ecos: 15,
+        sigilos: 12,
+        usos: [0, 9],
+      },
+    },
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+  await page.keyboard.press("x");
+  await page.getByRole("button", { name: /Pulso do Intervalo/ }).waitFor();
+  assert.equal((await ficha(page)).sistema.usos[1], 10);
+  await botao(page, "Fugir").click();
+  await page
+    .locator("#topo")
+    .getByRole("button", { name: "Sistema", exact: true })
+    .click();
+  await botao(page, "Arquivo dimensional").click();
+  await botao(page, "Chave de Vigília · 5 sigilos").click();
+  await botao(page, "Provas").click();
+  await botao(page, "Iniciar Vigília").click();
+  await botao(page, "Fugir").waitFor();
+  await frames(page, 2);
+  await page.getByText(/Sobreviva por 45 s/).waitFor();
+  assert.equal((await ficha(page)).sistema.chaves.vigilia, 0);
+  await botao(page, "Fugir").click();
+  const dados = await ficha(page);
+  assert.equal(dados.sistema.sigilos, 5);
+  assert.equal(dados.ouro, 80);
+  assert.equal(dados.sistema.prova, null);
+  await page.reload();
+  await entrar(page);
+  assert.equal((await ficha(page)).sistema.sigilos, 5);
+});
+
+test("0.4 remunera a Vigília e conclui a mudança de classe pelo portal", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Iris",
+      classe: "guerreiro",
+      lv: 9,
+      tutorial: 5,
+      rankOficial: 1,
+      bag: [{ id: "espada", slot: "arma", t: 2, up: 9, armaTipo: "maça" }],
+      eq: { arma: "espada" },
+      sistema: {
+        manifesto: true,
+        capitulo: 3,
+        ecos: 15,
+        chaves: { vigilia: 1 },
+      },
+    },
+  });
+  async function abrirProvas() {
+    await page.locator("#topo [data-operacao=sistema]").click();
+    await botao(page, "Provas").click();
+  }
+
+  await abrirProvas();
+  await botao(page, "Iniciar Vigília").click();
+  await botao(page, "Fugir").waitFor();
+  await frames(page, 2);
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { saidaAtual } = await import("/src/roteiro.js");
+    if (!runtime.ms.length) throw new Error("A Vigília não chamou inimigos");
+    runtime.provaAtiva.restante = 0.01;
+    runtime.ms = [];
+    Object.assign(runtime.h, saidaAtual());
+    window.avancarFrames(2);
+  });
+  await botao(page, "E · Atravessar portal de saída").click();
+  const vigilia = await ficha(page);
+  assert.equal(vigilia.sistema.chaves.vigilia, 0);
+  assert.ok(vigilia.sistema.titulos.includes("vigilia"));
+  assert.ok(vigilia.sistema.ecos > 15);
+  await abrirProvas();
+  await page.getByLabel("Classe desejada").selectOption("mago");
+  await botao(page, "Aceitar prova de classe").click();
+  await botao(page, "Fugir").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { saidaAtual } = await import("/src/roteiro.js");
+    runtime.onda = 4;
+    Object.assign(runtime.h, saidaAtual());
+    window.avancarFrames(2);
+  });
+  await botao(page, "E · Atravessar portal de saída").click();
+  const salvo = await ficha(page);
+  assert.equal(salvo.classe, "mago");
+  assert.deepEqual(salvo.sistema.ramos, ["mago"]);
+  assert.equal(salvo.eq.arma, undefined);
+  assert.equal(salvo.bag[0].up, 9);
+  assert.equal(salvo.rankOficial, 1);
+});

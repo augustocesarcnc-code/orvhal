@@ -72,3 +72,32 @@ test("evita sobrescrever um save ilegível ou de versão futura", () => {
   }
   assert.equal(abrirSave({ getItem: () => null }).gravavel, true);
 });
+
+test("isola o estado novo do Sistema do rank, dos itens e dos atributos", () => {
+  const dados = migrar({
+    nome: "Líria",
+    lv: 9,
+    rankOficial: 2,
+    pts: 6,
+    bag: [{ id: "item", slot: "arma", t: 1, up: 15 }],
+    sistema: {
+      manifesto: true,
+      capitulo: 3,
+      sigilos: 8,
+      ecos: 33,
+      usos: [90, -1],
+      titulos: ["limiar", "limiar", "inexistente"],
+      titulo: "limiar",
+      chaves: { dupla: 1, vigilia: -2 },
+      prova: { tipo: "vigilia", prazo: 1000 },
+    },
+  });
+  assert.equal(dados.rankOficial, 2);
+  assert.equal(dados.lv, 9);
+  assert.equal(dados.pts, 6);
+  assert.equal(dados.bag[0].up, 15);
+  assert.deepEqual(dados.sistema.usos.slice(0, 2), [50, 0]);
+  assert.deepEqual(dados.sistema.titulos, ["limiar"]);
+  assert.deepEqual(dados.sistema.chaves, { dupla: 1, vigilia: 0 });
+  assert.equal(dados.sistema.prova.tipo, "vigilia");
+});

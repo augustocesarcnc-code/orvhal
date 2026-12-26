@@ -1,10 +1,10 @@
+import { telaSistema } from "./system-panel.js";
 import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
 import { telaLicenca, telaInteligencia } from "./association.js";
 import { avisar } from "./sistema.js";
-import { contratosOficiais, tarefasDoSistema } from "./missoes.js";
+import { contratosOficiais } from "./missoes.js";
 import { quadroIncursao } from "./incursoes.js";
-import { historicoSistema } from "./sistema.js";
 import { telaTreino, guardarTreino } from "./treinamento.js";
 import { telaLoja } from "./lojas.js";
 import { telaExpedicoes } from "./expedicoes.js";
@@ -42,7 +42,7 @@ import {
 import { abaExp, abaQuests } from "./quests.js";
 import { abaGuilda } from "./guilds.js";
 import { telaForja } from "./forja.js";
-import { HAB, habilidade, suprema } from "./skills.js";
+import { HAB, habilidade, suprema, pulsoIntervalar } from "./skills.js";
 import { aliados, ALIADOS, convidar } from "./party.js";
 import { atacar } from "./combat.js";
 import { tinta } from "./assets.js";
@@ -56,6 +56,7 @@ const TIT = {
   perso: "Personagem",
   editarBarra: "Editar barra de habilidades",
   menuJogo: "Menu do jogo",
+  sistema: "Jornada do caçador",
   treino: "Salão de Treinamento",
   inv: "Inventário",
   status: "Status",
@@ -172,6 +173,10 @@ function menu() {
   montarHUD();
   document.body.classList.toggle("em-combate", runtime.ativo);
   const MI = {
+    sistema: [
+      s.sistema.manifesto ? "Sistema" : "Campanha",
+      '<path d="M3 6 12 2l9 4v12l-9 4-9-4V6Zm0 0 9 5 9-5m-9 5v11"/>',
+    ],
     rank: ["Despertar", '<path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>'],
     poder: ["Poderes", '<path d="M13 2L4 14h7l-1 8 10-13h-7z"/>'],
     joias: ["Joias", '<path d="M6 3h12l4 6-10 12L2 9zM2 9h20"/>'],
@@ -206,13 +211,14 @@ function menu() {
     sair: ["Fugir", '<path d="M10 4H4v16h6M9 12h12M17 8l4 4-4 4"/>'],
   };
   for (const k of runtime.ativo
-    ? ["sair", "config"]
+    ? ["sair", ...(s.sistema.manifesto ? ["sistema"] : []), "config"]
     : [
         "inv",
         "status",
         "rank",
         "poder",
         "quests",
+        "sistema",
         "forja",
         ...(runtime.local === "associacao" ? [] : ["guilda"]),
         "grupo",
@@ -311,6 +317,14 @@ function menu() {
     bt("Histórico", () => abrir("treino"), dock).title =
       "Exercícios e histórico · U";
   }
+  if (s.sistema.marcas.ressonancia)
+    slot(
+      svg('<path d="M2 12h5l3-6 4 12 3-6h5M12 2v2m0 16v2"/>'),
+      "Pulso do Intervalo",
+      pulsoIntervalar,
+      8,
+      "Y",
+    ).classList.add("intervalo-pulso");
   const editar = bt("", () => abrir("editarBarra"), dock);
   editar.className = "acao editar-barra";
   editar.type = "button";
@@ -345,7 +359,13 @@ function menu() {
         : "SISTEMA / VEYR",
     texto,
   );
-  el("h2", TIT[runtime.aba], texto).id = "titulo-painel";
+  el(
+    "h2",
+    runtime.aba === "sistema" && s.sistema.manifesto
+      ? "Arquivo do Intervalo"
+      : TIT[runtime.aba],
+    texto,
+  ).id = "titulo-painel";
   if (runtime.aba !== "perso") {
     const fechar = bt("✕", () => abrir(runtime.aba), cab);
     fechar.className = "fechar";
@@ -385,11 +405,8 @@ function menu() {
         d,
       );
   }
-  if (runtime.aba === "quests") {
-    abaQuests(d);
-    tarefasDoSistema(d);
-    historicoSistema(d);
-  }
+  if (runtime.aba === "quests") abaQuests(d);
+  if (runtime.aba === "sistema") telaSistema(d);
   if (runtime.aba === "exp") telaExpedicoes(d);
   if (runtime.aba === "status") abaStatus(d);
   if (runtime.aba === "loja") telaLoja(d);

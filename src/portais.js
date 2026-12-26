@@ -12,10 +12,24 @@ const naturezas = [
 const rgba = (rgb, a) => `rgba(${rgb.join(",")},${a})`;
 
 // Uma cor por rank: E, D, C, B, A, S, SS, SSS, X e Z.
-const CORES_RANK = [[170, 185, 215], [80, 220, 130], [60, 215, 235], [80, 130, 255], [190, 100, 255], [255, 200, 60], [255, 65, 80], [255, 90, 200], [240, 245, 255], [255, 130, 40]];
+const CORES_RANK = [
+  [170, 185, 215],
+  [80, 220, 130],
+  [60, 215, 235],
+  [80, 130, 255],
+  [190, 100, 255],
+  [255, 200, 60],
+  [255, 65, 80],
+  [255, 90, 200],
+  [240, 245, 255],
+  [255, 130, 40],
+];
 export function naturezaPortal(rank) {
   const i = Math.max(0, Math.min(rank, CORES_RANK.length - 1));
-  return { ...naturezas[i < 2 ? 0 : i < 4 ? 1 : i < 7 ? 2 : 3], cor: CORES_RANK[i] };
+  return {
+    ...naturezas[i < 2 ? 0 : i < 4 ? 1 : i < 7 ? 2 : 3],
+    cor: CORES_RANK[i],
+  };
 }
 
 export function transicaoPortal(entrando) {
@@ -27,8 +41,10 @@ export function transicaoPortal(entrando) {
   sfx(entrando ? 150 : 620, 0.34, "triangle", entrando ? 380 : 100);
 }
 
-export function pintarPortal(x, base, escala, rank, tempo) {
-  const { cor, forma, faixas } = naturezaPortal(rank);
+export function pintarPortal(x, base, escala, rank, tempo, intervalar = false) {
+  const { cor, forma, faixas } = intervalar
+    ? { cor: [158, 132, 255], forma: "fratura", faixas: 28 }
+    : naturezaPortal(rank);
   const t = tempo / 1000;
   ctx.save();
   ctx.translate(x, base);
@@ -152,7 +168,10 @@ export function pintarPortal(x, base, escala, rank, tempo) {
     ctx.beginPath();
     for (let p = 0; p < 4; p++) {
       const r = 1 + p * 0.13 + Math.sin(a * 7 + p * 5) * 0.06;
-      ctx.lineTo(Math.cos(a + p * 0.09) * 42 * r, -66 + Math.sin(a + p * 0.09) * 68 * r);
+      ctx.lineTo(
+        Math.cos(a + p * 0.09) * 42 * r,
+        -66 + Math.sin(a + p * 0.09) * 68 * r,
+      );
     }
     ctx.stroke();
   }

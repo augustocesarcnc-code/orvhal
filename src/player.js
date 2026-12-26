@@ -1,3 +1,4 @@
+import { bonusTitulo } from "./system-journey.js";
 import { s } from "./save.js";
 import { CLASSES } from "./characters.js";
 import { bonus, joias, imbuicoes } from "./equipment.js";
@@ -26,6 +27,7 @@ const vidaMax = () =>
     Math.round(
       (1 + joias("rubi") * 0.04) *
         (12 +
+          bonusTitulo("ataque") +
           2 * Math.min(3, imbuicoes("brasa")) +
           s.forca * 3 +
           bonus("arma") +
@@ -34,6 +36,7 @@ const vidaMax = () =>
         (cls("guerreiro") ? 1.2 : cls("berserker") ? 1.3 : 1),
     ),
   defesa0 = () =>
+    bonusTitulo("defesa") +
     2 * Math.min(3, imbuicoes("guarda")) +
     bonus("elmo") +
     bonus("peito") +

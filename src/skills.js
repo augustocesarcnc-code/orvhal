@@ -1,3 +1,5 @@
+import { menu } from "./interface.js";
+import { grauPratica, registrarPratica } from "./system-journey.js";
 import { moverNoPiso } from "./ambientes.js";
 import { s } from "./save.js";
 import { CLASSES } from "./characters.js";
@@ -18,9 +20,18 @@ const HAB = [
 ];
 
 function habilidade(n) {
-  if (!runtime.ativo || runtime.rec[n] > 0 || s.lv < HAB[n][3]) return;
-  runtime.rec[n] = HAB[n][2] * (1 - 0.06 * grau(n));
-  const pm = (cls("mago") ? 1.6 : 1) * (1 + 0.15 * grau(n));
+  if (!HAB[n] || !runtime.ativo || runtime.rec[n] > 0 || s.lv < HAB[n][3])
+    return;
+  if (n === 5 && !runtime.ms.some((m) => m.nasce <= 0 && m.vida > 0)) return;
+  const praticou = n !== 2 || runtime.h.vida < vidaMax();
+  if (praticou) {
+    const aprendido = s.sistema.marcas.ressonancia;
+    registrarPratica(n);
+    if (!aprendido && s.sistema.marcas.ressonancia) menu();
+  }
+  runtime.rec[n] = HAB[n][2] * (1 - 0.06 * grau(n) - 0.025 * grauPratica(n));
+  const pm =
+    (cls("mago") ? 1.6 : 1) * (1 + 0.15 * grau(n) + 0.04 * grauPratica(n));
   if (n === 4) {
     sfx(1200, 0.4, "triangle", 300);
     runtime.efeitos.push({
@@ -157,6 +168,23 @@ function suprema() {
       ferir(m, v * 3);
       m.gelo = 2;
     }, "#fff2a8");
+  }
+}
+export function pulsoIntervalar() {
+  if (!s.sistema.marcas.ressonancia || !runtime.ativo || runtime.rec[8] > 0)
+    return;
+  runtime.rec[8] = 22;
+  runtime.efeitos.push({
+    onda: [runtime.h.x, runtime.h.y],
+    t: 0.62,
+    c: "#b998ff",
+  });
+  sfx(265, 0.44, "triangle", 990);
+  for (const m of runtime.ms) {
+    if (m.nasce > 0 || Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) > 115)
+      continue;
+    m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : 1.8);
+    ferir(m, ataque() * 1.4);
   }
 }
 export { HAB, habilidade, suprema };

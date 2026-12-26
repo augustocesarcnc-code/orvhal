@@ -9,7 +9,7 @@ import { s } from "./save.js";
 import { runtime } from "./runtime.js";
 import { abrir, menu } from "./interface.js";
 import { pocao } from "./dungeons.js";
-import { habilidade, suprema } from "./skills.js";
+import { habilidade, suprema, pulsoIntervalar } from "./skills.js";
 import { chatUI } from "./party.js";
 import { atacar } from "./combat.js";
 import { VW, VH, cam } from "./maps.js";
@@ -80,6 +80,7 @@ function lidarTecla(e) {
   if (k === "z") habilidade(0);
   if (k === "x") habilidade(1);
   if (k === "q") pocao();
+  if (k === "y") pulsoIntervalar();
   if (!runtime.ativo) {
     if (k === "e" && !e.repeat) {
       const npc = perto();

@@ -1,3 +1,4 @@
+import { descobrirPassagem } from "./system-journey.js";
 import { TERRITORIOS } from "./territorios.js";
 import { alterarMaterial } from "./materiais.js";
 import { s, salvar } from "./save.js";
@@ -289,7 +290,7 @@ async function iniciarExpedicao() {
     aviso: "",
     teclas: {},
     alvo: null,
-    rec: Array(8).fill(0),
+    rec: Array(9).fill(0),
     barreira: 0,
     furia: 0,
     meteoros: [],
@@ -402,6 +403,7 @@ export function acaoExpedicao() {
       executar() {
         const dados = registro();
         dados.fendaOculta = true;
+        descobrirPassagem();
         salvar();
         void entrar(0);
       },

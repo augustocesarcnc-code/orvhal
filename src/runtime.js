@@ -13,7 +13,7 @@ export const runtime = {
   botoes: [],
   efeitos: [],
   tremor: 0,
-  rec: [0, 0, 0, 0, 0, 0, 0, 0],
+  rec: Array(9).fill(0),
   meteoros: [],
   barreira: 0,
   furia: 0,

@@ -1,3 +1,4 @@
+import { PROVAS } from "./system-trials.js";
 import { acaoCripta, salasAtuais } from "./roteiro.js";
 import { acaoExpedicao, objetivoExpedicao } from "./expedicoes.js";
 import { abrir } from "./interface.js";
@@ -84,42 +85,52 @@ export function atualizarHUD() {
   xp(s.xp, s.lv * 60);
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
-  const local = runtime.treino
-    ? "Salão de Treinamento"
-    : runtime.exploracao
-      ? runtime.exploracao.nome
-      : runtime.defesaRuptura
-        ? "Defesa de Veyr"
-        : runtime.criptaNova
-          ? runtime.campoFenda
-            ? TEMAS[fenda][0]
-            : "Cripta dos Esquecidos"
-          : runtime.ativo
-            ? TEMAS[fenda][0]
-            : runtime.local === "associacao"
-              ? "Associação dos Caçadores"
-              : "Veyr";
-  const detalhe = runtime.treino
-    ? `${Math.ceil(runtime.treino.restante)}s · ${Math.round(runtime.treino.dano / Math.max(1, 30 - runtime.treino.restante))} DPS · U · Histórico`
-    : runtime.exploracao
-      ? objetivoExpedicao()
-      : runtime.defesaRuptura
-        ? `${runtime.ms.length} invasores no pátio`
-        : runtime.criptaNova
-          ? runtime.saidaCripta
-            ? "Alcance o portal de saída"
-            : chefe
-              ? TEMAS[fenda][1]
-              : (salasAtuais()[
-                  runtime.ms.length ? runtime.onda - 1 : runtime.onda
-                ]?.nome ?? "Recolha o saque")
-          : runtime.ativo
-            ? chefe
-              ? TEMAS[fenda][1]
-              : `Onda ${Math.min(runtime.onda, 3)} de 3`
-            : npc
-              ? `E · Falar com ${npc.n}`
-              : "Centro dos caçadores";
+  const prova = runtime.provaAtiva;
+  const local = prova
+    ? PROVAS[prova.tipo].nome
+    : runtime.treino
+      ? "Salão de Treinamento"
+      : runtime.exploracao
+        ? runtime.exploracao.nome
+        : runtime.defesaRuptura
+          ? "Defesa de Veyr"
+          : runtime.criptaNova
+            ? runtime.campoFenda
+              ? TEMAS[fenda][0]
+              : "Cripta dos Esquecidos"
+            : runtime.ativo
+              ? TEMAS[fenda][0]
+              : runtime.local === "associacao"
+                ? "Associação dos Caçadores"
+                : "Veyr";
+  const detalhe =
+    prova?.tipo === "vigilia" && !runtime.saidaCripta
+      ? prova.restante > 0
+        ? `Sobreviva por ${Math.ceil(prova.restante)} s · ${runtime.ms.length} inimigos`
+        : `Limpe a câmara · ${runtime.ms.length} inimigos`
+      : prova?.tipo === "dupla"
+        ? `Margem ${prova.etapa}/2 · ${runtime.saidaCripta ? "Alcance o portal" : "Avance até o guardião"}`
+        : runtime.treino
+          ? `${Math.ceil(runtime.treino.restante)}s · ${Math.round(runtime.treino.dano / Math.max(1, 30 - runtime.treino.restante))} DPS · U · Histórico`
+          : runtime.exploracao
+            ? objetivoExpedicao()
+            : runtime.defesaRuptura
+              ? `${runtime.ms.length} invasores no pátio`
+              : runtime.criptaNova
+                ? runtime.saidaCripta
+                  ? "Alcance o portal de saída"
+                  : chefe
+                    ? TEMAS[fenda][1]
+                    : (salasAtuais()[
+                        runtime.ms.length ? runtime.onda - 1 : runtime.onda
+                      ]?.nome ?? "Recolha o saque")
+                : runtime.ativo
+                  ? chefe
+                    ? TEMAS[fenda][1]
+                    : `Onda ${Math.min(runtime.onda, 3)} de 3`
+                  : npc
+                    ? `E · Falar com ${npc.n}`
+                    : "Centro dos caçadores";
   const chave = local + detalhe;
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;

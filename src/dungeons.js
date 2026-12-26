@@ -1,3 +1,5 @@
+import { concluirCapitulo } from "./system-journey.js";
+import { atravessarProva, resolverProva } from "./system-trials.js";
 import { avisar } from "./sistema.js";
 import { alterarMaterial } from "./materiais.js";
 import { finalizarIncursao } from "./incursoes.js";
@@ -81,7 +83,7 @@ const RK = ["E", "D", "C", "B", "A", "S", "SS", "SSS", "X", "Z"],
 let fenda = 0;
 
 async function entrar(r) {
-  if (runtime.carregando) return;
+  if (runtime.carregando) return false;
   runtime.carregando = true;
   try {
     await Promise.all([
@@ -93,7 +95,7 @@ async function entrar(r) {
       txt: "Não foi possível carregar a Fenda. Tente novamente.",
       t: 3,
     };
-    return;
+    return false;
   } finally {
     runtime.carregando = false;
   }
@@ -115,7 +117,7 @@ async function entrar(r) {
   runtime.local = "cripta";
   runtime.aba = "";
   runtime.aviso = "";
-  runtime.rec = [0, 0, 0, 0, 0, 0, 0, 0];
+  runtime.rec = Array(9).fill(0);
   runtime.meteoros = [];
   runtime.barreira = 0;
   runtime.furia = 0;
@@ -130,9 +132,11 @@ async function entrar(r) {
   chat("sis", "Sistema", `Você entrou: ${TEMAS[r][0]} ${RK[r]}.`);
   transicaoPortal(true);
   menu();
+  return true;
 }
 
 function fim(t) {
+  if (runtime.provaAtiva) resolverProva(false);
   runtime.mandatoGuilda = false;
   runtime.defesaRuptura = false;
   if (runtime.incursaoAtiva) finalizarIncursao(false);
@@ -156,6 +160,8 @@ function fim(t) {
 }
 
 export function concluirFenda() {
+  if (runtime.provaAtiva) return atravessarProva();
+  concluirCapitulo();
   dia().fendas++;
   s.tot.f++;
   if (aliados.length || runtime.incursaoAtiva)

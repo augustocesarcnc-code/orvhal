@@ -1,3 +1,5 @@
+import { sincronizarCampanha } from "./system-journey.js";
+import { resolverProva } from "./system-trials.js";
 import { atualizarRotulos } from "./loot-labels.js";
 import { atualizarTutorial } from "./tutorial.js";
 import { atualizarSistema } from "./sistema.js";
@@ -45,6 +47,8 @@ function loop(t) {
 async function iniciar() {
   await Promise.all([spritesProntos, ativarAmbiente("cidade")]);
   novo();
+  sincronizarCampanha();
+  if (s.sistema.prova) resolverProva(false);
   if (!s.criado) runtime.aba = "perso";
 
   chat(

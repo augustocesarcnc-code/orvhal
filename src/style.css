@@ -1247,3 +1247,39 @@ progress::-moz-progress-bar {
 @media (prefers-reduced-motion: reduce) {
   #manifestacao .toast { animation: none; }
 }
+
+.intervalo {
+  display: grid;
+  gap: 12px;
+}
+.intervalo-resumo,
+.intervalo-cartao {
+  border: 1px solid #7268bf;
+  border-radius: 6px;
+  background: linear-gradient(120deg, #101e3bae, #271743be);
+  padding: 14px 16px;
+}
+.intervalo-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  color: #d8ceff;
+}
+.intervalo-cartao small {
+  color: #aba4fa;
+  letter-spacing: .1em;
+}
+.intervalo-cartao h3 { margin: .45rem 0; }
+.intervalo-objetivo {
+  border-left: 2px solid #a18eef;
+  padding-left: 10px;
+  color: #d7cbff;
+}
+.intervalo-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+}
+.intervalo-cartao button { margin: 4px 6px 4px 0; }
+.intervalo-pulso { border-color: #ba93ff; color: #e4d9ff; }

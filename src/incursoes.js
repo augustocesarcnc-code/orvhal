@@ -1,3 +1,4 @@
+import { alertarEmergencia, resolverEmergencia } from "./system-journey.js";
 import { temLicenca } from "./association.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -75,6 +76,7 @@ function transitar(fase) {
   const e = eventoAtual();
   e.fase = fase;
   decorrido = 0;
+  if (fase === "ruptura") alertarEmergencia(e);
   avisar("mundo", `${FASES[fase]} · ${TEMAS[e.indice][0]}`);
   if (fase === "recruta" && s.disponivelIncursao === true && aberta(e.indice))
     avisar(
@@ -250,7 +252,7 @@ async function responder() {
     auto: false,
     teclas: {},
     alvo: null,
-    rec: Array(8).fill(0),
+    rec: Array(9).fill(0),
     efeitos: [],
     meteoros: [],
     barreira: 0,
@@ -270,6 +272,7 @@ async function responder() {
 
 export function concluirRuptura() {
   s.rupturasContidas = (s.rupturasContidas ?? 0) + 1;
+  resolverEmergencia(eventoAtual());
   s.ouro += 60;
   alterarMaterial("essencia", 2);
   transitar("concluida");
@@ -296,10 +299,13 @@ export function quadroIncursao(pai) {
   );
   if (DURACAO[e.fase]) el("p", "", q).dataset.incursaoTempo = "";
   el("small", "ASSOCIAÇÃO · " + FASES[e.fase].toUpperCase(), q);
-  el("h3", TEMAS[i][0], q);
+  const desconhecida = ["detectada", "avaliacao"].includes(e.fase);
+  el("h3", desconhecida ? "Assinatura em análise" : TEMAS[i][0], q);
   el(
     "p",
-    `${LUGARES[i]} · Rank ${RK[i]} · ${i < 2 ? "comum" : i < 4 ? "instável" : i < 7 ? "corrompida" : "primordial"}`,
+    desconhecida
+      ? `${LUGARES[i]} · Classificação desconhecida`
+      : `${LUGARES[i]} · Rank ${RK[i]} · ${i < 2 ? "comum" : i < 4 ? "instável" : i < 7 ? "corrompida" : "primordial"}`,
     q,
   );
   el(
@@ -309,7 +315,9 @@ export function quadroIncursao(pai) {
   );
   el(
     "p",
-    `Perigo ${i < 3 ? "moderado" : i < 6 ? "alto" : "extremo"} · 3 caçadores recomendados · requer Rank ${RK[Math.min(i, 6)]} · bônus de ${30 + i * 16} ouro e 1 essência`,
+    desconhecida
+      ? "A avaliação revelará o perigo, os requisitos e a recompensa."
+      : `Perigo ${i < 3 ? "moderado" : i < 6 ? "alto" : "extremo"} · 3 caçadores recomendados · requer Rank ${RK[Math.min(i, 6)]} · bônus de ${30 + i * 16} ouro e 1 essência`,
     q,
   );
   if (
