@@ -3,7 +3,6 @@ import { runtime } from "./runtime.js";
 import { aliados } from "./party.js";
 import { entrar, criatura, fim } from "./dungeons.js";
 import { podeEquipar } from "./items.js";
-import { usa } from "./equipment.js";
 import { CLASSES } from "./catalogs.js";
 import { menu } from "./interface.js";
 import { vozDoSistema } from "./sistema.js";
@@ -29,7 +28,7 @@ export function resolverProva(sucesso) {
       s.classe = alvo;
       if (!sistema.ramos.includes(alvo)) sistema.ramos.push(alvo);
       for (const slot of Object.keys(s.eq)) {
-        const item = usa(slot);
+        const item = s.bag.find((peca) => peca.id === s.eq[slot]);
         if (item && !podeEquipar(item)) delete s.eq[slot];
       }
       premiarSistema({ ecos: 12, pontos: 1, cura: 1 });
