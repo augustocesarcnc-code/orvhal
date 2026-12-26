@@ -1,0 +1,5 @@
+# Arte ambiental do Orvhal 0.3.1
+
+As ilustrações de Veyr, Cripta dos Esquecidos, Bosque Sombrio, atlas e baú foram geradas para esta atualização. Os arquivos WebP são os fundos e objetos usados pelo jogo. As referências citadas no documento de direção artística orientaram atmosfera e composição.
+
+As texturas de mundo são independentes das sprites LPC. Os créditos preexistentes das sprites continuam em [CREDITOS.md](../CREDITOS.md).

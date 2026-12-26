@@ -221,11 +221,14 @@ test("ataque interrompe o inimigo derrotado e Segunda chance intercepta dano fat
   });
   await botao(page, "Fendas").click();
   await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
   const resultado = await page.evaluate(async () => {
     const { runtime } = await import("/src/runtime.js");
     const { atacar } = await import("/src/combat.js");
-    const [inimigo, sobrevivente] = runtime.ms;
     const h = runtime.h;
+    h.y = 625;
+    window.avancarFrames(1);
+    const [inimigo, sobrevivente] = runtime.ms;
     h.ang = 0;
     const perto = { x: h.x + 16, y: h.y, nasce: 0, golpe: 0.27 };
     Object.assign(inimigo, perto, { vida: 1, dano: 1000, acertou: false });
@@ -320,8 +323,91 @@ test("janelas da 0.3 abrem e mantêm ações de mercado, inventário, atributos 
   await page.keyboard.press("Escape");
   await abrirJanela("Fendas");
   await botao(page, "E · Cripta").click();
-  assert.match(
-    await page.locator("#notificacao").textContent(),
-    /Fenda aberta · Cripta/,
+  await page.getByText("Fenda aberta · Cripta", { exact: true }).waitFor();
+});
+
+test("Veyr conserva a fonte sólida e permite interagir com o Santuário", async (t) => {
+  const page = await abrir(t, { manual: true, save: { nome: "Nara" } });
+  await botao(page, "Fendas").waitFor();
+  const pos = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { moverNoPiso, pisoLivre } = await import("/src/ambientes.js");
+    const h = runtime.h;
+    h.x = 600;
+    h.y = 438;
+    moverNoPiso(h, 0, 150);
+    const bloqueio = h.y;
+    moverNoPiso(h, 95, 0);
+    moverNoPiso(h, 0, 150);
+    const contorno = h.y;
+    h.x = 600;
+    h.y = 302;
+    window.avancarFrames(1);
+    return { bloqueio, contorno, fonte: pisoLivre(600, 510) };
+  });
+  assert.ok(pos.bloqueio >= 438 && pos.bloqueio < 475);
+  assert.ok(pos.contorno > 550);
+  assert.equal(pos.fonte, false);
+  await botao(page, "E · Santuário das Fendas").click();
+  await botao(page, "E · Cripta").waitFor();
+});
+
+test("Atlas abre o Bosque com névoa, coleta persistente, elite e retorno seguro", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Nara", lv: 12, forca: 15, vigor: 15 },
+  });
+  await page
+    .locator("#topo")
+    .getByRole("button", { name: "Expedições", exact: true })
+    .click();
+  await botao(page, "Abismo Perdido").click();
+  assert.equal(await botao(page, "Requer Rank A").isDisabled(), true);
+  await botao(page, "Bosque Sombrio").click();
+  await botao(page, "Explorar Bosque Sombrio").click();
+  await botao(page, "Fugir").waitFor();
+  const mover = async (x, y) =>
+    page.evaluate(
+      async ({ x, y }) => {
+        const { runtime } = await import("/src/runtime.js");
+        const { pisoLivre } = await import("/src/ambientes.js");
+        if (!pisoLivre(x, y)) throw Error("Ponto de teste fora da malha");
+        Object.assign(runtime.h, { x, y });
+        window.avancarFrames(1);
+        return runtime.exploracao.visitado.reduce((a, b) => a + b, 0);
+      },
+      { x, y },
+    );
+  const inicial = await mover(600, 712);
+  assert.ok(inicial > 0 && inicial < 600);
+  assert.ok((await mover(268, 335)) > inicial);
+  await botao(page, "E · Investigar · Marco da Patrulha").click();
+  assert.equal((await ficha(page)).exploracao.materiais.resina, 1);
+  await mover(903, 403);
+  await botao(page, "E · Investigar · Ervas na margem").click();
+  await mover(843, 340);
+  await botao(page, "E · Abrir baú escondido").click();
+  assert.equal(
+    (await ficha(page)).bag.some((i) => i.slot === "elmo"),
+    true,
   );
+  await mover(603, 203);
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { ferir } = await import("/src/combat.js");
+    window.avancarFrames(32);
+    const elite = runtime.ms.find((m) => m.elite);
+    if (!elite) throw Error("Guardião ausente");
+    ferir(elite, elite.vida);
+    window.avancarFrames(1);
+  });
+  await mover(603, 165);
+  await botao(page, "E · Atravessar a fenda oculta").waitFor();
+  await mover(600, 730);
+  await botao(page, "E · Retornar em segurança a Veyr").click();
+  const save = await ficha(page);
+  assert.equal(save.diaria.exp, 1);
+  assert.equal(save.tot.f, 0);
+  assert.deepEqual(save.exploracao.marcos, ["monumento", "ervas", "bau"]);
+  await botao(page, "Fendas").waitFor();
 });

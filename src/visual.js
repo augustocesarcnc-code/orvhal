@@ -1,3 +1,6 @@
+import { acaoCripta, criptaSalas } from "./roteiro.js";
+import { acaoExpedicao, objetivoExpedicao } from "./expedicoes.js";
+import { abrir } from "./interface.js";
 import { $ } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -81,19 +84,42 @@ export function atualizarHUD() {
   xp(s.xp, s.lv * 60);
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
-  const local = runtime.ativo ? TEMAS[fenda][0] : "Veyr";
-  const detalhe = runtime.ativo
-    ? chefe
-      ? TEMAS[fenda][1]
-      : `Onda ${Math.min(runtime.onda, 3)} de 3`
-    : npc
-      ? `E · Falar com ${npc.n}`
-      : "Centro dos caçadores";
+  const local = runtime.exploracao
+    ? "Bosque Sombrio"
+    : runtime.criptaNova
+      ? "Cripta dos Esquecidos"
+      : runtime.ativo
+        ? TEMAS[fenda][0]
+        : "Veyr";
+  const detalhe = runtime.exploracao
+    ? objetivoExpedicao()
+    : runtime.criptaNova
+      ? runtime.saidaCripta
+        ? "Alcance o portal de saída"
+        : chefe
+          ? TEMAS[fenda][1]
+          : (criptaSalas[runtime.ms.length ? runtime.onda - 1 : runtime.onda]
+              ?.nome ?? "Recolha o saque")
+      : runtime.ativo
+        ? chefe
+          ? TEMAS[fenda][1]
+          : `Onda ${Math.min(runtime.onda, 3)} de 3`
+        : npc
+          ? `E · Falar com ${npc.n}`
+          : "Centro dos caçadores";
   const chave = local + detalhe;
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;
     objetivo.replaceChildren();
-    el("small", runtime.ativo ? "FENDA ATIVA" : "REFÚGIO", objetivo);
+    el(
+      "small",
+      runtime.exploracao
+        ? "EXPEDIÇÃO"
+        : runtime.ativo
+          ? "FENDA ATIVA"
+          : "REFÚGIO",
+      objetivo,
+    );
     el("strong", local, objetivo);
     el("span", detalhe, objetivo);
     vidaChefe = chefe
@@ -101,6 +127,17 @@ export function atualizarHUD() {
       : null;
   }
   if (chefe && vidaChefe) vidaChefe(chefe.vida, chefe.max);
+  const acao =
+    acaoExpedicao() ??
+    acaoCripta() ??
+    (npc ? { rotulo: npc.setor, executar: () => abrir(npc.p) } : null);
+  const botao = $("interagir");
+  botao.hidden = !acao || Boolean(runtime.aba);
+  if (acao && botao.dataset.rotulo !== acao.rotulo) {
+    botao.dataset.rotulo = acao.rotulo;
+    botao.textContent = "E · " + acao.rotulo;
+  }
+  if (acao) botao.onclick = acao.executar;
   const faixa = runtime.faixa;
   const toast = $("notificacao");
   if (faixa.t <= 0) {

@@ -1,3 +1,5 @@
+import { ativarAmbiente } from "./ambientes.js";
+import { tocarAmbiente } from "./portais.js";
 import { atualizarHUD } from "./visual.js";
 import "./input.js";
 import { spritesProntos } from "./assets.js";
@@ -14,6 +16,7 @@ function loop(t) {
   const dt = runtime.ant ? Math.min(0.05, (t - runtime.ant) / 1000) : 0;
   runtime.ant = t;
   passo(dt);
+  tocarAmbiente(dt);
   barraViva();
   runtime.faixa.t -= dt;
   for (const e of runtime.efeitos) {
@@ -31,7 +34,7 @@ function loop(t) {
 }
 
 async function iniciar() {
-  await spritesProntos;
+  await Promise.all([spritesProntos, ativarAmbiente("cidade")]);
   novo();
   if (!s.criado) runtime.aba = "perso";
 

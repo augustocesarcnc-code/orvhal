@@ -1,8 +1,11 @@
+import { avancarCripta } from "./roteiro.js";
+import { avancarExpedicao, derrotaExpedicao } from "./expedicoes.js";
+import { moverNoPiso } from "./ambientes.js";
 import { s, salvar } from "./save.js";
 import { cls, corClasse, vidaMax, ataque, veloc, direcao } from "./player.js";
 import { bonusG } from "./guilds.js";
 import { runtime } from "./runtime.js";
-import { chamar, MULT, fenda, fim } from "./dungeons.js";
+import { chamar, MULT, fenda, fim, concluirFenda } from "./dungeons.js";
 import { menu } from "./interface.js";
 import {
   meuRank,
@@ -95,28 +98,9 @@ function passo(dt) {
   if (runtime.auto && runtime.ativo && !dx && !dy) [dx, dy] = piloto();
   const l = Math.hypot(dx, dy);
   if (l && runtime.h.golpe <= 0) {
-    runtime.h.x = Math.max(
-      30,
-      Math.min(
-        1170,
-        runtime.h.x +
-          (dx / l) *
-            veloc() *
-            (runtime.teclas.shift || runtime.correr ? 1.8 : 1) *
-            dt,
-      ),
-    );
-    runtime.h.y = Math.max(
-      runtime.ativo ? 120 : 285,
-      Math.min(
-        780,
-        runtime.h.y +
-          (dy / l) *
-            veloc() *
-            (runtime.teclas.shift || runtime.correr ? 1.8 : 1) *
-            dt,
-      ),
-    );
+    const distancia =
+      veloc() * (runtime.teclas.shift || runtime.correr ? 1.8 : 1) * dt;
+    moverNoPiso(runtime.h, (dx / l) * distancia, (dy / l) * distancia);
     runtime.h.dir = direcao(dx, dy);
     runtime.h.ang =
       (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI) / 4;
@@ -136,8 +120,7 @@ function passo(dt) {
       if (m.nasce <= 0 && d < 48 * m.esc && (frente > 0 || d < 18)) {
         ferir(m, ataque());
         if (!m.chefe) {
-          m.x += (a / (d || 1)) * 12;
-          m.y += (b / (d || 1)) * 12;
+          moverNoPiso(m, (a / (d || 1)) * 12, (b / (d || 1)) * 12);
         }
       }
     }
@@ -156,6 +139,10 @@ function passo(dt) {
   const nivelAnterior = s.lv;
   const rankAnterior = meuRank();
   for (const m of derrotados) {
+    if (runtime.exploracao) {
+      derrotaExpedicao(m);
+      continue;
+    }
     dia().mortes++;
     s.tot.k++;
     soltar(m);
@@ -173,15 +160,11 @@ function passo(dt) {
     checarRank();
     salvar();
   }
-  if (!runtime.ms.length) {
+  if (runtime.exploracao) avancarExpedicao();
+  else if (runtime.criptaNova) avancarCripta();
+  else if (!runtime.ms.length) {
     if (runtime.onda < 4) chamar();
-    else if (!runtime.drops.length) {
-      dia().fendas++;
-      s.tot.f++;
-      s.tot.por[fenda] = (s.tot.por[fenda] || 0) + 1;
-      checarRank();
-      fim("Fenda fechada! O que caiu está no inventário.");
-    }
+    else if (!runtime.drops.length) concluirFenda();
   }
 }
 export { ferir, atacar, passo };

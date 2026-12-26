@@ -1,31 +1,61 @@
+import { ativarAmbiente, prepararBau } from "./ambientes.js";
+import { transicaoPortal } from "./portais.js";
+import { criptaSalas } from "./roteiro.js";
+import { checarRank } from "./progression.js";
+import { dia } from "./quests.js";
 import { s, salvar } from "./save.js";
 import { vidaMax, novo } from "./player.js";
 import { runtime } from "./runtime.js";
 import { menu } from "./interface.js";
 import { aliados, chat } from "./party.js";
 import { pintaFenda } from "./maps.js";
+export function criatura(x, y, vida, dano, chefe = false, tema = null) {
+  return {
+    x,
+    y,
+    vida,
+    max: vida,
+    dano,
+    chefe,
+    tema,
+    dir: 2,
+    anda: 0,
+    golpe: 0,
+    acertou: true,
+    esc: chefe ? 1.8 : 1,
+    espera: 1,
+    dor: 0,
+    nasce: 0.8,
+  };
+}
 function chamar() {
   runtime.onda++;
-  const chefe = runtime.onda === 4,
-    f = MULT[fenda];
-  runtime.ms = Array.from({ length: chefe ? 1 : runtime.onda + 4 }, () => {
-    const v = (chefe ? 300 : 26) * f;
-    return {
-      x: chefe ? 600 : 260 + Math.random() * 680,
-      y: chefe ? 220 : 180 + Math.random() * 130,
-      dir: 2,
-      anda: 0,
-      golpe: 0,
-      acertou: true,
-      vida: v,
-      max: v,
-      dano: (chefe ? 16 : 5) * f,
-      esc: chefe ? 1.8 : 1,
+  const chefe = runtime.onda === 4;
+  const fator = MULT[fenda];
+  const sala = runtime.criptaNova ? criptaSalas[runtime.onda - 1] : null;
+  runtime.ms = Array.from({ length: chefe ? 1 : runtime.onda + 4 }, (_, i) => {
+    const x = sala
+      ? sala.x + (chefe ? 0 : ((i % 4) - 1.5) * 27)
+      : chefe
+        ? 600
+        : 260 + Math.random() * 680;
+    const y = sala
+      ? sala.y -
+        (chefe
+          ? 3
+          : runtime.onda === 1
+            ? 32 + Math.floor(i / 4) * 24
+            : 2 + Math.floor(i / 4) * 20)
+      : chefe
+        ? 220
+        : 180 + Math.random() * 130;
+    return criatura(
+      x,
+      y,
+      (chefe ? 300 : 26) * fator,
+      (chefe ? 16 : 5) * fator,
       chefe,
-      espera: 1,
-      dor: 0,
-      nasce: 0.8,
-    };
+    );
   });
 }
 
@@ -46,12 +76,31 @@ const RK = ["E", "D", "C", "B", "A", "S", "SS", "SSS", "X", "Z"],
 
 let fenda = 0;
 
-function entrar(r) {
+async function entrar(r) {
+  if (runtime.carregando) return;
+  runtime.carregando = true;
+  try {
+    if (r === 0) await Promise.all([ativarAmbiente("cripta"), prepararBau()]);
+  } catch {
+    runtime.faixa = {
+      txt: "Não foi possível carregar a Cripta. Tente novamente.",
+      t: 3,
+    };
+    return;
+  } finally {
+    runtime.carregando = false;
+  }
   fenda = r;
   novo();
   runtime.teclas = {};
   runtime.alvo = null;
   runtime.onda = 0;
+  runtime.criptaNova = r === 0;
+  runtime.exploracao = null;
+  runtime.saidaCripta = false;
+  runtime.bauCripta = false;
+  if (runtime.criptaNova) runtime.h.y = 733;
+  runtime.ms = [];
   runtime.ativo = true;
   runtime.local = "cripta";
   runtime.aba = "";
@@ -64,13 +113,14 @@ function entrar(r) {
   runtime.tremor = 0;
   runtime.faixa = { txt: `Fenda aberta · ${TEMAS[r][0]}`, t: 2.6 };
   runtime.drops = [];
-  pintaFenda(r);
+  if (!runtime.criptaNova) pintaFenda(r);
   aliados.forEach((a, i) => {
     a.x = runtime.h.x + (i ? -50 : 50);
     a.y = runtime.h.y + 30;
   });
   chat("sis", "Sistema", `Você entrou: ${TEMAS[r][0]} ${RK[r]}.`);
-  chamar();
+  if (!runtime.criptaNova) chamar();
+  transicaoPortal(true);
   menu();
 }
 
@@ -78,6 +128,11 @@ function fim(t) {
   chat("sis", "Sistema", t);
   runtime.ativo = false;
   runtime.local = "cidade";
+  runtime.criptaNova = false;
+  runtime.exploracao = null;
+  runtime.aba = "";
+  void ativarAmbiente("cidade").catch(console.error);
+  transicaoPortal(false);
   runtime.ms = [];
   runtime.aviso = t;
   runtime.faixa = { txt: t, t: 3 };
@@ -86,6 +141,14 @@ function fim(t) {
   novo();
   salvar();
   menu();
+}
+
+export function concluirFenda() {
+  dia().fendas++;
+  s.tot.f++;
+  s.tot.por[fenda] = (s.tot.por[fenda] || 0) + 1;
+  checarRank();
+  fim("Fenda fechada! O que caiu está no inventário.");
 }
 
 function pocao() {

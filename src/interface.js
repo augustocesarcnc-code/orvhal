@@ -1,3 +1,4 @@
+import { telaExpedicoes } from "./expedicoes.js";
 import { svg, skillIcon, medalha, medidor, montarHUD } from "./visual.js";
 import { somInterface } from "./audio.js";
 import { ganhar } from "./items.js";
@@ -30,7 +31,7 @@ import {
   pontosH,
   grau,
 } from "./progression.js";
-import { abaQuests, abaExp } from "./quests.js";
+import { abaQuests } from "./quests.js";
 import { abaGuilda } from "./guilds.js";
 import { abaForja } from "./economy.js";
 import { HAB, habilidade, suprema } from "./skills.js";
@@ -337,7 +338,7 @@ function menu() {
       );
   }
   if (runtime.aba === "quests") abaQuests(d);
-  if (runtime.aba === "exp") abaExp(d);
+  if (runtime.aba === "exp") telaExpedicoes(d);
   if (runtime.aba === "status") abaStatus(d);
   if (runtime.aba === "loja") {
     bt(

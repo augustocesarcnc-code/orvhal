@@ -1,3 +1,4 @@
+import { moverNoPiso } from "./ambientes.js";
 import { runtime } from "./runtime.js";
 import { defesa, direcao } from "./player.js";
 import { texto } from "./effects.js";
@@ -40,8 +41,7 @@ export function atualizarInimigos(dt) {
       m.ang = Math.atan2(b, a);
       if (d > alc) {
         const v = m.chefe ? 48 : 55;
-        m.x += (a / d) * v * dt;
-        m.y += (b / d) * v * dt;
+        moverNoPiso(m, (a / d) * v * dt, (b / d) * v * dt);
         m.anda += dt;
       } else {
         m.anda = 0;

@@ -1,3 +1,5 @@
+import { acaoCripta } from "./roteiro.js";
+import { acaoExpedicao } from "./expedicoes.js";
 import { $ } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -32,7 +34,14 @@ function lidarTecla(e) {
     $("chat").querySelector("input").focus();
     return;
   }
-  if (k === "e" && runtime.ativo) suprema();
+  if (k === "e" && runtime.ativo) {
+    const acao = acaoCripta() ?? acaoExpedicao();
+    if (acao) {
+      if (!e.repeat) acao.executar();
+      return;
+    }
+    suprema();
+  }
   const num = "1234567890".indexOf(e.code.startsWith("Digit") ? e.code[5] : k);
   if (num === 0) atacar();
   else if (num > 0 && num < 8) habilidade(num - 1);
@@ -72,9 +81,10 @@ function limparEntrada() {
 const c = $("c"),
   pos = (e) => {
     const b = c.getBoundingClientRect();
+    const C = cam();
     return {
-      x: ((e.clientX - b.left) * VW) / b.width + cam().x,
-      y: ((e.clientY - b.top) * VH) / b.height + cam().y,
+      x: ((e.clientX - b.left) * VW) / (b.width * C.zoom) + C.x,
+      y: ((e.clientY - b.top) * VH) / (b.height * C.zoom) + C.y,
     };
   };
 

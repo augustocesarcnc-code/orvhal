@@ -1,3 +1,4 @@
+import { moverNoPiso } from "./ambientes.js";
 import { s } from "./save.js";
 import { CLASSES } from "./characters.js";
 import { cls, vidaMax, ataque } from "./player.js";
@@ -72,13 +73,10 @@ function habilidade(n) {
   if (n === 0) {
     const x = runtime.h.x,
       y = runtime.h.y;
-    runtime.h.x = Math.max(
-      30,
-      Math.min(1170, x + Math.cos(runtime.h.ang) * 140),
-    );
-    runtime.h.y = Math.max(
-      120,
-      Math.min(780, y + Math.sin(runtime.h.ang) * 140),
+    moverNoPiso(
+      runtime.h,
+      Math.cos(runtime.h.ang) * 140,
+      Math.sin(runtime.h.ang) * 140,
     );
     runtime.efeitos.push({
       linha: [x, y - 10, runtime.h.x, runtime.h.y - 10],

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — Reconstrução artística do mundo
+
+- Veyr e Cripta reconstruídas com arte de cenário 2.5D, iluminação, colisões, minimapa e oclusão.
+- Portais com véus, fraturas, raízes, órbitas, runas, partículas e transição de travessia.
+- Expedições de campo com atlas regional e Bosque Sombrio jogável.
+- Ambiência sonora por área e passos sintetizados.
+- Regressões no Chromium para navegação, exploração e persistência.
+
 ## 0.3.0-alfa.1 — Identidade visual
 
 - HUD com retrato, vida, XP, rank e objetivo, com barra do chefe durante o encontro.

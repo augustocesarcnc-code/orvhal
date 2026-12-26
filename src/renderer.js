@@ -1,3 +1,13 @@
+import {
+  pintarAmbiente,
+  pintarBau,
+  camadasFrente,
+  pintarPlanta,
+  luzesDoMapa,
+} from "./ambientes.js";
+import { pintarPortal } from "./portais.js";
+import { pintarExploracao, pintarNevoa } from "./expedicoes.js";
+import { pontosCripta, tesouro } from "./roteiro.js";
 import { ctx, brilho, forma } from "./canvas.js";
 import { s } from "./save.js";
 import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
@@ -7,7 +17,7 @@ import { NPCS } from "./npcs.js";
 import { TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
 import { aliados, ALIADOS } from "./party.js";
-import { VW, VH, W, H, fundo, cam, MATIZ, cidade, portal } from "./maps.js";
+import { VW, VH, W, H, fundo, cam, MATIZ } from "./maps.js";
 import { esp } from "./assets.js";
 import { boneco } from "./animation.js";
 function barra(x, y, w, f, c) {
@@ -18,7 +28,7 @@ function barra(x, y, w, f, c) {
 }
 
 function inimigo(o) {
-  const T = TEMAS[fenda],
+  const T = o.tema ? [null, null, ...o.tema] : TEMAS[fenda],
     esq = T[3] === "esq",
     b = esq ? "esq1" : "corpo|" + T[3],
     c = esq ? "caveira1" : T[2] + "|" + T[3];
@@ -35,16 +45,32 @@ function desenhar(t) {
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.save();
+  ctx.scale(C.zoom, C.zoom);
   ctx.translate(-Math.round(C.x), -Math.round(C.y));
   if (runtime.tremor > 0 && s.cfg.tremor)
     ctx.translate(Math.random() * 6 - 3, Math.random() * 6 - 3);
-  ctx.drawImage(runtime.local === "cidade" ? cidade : fundo, 0, 0);
-  if (runtime.local === "cidade") {
-    ctx.save();
-    ctx.scale(2.5, 2.5);
-    portal(t);
-    ctx.restore();
+  const arte = pintarAmbiente();
+  if (!arte) {
+    if (runtime.local === "cripta" && !runtime.criptaNova) {
+      ctx.drawImage(fundo, 0, 0);
+      pintarPortal(600, 201, 1.33, fenda, t);
+    } else {
+      ctx.fillStyle = "#090e1a";
+      ctx.fillRect(C.x, C.y, VW / C.zoom, VH / C.zoom);
+    }
   }
+  if (arte) {
+    for (const [x, y] of luzesDoMapa())
+      brilho(ctx, x, y, 45 + Math.sin(t / 240 + x) * 3, "#f4a35429");
+    if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, 0, t);
+    if (runtime.criptaNova && runtime.saidaCripta)
+      pintarPortal(600, 141, 0.75, 1, t);
+  }
+  if (runtime.exploracao) pintarExploracao(t);
+  if (runtime.criptaNova && runtime.onda >= 3 && !runtime.bauCripta)
+    pintarBau(tesouro.x, tesouro.y, t);
+  for (const ponto of pontosCripta())
+    brilho(ctx, ponto.x, ponto.y, 22, ponto.cor + "4d");
   for (const a of [
     ...runtime.ms.flatMap((m) => m.areas || []),
     ...runtime.meteoros.map((q) => ({ ...q, r: 100 })),
@@ -123,9 +149,14 @@ function desenhar(t) {
             runtime.h,
           ]
         : [...runtime.ms, ...companhia, runtime.h];
+  if (arte) lista.push(...camadasFrente(lista));
   lista
     .sort((a, b) => a.y - b.y)
-    .forEach((o) =>
+    .forEach((o) => {
+      if (o.pintar) {
+        o.pintar();
+        return;
+      }
       boneco(
         o,
         o === runtime.h
@@ -150,8 +181,8 @@ function desenhar(t) {
                   "cabelo",
                 ]
               : inimigo(o),
-      ),
-    );
+      );
+    });
   ctx.textAlign = "center";
   ctx.font = "12px Georgia";
   ctx.fillStyle = "#fff";
@@ -206,10 +237,11 @@ function desenhar(t) {
       }
   }
   efeitosDesenhar();
+  if (runtime.exploracao) pintarNevoa();
   ctx.restore();
   {
-    const px = runtime.h.x - C.x,
-      py = runtime.h.y - C.y,
+    const px = (runtime.h.x - C.x) * C.zoom,
+      py = (runtime.h.y - C.y) * C.zoom,
       cid = runtime.local === "cidade",
       g = ctx.createRadialGradient(
         px,
@@ -250,7 +282,7 @@ function desenhar(t) {
       }
     }
   }
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; s.cfg.part && i < 24; i++) {
     ctx.fillStyle =
       runtime.local === "cidade"
         ? "#9fd8ff88"
@@ -273,7 +305,17 @@ function desenhar(t) {
     mx = VW - m - 8,
     my = VH - (m * H) / W - 8;
   janela(mx, my, m, (m * H) / W);
-  for (const o of runtime.local === "cidade" ? NPCS : runtime.ms) {
+  pintarPlanta(mx, my, m / W);
+  pintarNevoa(mx, my, m / W);
+  for (const ponto of pontosCripta()) {
+    ctx.fillStyle = ponto.cor;
+    ctx.fillRect(mx + (ponto.x * m) / W - 1, my + (ponto.y * m) / W - 1, 3, 3);
+  }
+  for (const o of runtime.local === "cidade"
+    ? NPCS
+    : runtime.exploracao
+      ? []
+      : runtime.ms) {
     ctx.fillStyle = o.p ? "#9fe4ff" : "#ff5a6a";
     ctx.fillRect(mx + (o.x * m) / W - 2, my + (o.y * m) / W - 2, 4, 4);
   }

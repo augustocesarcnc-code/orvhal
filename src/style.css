@@ -916,3 +916,132 @@ progress::-moz-progress-bar {
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 4px;
 }
+#jogo.atravessa-fenda::before,
+#jogo.fecha-fenda::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    #c9e6ff 0,
+    #524bac 35%,
+    #0a0b24 70%
+  );
+  animation: atravessar 0.65s ease-out both;
+  mix-blend-mode: screen;
+}
+#jogo.fecha-fenda::before {
+  animation-name: fechar-fenda;
+}
+@keyframes atravessar {
+  0% {
+    opacity: 0.25;
+    clip-path: inset(0 44%);
+  }
+  25% {
+    opacity: 0.88;
+    clip-path: inset(0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(0);
+  }
+}
+@keyframes fechar-fenda {
+  from {
+    opacity: 0.65;
+    clip-path: inset(0);
+  }
+  to {
+    opacity: 0;
+    clip-path: inset(0 50%);
+  }
+}
+#interagir {
+  position: absolute;
+  z-index: 2;
+  bottom: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-color: #9eb2ee;
+  background: #0d1c3cec;
+  box-shadow: 0 3px 20px #040714;
+  white-space: nowrap;
+}
+.atlas-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(185px, 1fr);
+  gap: 15px;
+}
+.trilhas-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.atlas {
+  position: relative;
+  min-height: 350px;
+  background: #0b1326 url("../assets/mundo/atlas.webp") center/100% 100%;
+  border: 1px solid #586a93;
+  overflow: hidden;
+}
+.atlas-rotas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.atlas-rotas svg {
+  width: 100%;
+  height: 100%;
+}
+.atlas-rotas path {
+  fill: none;
+  stroke: #f5d98c;
+  stroke-width: 0.32;
+  stroke-dasharray: 1 1.6;
+  opacity: 0.7;
+}
+.atlas-centro {
+  position: absolute;
+  bottom: 11%;
+  left: 47%;
+  background: #202339;
+  color: #f6d996;
+  padding: 2px 6px;
+  z-index: 1;
+}
+.atlas-pino {
+  position: absolute;
+  z-index: 2;
+  min-width: 30px;
+  padding: 4px 7px;
+  transform: translate(-50%, -50%);
+  border-color: #8f9ac7;
+  background: #121e3d;
+  box-shadow: 0 3px 13px #050814;
+}
+.atlas-info {
+  background: #0b152c;
+  border: 1px solid var(--linha);
+  padding: 13px;
+}
+.atlas-info h3 {
+  font:
+    600 1.32rem/1.2 Georgia,
+    serif;
+  margin: 3px 0 8px;
+}
+@media (max-width: 650px) {
+  .atlas-layout {
+    grid-template-columns: 1fr;
+  }
+  .atlas {
+    min-height: 240px;
+  }
+  #interagir {
+    bottom: 25%;
+    font-size: 0.7rem;
+  }
+}
