@@ -1,0 +1,54 @@
+import "./input.js";
+import { spritesProntos } from "./assets.js";
+import { s } from "./save.js";
+import { runtime } from "./runtime.js";
+import { menu, barraViva } from "./interface.js";
+import { meuRank } from "./progression.js";
+import { chat } from "./party.js";
+import { passo } from "./combat.js";
+import { desenhar } from "./renderer.js";
+import { novo } from "./player.js";
+
+function loop(t) {
+  const dt = runtime.ant ? Math.min(0.05, (t - runtime.ant) / 1000) : 0;
+  runtime.ant = t;
+  passo(dt);
+  barraViva();
+  runtime.faixa.t -= dt;
+  for (const e of runtime.efeitos) {
+    e.t -= dt;
+    if (e.p) {
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.vy += 140 * dt;
+    }
+  }
+  runtime.efeitos = runtime.efeitos.filter((e) => e.t > 0);
+  desenhar(t);
+  requestAnimationFrame(loop);
+}
+
+async function iniciar() {
+  await spritesProntos;
+  novo();
+  if (!s.criado) runtime.aba = "perso";
+
+  chat(
+    "sis",
+    "Sistema",
+    "Bem-vindo a Veyr. Mundo e Guilda são falas de NPCs: não há outros jogadores.",
+  );
+
+  s.visto = meuRank();
+
+  menu();
+  requestAnimationFrame(loop);
+}
+
+iniciar().catch((error) => {
+  console.error(error);
+  const painel = document.getElementById("painel");
+  painel.hidden = false;
+  painel.textContent =
+    "Falha ao carregar Orvhal. Recarregue a página para tentar novamente.";
+});

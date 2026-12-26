@@ -1,0 +1,9 @@
+# Créditos dos sprites
+
+Os 60 PNGs em `sprites/` foram extraídos do HTML fornecido. O backup original e a tela Ajustes preservam o crédito agregado.
+
+> Liberated Pixel Cup (LPC), OGA-BY 3.0, CC-BY-SA 3.0 ou GPL 3.0. Autores: AntumDeluge, Benjamin K. Smith (BenCreating), Daniel Eddeland (daneeklu), Durrani, Eliza Wyatt (ElizaWy), ElizaWy, ElizaWy; walk and down by JaidynReiman, Evert, JaidynReiman, Joe White, Johannes Sjölund (wulax), Manuel Riecke (MrBeast), Matthew Krohn (makrohn), Michael Whitlock (bigbeargames), MuffinElZangano, Napsio, Napsio (Vitruvian Studio), Nila122, Sander Frenken (castelonia), Stephen Challener (Redshrike), TheraHedwig, Tuomo Untinen (reemax), William.Thompsonj, William.Thomsponj, Zi Ye, bluecarrot16, kcilds/Rocetti/Eredah. Fonte: github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
+
+O anexo não informa o mapeamento entre os PNGs exportados, seus arquivos de origem e a licença aplicável a cada combinação. Para distribuição pública, falta confirmar autorias e condições por componente a partir dos créditos originais do gerador. O texto agregado acima não seleciona uma licença para todos os PNGs.
+
+[Gerador Universal LPC](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator)

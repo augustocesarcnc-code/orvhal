@@ -1,0 +1,364 @@
+import { ctx, brilho, forma } from "./canvas.js";
+import { s } from "./save.js";
+import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
+import { corClasse, vidaMax } from "./player.js";
+import { runtime } from "./runtime.js";
+import { NPCS, perto } from "./npcs.js";
+import { RK, TEMAS, fenda } from "./dungeons.js";
+import { meuRank, CORR } from "./progression.js";
+import { aliados, ALIADOS } from "./party.js";
+import { VW, VH, W, H, fundo, cam, MATIZ, cidade, portal } from "./maps.js";
+import { esp } from "./assets.js";
+import { boneco } from "./animation.js";
+function barra(x, y, w, f, c) {
+  ctx.fillStyle = "#000c";
+  ctx.fillRect(x - 1, y - 1, w + 2, 6);
+  ctx.fillStyle = c;
+  ctx.fillRect(x, y, w * Math.max(0, f), 4);
+}
+
+function inimigo(o) {
+  const T = TEMAS[fenda],
+    esq = T[3] === "esq",
+    b = esq ? "esq1" : "corpo|" + T[3],
+    c = esq ? "caveira1" : T[2] + "|" + T[3];
+  return [
+    b,
+    ...(esq ? [] : ["calca"]),
+    ...(o.chefe ? ["peito" + Math.min(4, fenda >> 1)] : []),
+    c,
+  ];
+}
+
+function desenhar(t) {
+  const C = cam();
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.translate(-Math.round(C.x), -Math.round(C.y));
+  if (runtime.tremor > 0 && s.cfg.tremor)
+    ctx.translate(Math.random() * 6 - 3, Math.random() * 6 - 3);
+  ctx.drawImage(runtime.local === "cidade" ? cidade : fundo, 0, 0);
+  if (runtime.local === "cidade") {
+    ctx.save();
+    ctx.scale(2.5, 2.5);
+    portal(t);
+    ctx.restore();
+  }
+  for (const a of [
+    ...runtime.ms.flatMap((m) => m.areas || []),
+    ...runtime.meteoros.map((q) => ({ ...q, r: 100 })),
+  ]) {
+    ctx.fillStyle = "#ff2d5544";
+    ctx.strokeStyle = "#ff6b85";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(a.x, a.y, a.r, 0, 7);
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const q of runtime.meteoros) {
+    brilho(ctx, q.x + q.t * 200, q.y - q.t * 500, 34, "#ffb347");
+  }
+  runtime.brilhos = {};
+  for (const k in SLOTS) {
+    const i = usa(k);
+    if (i?.up) {
+      const u = [corBrilho(i.up), 4 + i.up * 1.6];
+      if (k === "arma")
+        for (const g of ["bg", "fg"]) runtime.brilhos[esp(i.t, g)] = u;
+      else {
+        runtime.brilhos[k + i.t] = u;
+        if (k === "escudo") runtime.brilhos["escudobg" + i.t] = u;
+      }
+    }
+  }
+  if (runtime.local !== "cidade")
+    for (const d of runtime.drops) {
+      const c = {
+          ouro: "#ffd54a",
+          pocao: "#ff5a78",
+          item: "#6fe0ff",
+          joia: "#e07bff",
+        }[d.tipo],
+        y = d.y + Math.sin(t / 200 + d.x) * 2;
+      brilho(ctx, d.x, y, d.tipo === "item" ? 26 : 14, c + "99");
+      ctx.fillStyle = c;
+      ctx.fillRect(d.x - 4, y - 4, 8, 8);
+    }
+  {
+    const rk = meuRank();
+    if (rk > 0)
+      for (let i = 0; i < 10; i++) {
+        const a = (t / 600 + i / 10) % 1;
+        ctx.globalAlpha = (1 - a) * 0.7;
+        forma(
+          ctx,
+          [
+            [runtime.h.x - 14 + i * 3, runtime.h.y + 12],
+            [
+              runtime.h.x - 12 + i * 3 + Math.sin(t / 120 + i) * 3,
+              runtime.h.y + 4 - a * (22 + rk * 6),
+            ],
+            [runtime.h.x - 10 + i * 3, runtime.h.y + 12],
+          ],
+          CORR[rk],
+        );
+      }
+    ctx.globalAlpha = 1;
+  }
+  const heroi = camadas(),
+    companhia = aliados.map((a) => Object.assign(a, { aliado: 1 })),
+    lista =
+      runtime.local === "cidade"
+        ? [
+            ...NPCS.map((n) =>
+              Object.assign(n, {
+                ang:
+                  Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 90
+                    ? Math.atan2(runtime.h.y - n.y, runtime.h.x - n.x)
+                    : Math.PI / 2,
+              }),
+            ),
+            runtime.h,
+          ]
+        : [...runtime.ms, ...companhia, runtime.h];
+  lista
+    .sort((a, b) => a.y - b.y)
+    .forEach((o) =>
+      boneco(
+        o,
+        o === runtime.h
+          ? heroi
+          : o.aliado
+            ? [
+                "corpo",
+                "calca",
+                ...(ALIADOS[o.n][0] === "camisa"
+                  ? ["camisa"]
+                  : [ALIADOS[o.n][0]]),
+                "cabeca",
+                ALIADOS[o.n][1],
+                "steelfg",
+              ]
+            : o.p
+              ? [
+                  "corpo",
+                  "calca",
+                  o.p === "portal" ? "peito" : "camisa",
+                  "cabeca",
+                  "cabelo",
+                ]
+              : inimigo(o),
+      ),
+    );
+  ctx.textAlign = "center";
+  ctx.font = "12px Georgia";
+  ctx.fillStyle = "#fff";
+  ctx.fillText(s.nome || "", runtime.h.x, runtime.h.y - 40);
+  if (runtime.local !== "cidade") {
+    ctx.fillStyle = "#d9a6ff";
+    for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
+  }
+  if (runtime.local === "cidade")
+    for (const n of NPCS) {
+      ctx.fillStyle = "#9fe4ff";
+      ctx.fillText(n.n, n.x, n.y - 40);
+    }
+  else {
+    for (const o of runtime.ms) {
+      barra(
+        o.x - 16 * o.esc,
+        o.y - 44 * o.esc,
+        32 * o.esc,
+        o.vida / o.max,
+        "#f0616b",
+      );
+      if (o.gelo > 0) {
+        brilho(ctx, o.x, o.y - 8, 26 * o.esc, "#bff4ffaa");
+      }
+    }
+    if (runtime.barreira > 0) {
+      ctx.strokeStyle = "#7fe8ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(runtime.h.x, runtime.h.y - 12, 30 + Math.sin(t / 120) * 2, 0, 7);
+      ctx.stroke();
+    }
+    if (runtime.h.golpe > 0.1)
+      for (const [w, c, r] of [
+        [9, corClasse() + "66", 34],
+        [3, "#fff", 36],
+        [1, corClasse(), 43],
+      ]) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        const q = (0.42 - runtime.h.golpe) * 5;
+        ctx.beginPath();
+        ctx.arc(
+          runtime.h.x,
+          runtime.h.y - 10,
+          r,
+          runtime.h.ang - 1.3 + q * 0.4,
+          runtime.h.ang - 0.3 + q,
+        );
+        ctx.stroke();
+      }
+  }
+  efeitosDesenhar();
+  ctx.restore();
+  {
+    const px = runtime.h.x - C.x,
+      py = runtime.h.y - C.y,
+      cid = runtime.local === "cidade",
+      g = ctx.createRadialGradient(
+        px,
+        py,
+        cid ? 170 : 190,
+        px,
+        py,
+        cid ? 560 : 620,
+      );
+    g.addColorStop(0, "transparent");
+    g.addColorStop(1, cid ? "#05061acc" : "#02010aa8");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VW, VH);
+    for (let i = 0; i < 7; i++) {
+      const x = ((i * 190 + t / (40 + i * 7)) % (VW + 300)) - 150,
+        y = 60 + ((i * 137) % VH);
+      brilho(
+        ctx,
+        x,
+        y,
+        120,
+        cid ? "#4a6cff14" : `hsla(${MATIZ[fenda]},90%,60%,.09)`,
+      );
+    }
+    if ((runtime.teclas.shift || runtime.correr) && runtime.h.anda) {
+      ctx.strokeStyle = "#ffffff30";
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.449 + t / 90,
+          r = 250 + ((i * 37 + t / 3) % 120);
+        ctx.beginPath();
+        ctx.moveTo(px + Math.cos(a) * r, py + Math.sin(a) * r * 0.7);
+        ctx.lineTo(
+          px + Math.cos(a) * (r + 70),
+          py + Math.sin(a) * (r + 70) * 0.7,
+        );
+        ctx.stroke();
+      }
+    }
+  }
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle =
+      runtime.local === "cidade"
+        ? "#9fd8ff88"
+        : `hsla(${MATIZ[fenda]},100%,75%,.6)`;
+    ctx.fillRect(
+      (i * 97 + Math.sin(t / 900 + i) * 20) % VW,
+      VH - ((t / 40 + i * 53) % VH),
+      2,
+      2,
+    );
+  }
+  const janela = (x, y, w, a) => {
+    ctx.fillStyle = "#071330dd";
+    ctx.fillRect(x, y, w, a);
+    ctx.strokeStyle = "#59c8ff";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, a - 1);
+  };
+  janela(8, 8, 210, 58);
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#fff";
+  ctx.font = "13px Georgia";
+  ctx.fillText(
+    `${s.nome || "Caçador"} · Nv ${s.lv} · Rank ${RK[meuRank()]}`,
+    16,
+    25,
+  );
+  barra(16, 34, 190, runtime.h.vida / vidaMax(), "#66d08c");
+  barra(16, 46, 190, s.xp / (s.lv * 60), "#59c8ff");
+  const m = 130,
+    mx = VW - m - 8,
+    my = VH - (m * H) / W - 8;
+  janela(mx, my, m, (m * H) / W);
+  for (const o of runtime.local === "cidade" ? NPCS : runtime.ms) {
+    ctx.fillStyle = o.p ? "#9fe4ff" : "#ff5a6a";
+    ctx.fillRect(mx + (o.x * m) / W - 2, my + (o.y * m) / W - 2, 4, 4);
+  }
+  ctx.fillStyle = "#ffe08a";
+  ctx.fillRect(
+    mx + (runtime.h.x * m) / W - 2,
+    my + (runtime.h.y * m) / W - 2,
+    5,
+    5,
+  );
+  ctx.textAlign = "center";
+  ctx.font = "14px Georgia";
+  ctx.fillStyle = "#fff";
+  const n = runtime.local === "cidade" && perto();
+  ctx.fillText(
+    runtime.ativo
+      ? `${TEMAS[fenda][0]} ${RK[fenda]}: ${runtime.onda < 4 ? `onda ${runtime.onda} de 3` : TEMAS[fenda][1]}`
+      : n
+        ? `E: falar com ${n.n}`
+        : "Veyr",
+    VW / 2,
+    VH - 14,
+  );
+  if (runtime.faixa.t > 0) {
+    ctx.globalAlpha = Math.min(1, runtime.faixa.t);
+    janela(VW / 2 - 160, 90, 320, 58);
+    ctx.fillStyle = "#9fe4ff";
+    ctx.font = "11px Georgia";
+    ctx.fillText("AVISO", VW / 2, 108);
+    ctx.fillStyle = "#fff";
+    ctx.font = "19px Georgia";
+    ctx.fillText(runtime.faixa.txt, VW / 2, 135);
+    ctx.globalAlpha = 1;
+  }
+  ctx.textAlign = "start";
+}
+
+function efeitosDesenhar() {
+  for (const e of runtime.efeitos) {
+    if (e.p) {
+      ctx.fillStyle = e.c;
+      ctx.fillRect(e.x, e.y, 3, 3);
+    } else if (e.aura) {
+      const g = ctx.createLinearGradient(
+        0,
+        runtime.h.y - 90,
+        0,
+        runtime.h.y + 14,
+      );
+      g.addColorStop(0, "transparent");
+      g.addColorStop(1, "#ffe08a");
+      ctx.globalAlpha = e.t * 0.8;
+      ctx.fillStyle = g;
+      ctx.fillRect(runtime.h.x - 18, runtime.h.y - 90, 36, 104);
+      ctx.globalAlpha = 1;
+    } else if (e.linha) {
+      const [a, b, c, d] = e.linha;
+      ctx.strokeStyle = corClasse();
+      ctx.lineWidth = (14 * e.t) / 0.3;
+      ctx.beginPath();
+      ctx.moveTo(a, b);
+      ctx.lineTo(c, d);
+      ctx.stroke();
+    } else if (e.onda) {
+      ctx.strokeStyle = e.c || corClasse();
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(...e.onda, 110 * (1 - e.t / 0.45) + 6, 0, 7);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = e.c;
+      ctx.font = "bold 13px Georgia";
+      ctx.fillText(e.v, e.x, e.y - (0.7 - e.t) * 30);
+    }
+  }
+}
+export { desenhar };

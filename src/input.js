@@ -1,0 +1,105 @@
+import { $ } from "./canvas.js";
+import { s } from "./save.js";
+import { runtime } from "./runtime.js";
+import { abrir, menu } from "./interface.js";
+import { pocao } from "./dungeons.js";
+import { habilidade, suprema } from "./skills.js";
+import { chatUI } from "./party.js";
+import { atacar } from "./combat.js";
+import { VW, VH, cam } from "./maps.js";
+import { perto } from "./npcs.js";
+function lidarTecla(e) {
+  const k = e.key.toLowerCase();
+  if (
+    !s.criado ||
+    e.target.closest("input, textarea, select, [contenteditable=true]")
+  )
+    return;
+  if (e.repeat && ["0", "b", "m", "escape"].includes(k)) return;
+  runtime.teclas[k] = true;
+  if (k.startsWith("arrow") || (k === " " && runtime.ativo)) e.preventDefault();
+  if (k === "enter" && e.target.tagName !== "BUTTON") {
+    e.preventDefault();
+    runtime.fechado = false;
+    chatUI();
+    $("chat").querySelector("input").focus();
+    return;
+  }
+  if (k === "e" && runtime.ativo) suprema();
+  const num = "1234567890".indexOf(e.code.startsWith("Digit") ? e.code[5] : k);
+  if (num === 0) atacar();
+  else if (num > 0 && num < 8) habilidade(num - 1);
+  else if (num === 8) pocao();
+  else if (num === 9) {
+    runtime.auto = !runtime.auto;
+    menu();
+  }
+  if (k === "r") habilidade(4);
+  if (k === "t") habilidade(5);
+  if (k === "g") habilidade(6);
+  if (k === "m") abrir("inv");
+  if (k === "escape") {
+    runtime.aba = "";
+    menu();
+  }
+  if (k === "v") habilidade(2);
+  if (k === "f") habilidade(3);
+  if (k === " ") atacar();
+  if (k === "b") {
+    runtime.auto = !runtime.auto;
+    menu();
+  }
+  if (k === "z") habilidade(0);
+  if (k === "x") habilidade(1);
+  if (k === "q") pocao();
+  if (!runtime.ativo) {
+    const p =
+      { i: "inv", c: "status", j: "quests" }[k] || (k === "e" && perto()?.p);
+    if (p) {
+      runtime.aba = p;
+      menu();
+    }
+  }
+}
+
+function limparEntrada() {
+  runtime.teclas = {};
+  runtime.alvo = null;
+}
+
+const c = $("c"),
+  pos = (e) => {
+    const b = c.getBoundingClientRect();
+    return {
+      x: ((e.clientX - b.left) * VW) / b.width + cam().x,
+      y: ((e.clientY - b.top) * VH) / b.height + cam().y,
+    };
+  };
+
+window.addEventListener("keydown", lidarTecla);
+window.addEventListener(
+  "keyup",
+  (e) => delete runtime.teclas[e.key.toLowerCase()],
+);
+window.addEventListener("blur", limparEntrada);
+document.addEventListener("focusin", (e) => {
+  if (e.target.closest("input, textarea, select, [contenteditable=true]"))
+    limparEntrada();
+});
+
+c.onpointerdown = (e) => {
+  if (!s.criado || runtime.aba || !e.isPrimary || e.button !== 0) return;
+  c.setPointerCapture(e.pointerId);
+  runtime.alvo = pos(e);
+};
+
+c.onpointermove = (e) => {
+  if (e.isPrimary && runtime.alvo) runtime.alvo = pos(e);
+};
+
+c.onpointerup =
+  c.onpointercancel =
+  c.onlostpointercapture =
+    (event) => {
+      if (event.isPrimary) runtime.alvo = null;
+    };

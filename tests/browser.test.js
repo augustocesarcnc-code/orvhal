@@ -1,0 +1,249 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { before, after, test } from "node:test";
+import { chromium } from "playwright";
+
+let server;
+let browser;
+let url;
+
+before(async () => {
+  server = spawn("python3", [
+    "-u",
+    "-m",
+    "http.server",
+    "0",
+    "--bind",
+    "127.0.0.1",
+  ]);
+  url = await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.once("exit", (code) =>
+      reject(new Error("Servidor encerrou: " + code)),
+    );
+    server.stdout.once("data", (data) => {
+      const port = /port (\d+)/.exec(data.toString())?.[1];
+      if (port) resolve("http://127.0.0.1:" + port);
+      else reject(new Error(data.toString()));
+    });
+  });
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+  });
+  await mkdir("artifacts", { recursive: true });
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+async function abrir(t, opcoes = {}) {
+  const { save, manual, ...view } = opcoes;
+  const page = await browser.newPage(view);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (res) => {
+    if (res.status() >= 400) errors.push(res.status() + " " + res.url());
+  });
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  if (save)
+    await page.addInitScript((dados) => {
+      if (!localStorage.getItem("orvhal-cripta"))
+        localStorage.setItem("orvhal-cripta", JSON.stringify(dados));
+    }, save);
+  if (manual)
+    await page.addInitScript(() => {
+      let proximo;
+      let tempo = 100;
+      window.requestAnimationFrame = (cb) => {
+        proximo = cb;
+        return 1;
+      };
+      window.avancarFrames = (n) => {
+        for (let i = 0; i < n; i++) proximo((tempo += 30));
+      };
+      let rng = 42;
+      Math.random = () =>
+        (rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    });
+  await page.goto(url);
+  return page;
+}
+
+const ficha = (page) =>
+  page.evaluate(() => JSON.parse(localStorage.getItem("orvhal-cripta")));
+const frames = (page, n) => page.evaluate((n) => window.avancarFrames(n), n);
+const botao = (page, name) => page.getByRole("button", { name, exact: true });
+
+test("criação, Veyr, menus e persistência em desktop", async (t) => {
+  const page = await abrir(t, { viewport: { width: 1440, height: 1000 } });
+  await page.getByRole("textbox", { name: "Nome do caçador" }).fill("Selene");
+  await botao(page, "Longo").click();
+  await botao(page, "Começar aventura").click();
+  await page.locator("#painel").waitFor({ state: "hidden" });
+  assert.equal((await ficha(page)).criado, 1);
+  await page.waitForTimeout(3100);
+  await page.screenshot({ path: "artifacts/01-veyr.png" });
+  await botao(page, "Status").click();
+  await page.getByRole("button", { name: /^Guerreiro:/ }).click();
+  assert.equal((await ficha(page)).classe, "guerreiro");
+  await botao(page, "✕").click();
+  await page
+    .locator("#topo")
+    .getByRole("button", { name: "Grupo", exact: true })
+    .click();
+  await botao(page, "Convidar Rovan").click();
+  assert.equal(await botao(page, "Remover Rovan").count(), 1);
+  await page.reload();
+  await botao(page, "Status").click();
+  assert.equal((await ficha(page)).nome, "Selene");
+  assert.equal(
+    await page.getByRole("button", { name: /^Guerreiro:/ }).isDisabled(),
+    true,
+  );
+});
+
+test("equipamento e forja com save legado em tela móvel", async (t) => {
+  const page = await abrir(t, {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    save: {
+      nome: "Lira",
+      lv: 4,
+      ouro: 230,
+      eq: { botas: true },
+      tem: { botas: true },
+    },
+  });
+  await botao(page, "Forja").click();
+  await page.getByRole("button", { name: /Melhorar Botas de aço/ }).click();
+  const estado = await ficha(page);
+  assert.equal(estado.versao, 1);
+  assert.equal(estado.bag[0].up, 1);
+  assert.equal(estado.ouro, 170);
+  await botao(page, "✕").click();
+  await botao(page, "Mochila").click();
+  await page.getByTitle("Botas de aço +1").click();
+  await botao(page, "Tirar").click();
+  assert.equal((await ficha(page)).eq.botas, undefined);
+  await botao(page, "Equipar").click();
+  assert.equal((await ficha(page)).eq.botas, estado.bag[0].id);
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.screenshot({
+    path: "artifacts/02-mochila-mobile.png",
+    fullPage: true,
+  });
+});
+
+test("teclas digitadas no chat ficam fora da movimentação", async (t) => {
+  const page = await abrir(t, { save: { nome: "Iara" }, manual: true });
+  await botao(page, "Fendas").waitFor();
+  const pos = () =>
+    page.evaluate(async () => (await import("/src/runtime.js")).runtime.h.x);
+  const inicial = await pos();
+  await page.locator("#chat input").focus();
+  await page.keyboard.down("d");
+  await frames(page, 8);
+  assert.equal(await pos(), inicial);
+  await page.keyboard.up("d");
+  await page.locator("#chat input").blur();
+  await page.keyboard.down("d");
+  await frames(page, 8);
+  await page.keyboard.up("d");
+  assert.ok((await pos()) > inicial);
+});
+
+test("Cripta E atravessa três ondas, Rei Ossário, saque e retorno a Veyr", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    viewport: { width: 1440, height: 1000 },
+    save: {
+      nome: "Selene",
+      lv: 18,
+      forca: 36,
+      vigor: 30,
+      agil: 8,
+      classe: "guerreiro",
+    },
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await page.getByRole("button", { name: /Auto off/ }).click();
+  let resultado;
+  let chefeCapturado = false;
+  const ondas = new Set();
+  for (let i = 0; i < 275; i++) {
+    resultado = await page.evaluate(async () => {
+      const { runtime } = await import("/src/runtime.js");
+      window.avancarFrames(12);
+      return {
+        onda: runtime.onda,
+        ativa: runtime.ativo,
+        chefe: runtime.ms.some((m) => m.chefe),
+      };
+    });
+    ondas.add(resultado.onda);
+    if (resultado.chefe && !chefeCapturado) {
+      chefeCapturado = true;
+      await page.screenshot({ path: "artifacts/03-rei-ossario.png" });
+    }
+    if (!resultado.ativa) break;
+  }
+  assert.equal(resultado.ativa, false);
+  assert.deepEqual([...ondas], [1, 2, 3, 4]);
+  assert.ok(chefeCapturado);
+  const estado = await ficha(page);
+  assert.equal(estado.tot.k, 19);
+  assert.equal(estado.tot.f, 1);
+  assert.equal(estado.tot.por[0], 1);
+  assert.ok(estado.bag.length > 0);
+  assert.ok(Object.values(estado.gemas).some((n) => n > 0));
+  assert.match(await page.locator("#ficha").textContent(), /Fenda fechada/);
+  await page.reload();
+  await botao(page, "Fendas").waitFor();
+  assert.equal((await ficha(page)).tot.f, 1);
+});
+
+test("ataque interrompe o inimigo derrotado e Segunda chance intercepta dano fatal", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Nara", lv: 40, forca: 30 },
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  const resultado = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { atacar } = await import("/src/combat.js");
+    const [inimigo, sobrevivente] = runtime.ms;
+    const h = runtime.h;
+    h.ang = 0;
+    const perto = { x: h.x + 16, y: h.y, nasce: 0, golpe: 0.27 };
+    Object.assign(inimigo, perto, { vida: 1, dano: 1000, acertou: false });
+    const antes = h.vida;
+    atacar();
+    // O impacto do jogador e o do inimigo estão previstos para o mesmo frame.
+    h.golpe = 0.23;
+    window.avancarFrames(2);
+    const semRevidar = h.vida === antes && !runtime.ms.includes(inimigo);
+
+    h.vida = 1;
+    Object.assign(sobrevivente, perto, {
+      vida: 100,
+      dano: 100,
+      acertou: false,
+    });
+    window.avancarFrames(1);
+    return { semRevidar, reviveu: h.vida > 1 && h.usou === 1 && runtime.ativo };
+  });
+  assert.deepEqual(resultado, { semRevidar: true, reviveu: true });
+});

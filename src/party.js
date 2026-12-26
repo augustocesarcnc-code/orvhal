@@ -1,0 +1,181 @@
+import { $ } from "./canvas.js";
+import { s } from "./save.js";
+import { ataque, direcao } from "./player.js";
+import { runtime } from "./runtime.js";
+import { el, bt } from "./dom.js";
+import { menu } from "./interface.js";
+import { ferir } from "./combat.js";
+const CANAIS = {
+    sis: ["Sistema", "#9fe4ff"],
+    mundo: ["Mundo (NPC)", "#ffe08a"],
+    guilda: ["Guilda (NPC)", "#8dffb0"],
+    grupo: ["Grupo", "#d9a6ff"],
+  },
+  LOG = { sis: [], mundo: [], guilda: [], grupo: [] };
+
+let canal = "sis";
+
+const aliados = [];
+
+const ALIADOS = {
+  Kael: ["peito2", "elmo1"],
+  Maelis: ["camisa", "cab2|#e8e8f0"],
+  Rovan: ["peito0", "cab3|#3a3238"],
+};
+
+const sorte = (l) => l[Math.floor(Math.random() * l.length)];
+
+function chat(k, quem, txt) {
+  LOG[k].push([quem, txt]);
+  if (LOG[k].length > 40) LOG[k].shift();
+  if (k === canal) chatUI();
+}
+
+function chatUI() {
+  const c = $("chat"),
+    n = c.querySelector("nav"),
+    m = c.querySelector(".msgs");
+  n.innerHTML = "";
+  for (const k in CANAIS)
+    bt(
+      CANAIS[k][0],
+      () => {
+        canal = k;
+        runtime.fechado = false;
+        chatUI();
+      },
+      n,
+    ).className = k === canal ? "on" : "";
+  bt(
+    runtime.fechado ? "▲" : "▼",
+    () => {
+      runtime.fechado = !runtime.fechado;
+      chatUI();
+    },
+    n,
+  ).style.flex = ".4";
+  m.hidden = c.querySelector("input").hidden = runtime.fechado;
+  m.innerHTML = "";
+  for (const [q, x] of LOG[canal]) {
+    const d = el("div", "", m);
+    el("b", q + ": ", d).style.color = CANAIS[canal][1];
+    d.append(x);
+  }
+  m.scrollTop = m.scrollHeight;
+}
+
+const FALAS = {
+  mundo: [
+    ["Nessa (NPC)", "Ferro novo na forja. Passem na loja!"],
+    ["Kael (NPC)", "As fendas altas estão instáveis hoje."],
+    ["Ivar (NPC)", "Doar para a guilda fortalece todos."],
+    ["Rovan (NPC)", "Expedições esperando um caçador."],
+  ],
+  guilda: [
+    ["Ivar (NPC)", "Não esqueça das missões diárias."],
+    ["Maelis (NPC)", "Forje a arma antes de uma fenda nova."],
+  ],
+};
+
+setInterval(() => {
+  if (!s.criado) return;
+  const k = Math.random() < 0.6 ? "mundo" : "guilda";
+  if (k === "guilda" && !s.guilda) return;
+  chat(k, ...sorte(FALAS[k]));
+}, 14000);
+
+$("chat").querySelector("input").onkeydown = (e) => {
+  const i = e.target;
+  if (e.key === "Escape") i.blur();
+  if (e.key !== "Enter") return;
+  const v = i.value.trim();
+  i.value = "";
+  i.blur();
+  if (!v) return;
+  const k = canal === "sis" ? "mundo" : canal;
+  canal = k;
+  chat(k, s.nome || "Caçador", v);
+  if (k === "grupo" && aliados.length)
+    setTimeout(
+      () =>
+        chat(
+          k,
+          sorte(aliados).n + " (NPC)",
+          sorte([
+            "Entendido!",
+            "Estou com você.",
+            "Vamos!",
+            "Cubro suas costas.",
+          ]),
+        ),
+      700,
+    );
+};
+
+function convidar(n) {
+  const i = aliados.findIndex((a) => a.n === n);
+  if (i >= 0) {
+    aliados.splice(i, 1);
+    chat("grupo", "Grupo", n + " saiu.");
+  } else if (aliados.length < 2) {
+    aliados.push({
+      n,
+      x: runtime.h.x + 40,
+      y: runtime.h.y + 30,
+      ang: 1.57,
+      dir: 2,
+      anda: 0,
+      golpe: 0,
+      dor: 0,
+      cd: 0,
+    });
+    chat("grupo", n + " (NPC)", "Pode contar comigo.");
+  }
+  menu();
+}
+
+function grupo(dt) {
+  aliados.forEach((a, i) => {
+    let alvoA = null,
+      d = 300;
+    for (const m of runtime.ms) {
+      const v = Math.hypot(m.x - a.x, m.y - a.y);
+      if (m.nasce <= 0 && v < d) {
+        d = v;
+        alvoA = m;
+      }
+    }
+    const dest = alvoA || {
+        x: runtime.h.x + (i ? -50 : 50),
+        y: runtime.h.y + 30,
+      },
+      dx = dest.x - a.x,
+      dy = dest.y - a.y,
+      l = Math.hypot(dx, dy),
+      alc = alvoA ? 34 * alvoA.esc : 12;
+    a.golpe -= dt;
+    a.cd -= dt;
+    if (l > alc) {
+      const v = Math.min(l, 135 * dt);
+      a.x += (dx / l) * v;
+      a.y += (dy / l) * v;
+      a.anda += dt;
+    } else {
+      a.anda = 0;
+      if (alvoA && a.cd <= 0) {
+        a.cd = 1;
+        a.golpe = 0.42;
+        ferir(alvoA, ataque() * 0.35);
+      }
+    }
+    if (l > 2) {
+      a.ang = Math.atan2(dy, dx);
+      a.dir = direcao(dx, dy);
+    }
+    if (Math.hypot(a.x - runtime.h.x, a.y - runtime.h.y) > 600) {
+      a.x = runtime.h.x;
+      a.y = runtime.h.y;
+    }
+  });
+}
+export { aliados, ALIADOS, chat, chatUI, convidar, grupo };

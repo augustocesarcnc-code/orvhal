@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Orvhal: a cripta</title>
+    <meta
+      name="claude:search"
+      content="Jogo de ação em pixel art em que um caçador enfrenta esqueletos e um chefe numa cripta, sobe de nível e equipa espada, armadura e botas que mudam o visual do personagem."
+    />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="jogo">
+      <canvas id="c" width="1440" height="960" aria-label="Jogo"></canvas>
+      <div id="topo"></div>
+      <div id="chat">
+        <nav></nav>
+        <div class="msgs"></div>
+        <input maxlength="120" placeholder="Enter para conversar" />
+      </div>
+    </div>
+    <div id="barra"></div>
+    <div id="painel" hidden></div>
+    <script type="module" src="./src/core.js"></script>
+  </body>
+</html>

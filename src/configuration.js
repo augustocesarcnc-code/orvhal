@@ -1,0 +1,76 @@
+import { s, salvar, apagarSave, avisoSave } from "./save.js";
+import { runtime } from "./runtime.js";
+import { el, bt } from "./dom.js";
+import { feito, menu } from "./interface.js";
+
+function config(d) {
+  const c = s.cfg;
+  if (avisoSave) el("p", avisoSave, d).setAttribute("role", "status");
+  el("p", "Áudio", d);
+  for (const [k, n] of [
+    ["mus", "Música"],
+    ["sfx", "Efeitos"],
+  ]) {
+    const l = el("label", n + " ", el("div", "", d)),
+      r = el("input", "", l);
+    r.type = "range";
+    r.max = 1;
+    r.step = 0.1;
+    r.value = c[k];
+    r.oninput = () => {
+      c[k] = +r.value;
+      salvar();
+    };
+  }
+  el("p", "Vídeo", d);
+  for (const [k, n] of [
+    ["tremor", "Tremor da tela"],
+    ["part", "Partículas"],
+    ["num", "Números de dano"],
+    ["brilho", "Brilho da forja"],
+  ])
+    bt(
+      `${n}: ${c[k] ? "sim" : "não"}`,
+      () => {
+        c[k] = c[k] ? 0 : 1;
+        feito();
+      },
+      d,
+    );
+  bt(
+    "Tela cheia",
+    () => {
+      try {
+        document.fullscreenElement
+          ? document.exitFullscreen()
+          : document.documentElement.requestFullscreen().catch(() => {});
+      } catch (e) {}
+    },
+    d,
+  );
+  let certeza = 0;
+  const z = bt(
+    "Novo personagem (apaga o progresso)",
+    () => {
+      if (!certeza++) {
+        z.textContent = "Toque de novo para apagar";
+        return;
+      }
+      if (apagarSave()) location.reload();
+      else menu();
+    },
+    d,
+    runtime.ativo,
+  );
+  el(
+    "p",
+    "",
+    el(
+      "small",
+      "Créditos dos sprites: Liberated Pixel Cup (LPC), OGA-BY 3.0, CC-BY-SA 3.0 ou GPL 3.0. Autores: AntumDeluge, Benjamin K. Smith (BenCreating), Daniel Eddeland (daneeklu), Durrani, Eliza Wyatt (ElizaWy), ElizaWy, ElizaWy; walk and down by JaidynReiman, Evert, JaidynReiman, Joe White, Johannes Sjölund (wulax), Manuel Riecke (MrBeast), Matthew Krohn (makrohn), Michael Whitlock (bigbeargames), MuffinElZangano, Napsio, Napsio (Vitruvian Studio), Nila122, Sander Frenken (castelonia), Stephen Challener (Redshrike), TheraHedwig, Tuomo Untinen (reemax), William.Thompsonj, William.Thomsponj, Zi Ye, bluecarrot16, kcilds/Rocetti/Eredah. Fonte: github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+      d,
+    ),
+  );
+}
+
+export { config };
