@@ -55,13 +55,16 @@ function habilidade(n) {
     return;
   }
   if (n === 6) {
-    runtime.barreira = 5;
+    runtime.barreira = cls("guardiao") ? 7 : 5;
     sfx(400, 0.4, "sine", 800);
     return;
   }
   sfx(300 + n * 120, 0.3, "sawtooth", 900);
   if (n === 2) {
-    runtime.h.vida = Math.min(vidaMax(), runtime.h.vida + vidaMax() * 0.35);
+    runtime.h.vida = Math.min(
+      vidaMax(),
+      runtime.h.vida + vidaMax() * (cls("clerigo") ? 0.5 : 0.35),
+    );
     runtime.efeitos.push({ aura: 1, t: 1 });
     return;
   }
@@ -140,7 +143,14 @@ function suprema() {
     runtime.h.vida = vidaMax();
   } else if (c === "arqueiro") {
     runtime.furia = 0;
-    todos((m) => ferir(m, v * 2.5), "#ff5a4a");
+    todos((m) => {
+      if (Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) > 240) return;
+      runtime.efeitos.push({
+        linha: [runtime.h.x, runtime.h.y - 14, m.x, m.y - 14],
+        t: 0.3,
+      });
+      ferir(m, v * 3.1);
+    }, "#64dbc5");
   } else {
     runtime.h.vida = vidaMax();
     todos((m) => {

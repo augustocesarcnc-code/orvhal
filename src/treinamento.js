@@ -1,3 +1,4 @@
+import { registrarTreinoArma } from "./proficiencia.js";
 import { ctx } from "./canvas.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -181,6 +182,7 @@ export function avancarTreino(dt) {
   dados.historico = dados.historico.slice(-20);
   if (t.golpes >= 8 && t.reacoes >= 2 && dados.premio !== hoje()) {
     dados.premio = hoje();
+    registrarTreinoArma(t);
     s.ouro += 25;
     const k = s.classe ?? "inicial";
     dados.proficiencia[k] = Math.min(100, (dados.proficiencia[k] ?? 0) + 1);

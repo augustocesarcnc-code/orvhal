@@ -33,6 +33,7 @@ function chamar() {
   runtime.onda++;
   const chefe = runtime.onda === 4;
   const fator = MULT[fenda];
+  const escala = Math.min(fator, 8) + Math.max(0, fator - 8) * 0.58;
   const sala = salasAtuais()[runtime.onda - 1];
   runtime.ms = Array.from({ length: chefe ? 1 : runtime.onda + 4 }, (_, i) => {
     const x = sala
@@ -53,8 +54,8 @@ function chamar() {
     return criatura(
       x,
       y,
-      (chefe ? 300 : 26) * fator,
-      (chefe ? 16 : 5) * fator,
+      (chefe ? 300 : 26) * escala,
+      (chefe ? 16 : 5) * escala,
       chefe,
     );
   });

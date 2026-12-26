@@ -1,3 +1,4 @@
+import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
 import { tarefasDoSistema } from "./missoes.js";
 import { quadroIncursao } from "./incursoes.js";
 import { historicoSistema } from "./sistema.js";
@@ -418,6 +419,18 @@ function abaStatus(d) {
       atributos,
       !s.pts,
     );
+  el(
+    "p",
+    "Proficiência atual · " + armaAtual() + " " + nivelArma() + "/10",
+    detalhe,
+  );
+  el(
+    "small",
+    TIPOS.filter((t) => nivelArma(t))
+      .map((t) => t + " " + nivelArma(t))
+      .join(" · "),
+    detalhe,
+  );
   abaClasse(detalhe);
 }
 

@@ -1,3 +1,4 @@
+import { registrarUsoArma, nivelArma } from "./proficiencia.js";
 import { concluirRuptura } from "./incursoes.js";
 import { avancarTreino, registrarGolpeTreino } from "./treinamento.js";
 import { imbuicoes } from "./equipment.js";
@@ -119,6 +120,7 @@ function passo(dt) {
   coletar(dt);
   if (runtime.h.golpe > 0 && runtime.h.golpe < 0.22 && !runtime.h.acertou) {
     runtime.h.acertou = true;
+    let atingiu = false;
     for (const m of runtime.ms) {
       const a = m.x - runtime.h.x,
         b = m.y - runtime.h.y,
@@ -134,12 +136,14 @@ function passo(dt) {
             linha: [runtime.h.x, runtime.h.y - 10, m.x, m.y - 15],
             t: 0.3,
           });
-        ferir(m, ataque());
+        atingiu = true;
+        ferir(m, ataque() * (1 + nivelArma() * 0.008));
         if (!m.chefe) {
           moverNoPiso(m, (a / (d || 1)) * 12, (b / (d || 1)) * 12);
         }
       }
     }
+    if (atingiu && !runtime.treino) registrarUsoArma();
   }
   if (runtime.treino) {
     avancarTreino(dt);
