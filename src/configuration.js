@@ -6,12 +6,14 @@ import { feito, menu } from "./interface.js";
 function config(d) {
   const c = s.cfg;
   if (avisoSave) el("p", avisoSave, d).setAttribute("role", "status");
-  el("p", "Áudio", d);
+  const audio = el("section", "", d);
+  audio.className = "ajustes-grupo";
+  el("h3", "Áudio", audio);
   for (const [k, n] of [
     ["mus", "Música"],
     ["sfx", "Efeitos"],
   ]) {
-    const l = el("label", n + " ", el("div", "", d)),
+    const l = el("label", n + " ", el("div", "", audio)),
       r = el("input", "", l);
     r.type = "range";
     r.max = 1;
@@ -22,7 +24,9 @@ function config(d) {
       salvar();
     };
   }
-  el("p", "Vídeo", d);
+  const video = el("section", "", d);
+  video.className = "ajustes-grupo";
+  el("h3", "Vídeo", video);
   for (const [k, n] of [
     ["tremor", "Tremor da tela"],
     ["part", "Partículas"],
@@ -35,7 +39,7 @@ function config(d) {
         c[k] = c[k] ? 0 : 1;
         feito();
       },
-      d,
+      video,
     );
   bt(
     "Tela cheia",
@@ -46,7 +50,7 @@ function config(d) {
           : document.documentElement.requestFullscreen().catch(() => {});
       } catch (e) {}
     },
-    d,
+    video,
   );
   let certeza = 0;
   const z = bt(

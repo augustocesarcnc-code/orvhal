@@ -1,6 +1,6 @@
 # ORVHAL — A Cripta
 
-RPG de ação local ambientado em Veyr, uma cidade de caçadores que guarda portais para fendas dimensionais. A versão **0.2.0** é a fundação jogável da reconstrução.
+RPG de ação local ambientado em Veyr, uma cidade de caçadores que guarda portais para fendas dimensionais. A versão em desenvolvimento é **0.3.0-alpha.1**, com nova interface e os sistemas de jogo da 0.2.0. A tag `v0.2.0` identifica a fundação publicada.
 
 ## Executar
 

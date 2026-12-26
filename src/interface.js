@@ -1,3 +1,5 @@
+import { svg, skillIcon, medalha, medidor, montarHUD } from "./visual.js";
+import { somInterface } from "./audio.js";
 import { ganhar } from "./items.js";
 import { el, bt } from "./dom.js";
 import { config } from "./configuration.js";
@@ -59,6 +61,7 @@ const TIT = {
 };
 
 function abrir(k) {
+  somInterface(runtime.aba === k ? "fechar" : "abrir");
   runtime.aba = runtime.aba === k ? "" : k;
   runtime.teclas = {};
   runtime.alvo = null;
@@ -87,9 +90,12 @@ function escolha(d, rot, campo, n, nomes) {
 
 function perso(d) {
   if (avisoSave) el("p", avisoSave, d).setAttribute("role", "status");
-  const c = el("canvas", "", d);
+  d.classList.add("criacao");
+  const vitrine = el("div", "", d);
+  vitrine.className = "vitrine";
+  const c = el("canvas", "", vitrine);
   c.width = c.height = 64;
-  c.style.width = "128px";
+
   const x = c.getContext("2d"),
     draw = () => {
       x.clearRect(0, 0, 64, 64);
@@ -105,7 +111,10 @@ function perso(d) {
       }
     };
   draw();
-  const n = el("input", "", d);
+  const campos = el("div", "", d);
+  campos.className = "criacao-campos";
+  const label = el("label", "Nome do caçador", campos);
+  const n = el("input", "", label);
   n.value = s.nome || "";
   n.placeholder = "Nome do caçador";
   n.setAttribute("aria-label", "Nome do caçador");
@@ -114,15 +123,15 @@ function perso(d) {
     s.nome = n.value;
     salvar();
   };
-  escolha(d, "Cabelo", "cab", 5, [
+  escolha(campos, "Cabelo", "cab", 5, [
     "Bagunçado",
     "Curto",
     "Solto",
     "Longo",
     "Espetado",
   ]);
-  escolha(d, "Cor", "cor", 8);
-  escolha(d, "Pele", "pele", 4);
+  escolha(campos, "Cor", "cor", 8);
+  escolha(campos, "Pele", "pele", 4);
   bt(
     "Começar aventura",
     () => {
@@ -132,8 +141,8 @@ function perso(d) {
       runtime.faixa = { txt: "Bem-vindo, " + s.nome, t: 3 };
       feito();
     },
-    d,
-  );
+    campos,
+  ).className = "primario";
 }
 
 function menu() {
@@ -143,6 +152,8 @@ function menu() {
     y = p.scrollTop;
   topo.innerHTML = barra.innerHTML = p.innerHTML = "";
   runtime.botoes = [];
+  montarHUD();
+  document.body.classList.toggle("em-combate", runtime.ativo);
   const MI = {
     rank: ["Despertar", '<path d="M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>'],
     poder: ["Poderes", '<path d="M13 2L4 14h7l-1 8 10-13h-7z"/>'],
@@ -170,6 +181,11 @@ function menu() {
       "Ajustes",
       '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',
     ],
+    loja: ["Mercado", '<path d="M3 9h18l-2-5H5Zm2 0v11h14V9M9 20v-6h6v6"/>'],
+    exp: [
+      "Expedições",
+      '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15"/>',
+    ],
     sair: ["Fugir", '<path d="M10 4H4v16h6M9 12h12M17 8l4 4-4 4"/>'],
   };
   for (const k of runtime.ativo
@@ -185,6 +201,8 @@ function menu() {
         "guilda",
         "grupo",
         "portal",
+        "loja",
+        "exp",
         "config",
       ]) {
     const b = bt(
@@ -192,17 +210,25 @@ function menu() {
       () => (k === "sair" ? fim("Você fugiu.") : abrir(k)),
       topo,
     );
-    b.innerHTML = svg(MI[k][1]) + MI[k][0];
+    b.innerHTML = svg(MI[k][1]) + "<span>" + MI[k][0] + "</span>";
+    b.dataset.operacao = k;
+    b.classList.toggle("nav-ativa", runtime.aba === k);
+    if (k === "portal") b.classList.add("nav-fenda");
   }
-  el(
-    "div",
-    `${runtime.aviso} XP ${s.xp}/${s.lv * 60} · ${s.ouro} ouro`,
-    barra,
-  ).id = "ficha";
+  const ficha = el("div", runtime.aviso, barra);
+  ficha.id = "ficha";
+  const recursos = el("div", "", barra);
+  recursos.className = "recursos";
+  el("span", "OURO", recursos);
+  el("strong", s.ouro, recursos);
+  const dock = el("div", "", barra);
+  dock.className = "dock";
   if (avisoSave && s.criado)
     el("small", avisoSave, barra).setAttribute("role", "status");
   const slot = (ic, n, fn, tipo, num) => {
-    const b = bt("", fn, barra);
+    const b = bt("", fn, dock);
+    b.title = n;
+    b.classList.add("acao");
     el("i", num, b);
     el("b", "", b).innerHTML = ic;
     const l = el("span", n, b);
@@ -219,7 +245,7 @@ function menu() {
   );
   HAB.forEach(([n, , , nv], i) =>
     slot(
-      svg(ICO[i]),
+      skillIcon(i),
       s.lv < nv ? "Nv " + nv : n,
       () => habilidade(i),
       s.lv < nv ? null : i,
@@ -267,12 +293,32 @@ function menu() {
     runtime.aba = "perso";
     topo.innerHTML = barra.innerHTML = "";
   }
+  const telaAnterior = p.dataset.tela;
+  const trocouTela = telaAnterior !== runtime.aba;
   p.hidden = !runtime.aba;
+  p.dataset.tela = runtime.aba;
+  $("orvhal").inert = Boolean(runtime.aba);
+  if (trocouTela && !runtime.aba && telaAnterior !== "perso") {
+    topo.querySelector(`[data-operacao="${telaAnterior}"]`)?.focus();
+  }
   if (!runtime.aba) return;
-  const cab = el("h2", TIT[runtime.aba] + " ", p);
-  if (runtime.aba !== "perso")
-    bt("✕", () => abrir(runtime.aba), cab).style.float = "right";
+  const cab = el("header", "", p);
+  cab.className = "painel-cab";
+  const texto = el("div", "", cab);
+  el(
+    "small",
+    runtime.aba === "perso" ? "NOVO CAÇADOR" : "SISTEMA / VEYR",
+    texto,
+  );
+  el("h2", TIT[runtime.aba], texto).id = "titulo-painel";
+  if (runtime.aba !== "perso") {
+    const fechar = bt("✕", () => abrir(runtime.aba), cab);
+    fechar.className = "fechar";
+    fechar.title = "Fechar janela";
+    if (trocouTela) fechar.focus();
+  }
   const d = el("div", "", p);
+  d.className = "painel-corpo";
   if (runtime.aba === "inv") mochila(d);
   if (runtime.aba === "perso") perso(d);
   if (runtime.aba === "config") config(d);
@@ -292,46 +338,7 @@ function menu() {
   }
   if (runtime.aba === "quests") abaQuests(d);
   if (runtime.aba === "exp") abaExp(d);
-  if (runtime.aba === "status") {
-    retrato(d);
-    for (const [n, v, m] of [
-      ["Vida", runtime.ativo ? runtime.h.vida : vidaMax(), vidaMax()],
-      ["Experiência", s.xp, s.lv * 60],
-      ["Ataque", ataque(), ataque() + 100],
-      ["Defesa", defesa(), defesa() + 60],
-    ]) {
-      el(
-        "small",
-        `${n}: ${Math.round(v)}${n === "Vida" || n === "Experiência" ? " / " + m : ""}`,
-        d,
-      );
-      const q = el("div", "", d);
-      q.className = "medidor";
-      el("div", "", q).style.width = Math.min(100, (v / m) * 100) + "%";
-    }
-    abaClasse(d);
-    el(
-      "p",
-      `Rank ${RK[meuRank()]}. Velocidade ${veloc()}. Pontos livres: ${s.pts}.`,
-      d,
-    );
-    [
-      ["forca", "Força"],
-      ["vigor", "Vigor"],
-      ["agil", "Agilidade"],
-    ].forEach(([k, n]) =>
-      bt(
-        `${n} ${s[k]} +1`,
-        () => {
-          s[k]++;
-          s.pts--;
-          feito();
-        },
-        d,
-        !s.pts,
-      ),
-    );
-  }
+  if (runtime.aba === "status") abaStatus(d);
   if (runtime.aba === "loja") {
     bt(
       "Poção: 20 de ouro",
@@ -359,15 +366,31 @@ function menu() {
           s.ouro < c,
         );
   }
-  if (runtime.aba === "portal")
-    TEMAS.forEach((T, i) =>
-      bt(
-        `${RK[i]} · ${T[0]}${aberta(i) ? "" : i < 7 ? " (desperte o rank)" : ` (SS e nível ${[75, 85, 95][i - 7]})`}`,
-        () => entrar(i),
-        d,
-        !aberta(i),
-      ),
-    );
+  if (runtime.aba === "portal") {
+    d.classList.add("fendas");
+    TEMAS.forEach(([nome, chefe], i) => {
+      const card = bt("", () => entrar(i), d, !aberta(i));
+      card.className = "fenda";
+      card.style.setProperty("--fenda", `${210 + i * 14}deg`);
+      card.setAttribute("aria-label", `${RK[i]} · ${nome}`);
+      medalha(RK[i], card);
+      const detalhe = el("div", "", card);
+      el("strong", nome, detalhe);
+      el(
+        "small",
+        aberta(i)
+          ? chefe
+          : i < 7
+            ? "Rank necessário " + RK[i]
+            : `SS · Nível ${[75, 85, 95][i - 7]}`,
+        detalhe,
+      );
+      el("span", aberta(i) ? "↗" : "◇", card).setAttribute(
+        "aria-hidden",
+        "true",
+      );
+    });
+  }
   p.scrollTop = y;
 }
 
@@ -377,66 +400,127 @@ function barraViva() {
       const r = runtime.rec[o.tipo];
       const label = r > 0 ? Math.ceil(r) + "s" : o.n;
       if (o.l.textContent !== label) o.l.textContent = label;
-      o.b.style.opacity = r > 0 || !runtime.ativo ? 0.5 : 1;
+      o.b.classList.toggle("recarregando", r > 0);
     }
+}
+
+function abaStatus(d) {
+  d.classList.add("status-layout");
+  const vitrine = el("section", "", d);
+  vitrine.className = "vitrine";
+  retrato(vitrine);
+  const perfil = el("div", "", vitrine);
+  perfil.className = "perfil";
+  medalha(RK[meuRank()], perfil);
+  el("h3", s.nome, perfil);
+  el(
+    "span",
+    `Nível ${s.lv} · ${CLASSES[s.classe]?.[0] ?? "Sem classe"}`,
+    perfil,
+  );
+  const detalhe = el("section", "", d);
+  const stats = el("div", "", detalhe);
+  stats.className = "stats";
+  for (const [n, v] of [
+    ["Ataque", ataque()],
+    ["Defesa", defesa()],
+    ["Velocidade", veloc()],
+    ["Vida", vidaMax()],
+  ]) {
+    const card = el("div", "", stats);
+    el("small", n, card);
+    el("strong", v, card);
+  }
+  medidor("Experiência", s.xp, s.lv * 60, detalhe);
+  el("h3", `Atributos · ${s.pts} pontos livres`, detalhe);
+  const atributos = el("div", "", detalhe);
+  atributos.className = "atributos";
+  for (const [k, n] of [
+    ["forca", "Força"],
+    ["vigor", "Vigor"],
+    ["agil", "Agilidade"],
+  ])
+    bt(
+      `${n} ${s[k]} +1`,
+      () => {
+        s[k]++;
+        s.pts--;
+        feito();
+      },
+      atributos,
+      !s.pts,
+    );
+  abaClasse(detalhe);
 }
 
 function abaDespertar(d) {
   const r = meuRank();
-  el("p", `Rank atual: ${RK[r]}.`, d).style.color = CORR[r];
-  if (r === 6) {
-    el("p", "Você chegou ao rank máximo.", d);
-    return;
+  const faixa = el("div", "", d);
+  faixa.className = "rank-faixa";
+  for (let i = 0; i <= 6; i++) {
+    const marca = medalha(
+      RK[i],
+      faixa,
+      i === r ? "rank-atual" : i > r ? "rank-travado" : "",
+    );
+    marca.style.setProperty("--rank", CORR[i]);
+    marca.title =
+      i === r ? "Rank atual" : i > r ? "Rank bloqueado" : "Rank concluído";
   }
-  el("small", `Requisitos para o rank ${RK[r + 1]}`, d);
+  const proximo = el("section", "", d);
+  proximo.className = "rank-meta";
+  el(
+    "h3",
+    r === 6 ? "Rank máximo alcançado" : `Avaliação de Rank ${RK[r + 1]}`,
+    proximo,
+  );
+  if (r === 6) return;
   feitos(r + 1).forEach((v, j) => {
     const q = REQ[r + 1][j];
-    if (!q) return;
-    el("small", `${REQN[j]}: ${Math.min(v, q)} / ${q}`, el("div", "", d));
-    const m = el("div", "", d);
-    m.className = "medidor";
-    el("div", "", m).style.width = Math.min(100, (v / q) * 100) + "%";
+    if (q) medidor(REQN[j], Math.min(v, q), q, proximo);
   });
 }
 
 function abaPoderes(d) {
   el(
     "p",
-    `Pontos de habilidade: ${pontosH()}. Cada grau dá +15% de dano e recarga 6% menor.`,
+    `${pontosH()} pontos disponíveis · +15% de dano e −6% de recarga por grau`,
     d,
-  );
-  HAB.forEach(([n, , , nv], i) =>
-    bt(
-      `${n}: grau ${grau(i)}/5${s.lv < nv ? ` (nível ${nv})` : ""}`,
+  ).className = "pontos";
+  const grade = el("div", "", d);
+  grade.className = "habilidades";
+  HAB.forEach(([n, , rec, nv], i) => {
+    const card = bt(
+      "",
       () => {
         s.hab = { ...s.hab, [i]: grau(i) + 1 };
+        somInterface("equipar");
         feito();
       },
-      el("div", "", d),
+      grade,
       !pontosH() || grau(i) >= 5 || s.lv < nv,
-    ),
-  );
-  el("p", "Poderes passivos", d);
-  PODERES.forEach(
-    ([n, nv, x], i) =>
-      (el(
-        "div",
-        `${poder(i) ? "✔" : "🔒"} ${n} (nível ${nv}): ${x}`,
-        d,
-      ).style.opacity = poder(i) ? 1 : 0.5),
-  );
+    );
+    const simbolo = el("span", "", card);
+    simbolo.className = "habilidade-icone";
+    simbolo.innerHTML = skillIcon(i);
+    const texto = el("div", "", card);
+    el("strong", n, texto);
+    el(
+      "small",
+      s.lv < nv
+        ? `Desbloqueia no nível ${nv}`
+        : `Grau ${grau(i)}/5 · ${rec}s de recarga base`,
+      texto,
+    );
+  });
+  el("h3", "Poderes passivos", d);
+  const lista = el("div", "", d);
+  lista.className = "passivas";
+  PODERES.forEach(([n, nv, x], i) => {
+    const linha = el("div", "", lista);
+    el("strong", n, linha);
+    el("small", poder(i) ? x : `Nível ${nv} · ${x}`, linha);
+  });
 }
 
-const ICO = [
-  '<path d="M4 20L20 4M14 4h6v6M3 12l5-1M12 21l1-5"/>',
-  '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>',
-  '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
-  '<path d="M12 2c2 6 7 7 6 13a6 6 0 01-12 0c0-4 3-4 3-8 3 2 2 5 3 6 1-2 2-5 0-11z"/>',
-  '<path d="M12 2v20M3 7l18 10M3 17L21 7M9 3l3 3 3-3M9 21l3-3 3 3"/>',
-  '<circle cx="9" cy="15" r="6"/><path d="M13 11l8-8M15 14l6-5M10 9l5-6"/>',
-  '<path d="M12 2l9 4v6c0 6-4 9-9 10-5-1-9-4-9-10V6z"/><path d="M8 12l3 3 5-6"/>',
-];
-
-const svg = (p) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="#9fe4ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 export { feito, abrir, menu, barraViva };

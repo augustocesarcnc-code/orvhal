@@ -1,10 +1,10 @@
 import { ctx, brilho, forma } from "./canvas.js";
 import { s } from "./save.js";
 import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
-import { corClasse, vidaMax } from "./player.js";
+import { corClasse } from "./player.js";
 import { runtime } from "./runtime.js";
-import { NPCS, perto } from "./npcs.js";
-import { RK, TEMAS, fenda } from "./dungeons.js";
+import { NPCS } from "./npcs.js";
+import { TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
 import { aliados, ALIADOS } from "./party.js";
 import { VW, VH, W, H, fundo, cam, MATIZ, cidade, portal } from "./maps.js";
@@ -263,24 +263,13 @@ function desenhar(t) {
     );
   }
   const janela = (x, y, w, a) => {
-    ctx.fillStyle = "#071330dd";
+    ctx.fillStyle = "#080e21ed";
     ctx.fillRect(x, y, w, a);
-    ctx.strokeStyle = "#59c8ff";
+    ctx.strokeStyle = "#5367b3";
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, a - 1);
   };
-  janela(8, 8, 210, 58);
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#fff";
-  ctx.font = "13px Georgia";
-  ctx.fillText(
-    `${s.nome || "Caçador"} · Nv ${s.lv} · Rank ${RK[meuRank()]}`,
-    16,
-    25,
-  );
-  barra(16, 34, 190, runtime.h.vida / vidaMax(), "#66d08c");
-  barra(16, 46, 190, s.xp / (s.lv * 60), "#59c8ff");
-  const m = 130,
+  const m = 104,
     mx = VW - m - 8,
     my = VH - (m * H) / W - 8;
   janela(mx, my, m, (m * H) / W);
@@ -295,30 +284,6 @@ function desenhar(t) {
     5,
     5,
   );
-  ctx.textAlign = "center";
-  ctx.font = "14px Georgia";
-  ctx.fillStyle = "#fff";
-  const n = runtime.local === "cidade" && perto();
-  ctx.fillText(
-    runtime.ativo
-      ? `${TEMAS[fenda][0]} ${RK[fenda]}: ${runtime.onda < 4 ? `onda ${runtime.onda} de 3` : TEMAS[fenda][1]}`
-      : n
-        ? `E: falar com ${n.n}`
-        : "Veyr",
-    VW / 2,
-    VH - 14,
-  );
-  if (runtime.faixa.t > 0) {
-    ctx.globalAlpha = Math.min(1, runtime.faixa.t);
-    janela(VW / 2 - 160, 90, 320, 58);
-    ctx.fillStyle = "#9fe4ff";
-    ctx.font = "11px Georgia";
-    ctx.fillText("AVISO", VW / 2, 108);
-    ctx.fillStyle = "#fff";
-    ctx.font = "19px Georgia";
-    ctx.fillText(runtime.faixa.txt, VW / 2, 135);
-    ctx.globalAlpha = 1;
-  }
   ctx.textAlign = "start";
 }
 

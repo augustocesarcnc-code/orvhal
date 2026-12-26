@@ -1,3 +1,4 @@
+import { atualizarHUD } from "./visual.js";
 import "./input.js";
 import { spritesProntos } from "./assets.js";
 import { s } from "./save.js";
@@ -24,6 +25,7 @@ function loop(t) {
     }
   }
   runtime.efeitos = runtime.efeitos.filter((e) => e.t > 0);
+  atualizarHUD();
   desenhar(t);
   requestAnimationFrame(loop);
 }

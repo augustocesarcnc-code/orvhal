@@ -4,7 +4,7 @@ import { SLOTS, usa, icone, camadas } from "./equipment.js";
 import { feito, menu } from "./interface.js";
 import { el, bt } from "./dom.js";
 import { runtime } from "./runtime.js";
-import { ataque, defesa, vidaMax } from "./player.js";
+import { somInterface } from "./audio.js";
 import { tinta } from "./assets.js";
 import { GEMAS } from "./progression.js";
 const RARO = ["#8a93a8", "#5fd08a", "#ffc93c", "#b47cff", "#6fe8ff"];
@@ -43,8 +43,7 @@ function abaJoias(d) {
 function retrato(d) {
   const c = el("canvas", "", d);
   c.width = c.height = 64;
-  c.style.cssText =
-    "width:160px;display:block;margin:auto;image-rendering:pixelated;background:radial-gradient(#2b6fc055,transparent 70%)";
+  c.className = "retrato";
   const x = c.getContext("2d");
   for (const n of camadas()) {
     const g = tinta(n + "_walk");
@@ -55,72 +54,163 @@ function retrato(d) {
   }
 }
 
+let busca = "";
+let ordenar = false;
+
 function mochila(d) {
-  retrato(d);
-  const slots = el("div", "", d);
-  slots.className = "grade";
-  for (const k in SLOTS) {
-    const i = usa(k),
-      e = bt(
-        i ? "" : SLOTS[k][0],
+  d.classList.add("inventario");
+  const vitrine = el("section", "", d);
+  vitrine.className = "vitrine equipada";
+  el("h3", "Equipamento", vitrine);
+  retrato(vitrine);
+  const slots = el("div", "", vitrine);
+  slots.className = "equip-slots";
+  for (const [k, [rotulo]] of Object.entries(SLOTS)) {
+    const item = usa(k);
+    const e = bt(
+      "",
+      () => {
+        runtime.sel = item;
+        menu();
+      },
+      slots,
+      !item,
+    );
+    if (item) e.append(icone(item));
+    el("span", rotulo, e);
+    e.setAttribute(
+      "aria-label",
+      item ? rotulo + " equipado" : rotulo + " vazio",
+    );
+  }
+  const bolsa = el("section", "", d);
+  bolsa.className = "bolsa";
+  const cab = el("div", "", bolsa);
+  cab.className = "bolsa-cab";
+  el("h3", "Mochila", cab);
+  el("small", `${s.bag.length} ${s.bag.length === 1 ? "peça" : "peças"}`, cab);
+  const filtros = el("div", "", bolsa);
+  filtros.className = "filtros";
+  const campo = el("input", "", filtros);
+  campo.type = "search";
+  campo.value = busca;
+  campo.placeholder = "Buscar equipamento";
+  campo.setAttribute("aria-label", "Buscar equipamento");
+  const ordem = bt(
+    "",
+    () => {
+      ordenar = !ordenar;
+      atualizar();
+    },
+    filtros,
+  );
+  const lista = el("div", "", bolsa);
+  lista.className = "itens";
+  function atualizar() {
+    ordem.textContent = ordenar ? "Maior poder" : "Ordem de coleta";
+    lista.replaceChildren();
+    const itens = s.bag.filter((i) =>
+      nome(i)
+        .toLocaleLowerCase("pt-BR")
+        .includes(busca.trim().toLocaleLowerCase("pt-BR")),
+    );
+    if (ordenar) itens.sort((a, b) => b.t - a.t || val(b) - val(a));
+    if (!itens.length)
+      el(
+        "p",
+        busca.trim()
+          ? "Nenhum equipamento encontrado."
+          : "A mochila está vazia.",
+        lista,
+      );
+    for (const i of itens) {
+      const e = bt(
+        "",
         () => {
           runtime.sel = i;
           menu();
         },
-        slots,
+        lista,
       );
-    if (i) {
       e.append(icone(i));
-      e.style.borderColor = RARO[i.t];
-    } else e.style.fontSize = "10px";
+      el("span", nome(i), e);
+      e.title = nome(i);
+      e.style.setProperty("--raridade", RARO[i.t]);
+      if (i === runtime.sel) e.classList.add("selecionado");
+      if (s.eq[i.slot] === i.id) el("small", "Equipado", e);
+    }
   }
-  el(
-    "small",
-    `Equipado acima. Ataque ${ataque()}, defesa ${defesa()}, vida ${vidaMax()}. Mochila:`,
-    d,
-  );
-  const g = el("div", "", d);
-  g.className = "grade";
-  s.bag.forEach((i) => {
-    const e = bt(
-      "",
-      () => {
-        runtime.sel = i;
-        menu();
-      },
-      g,
+  campo.oninput = () => {
+    busca = campo.value;
+    atualizar();
+  };
+  atualizar();
+  const detalhe = el("section", "", bolsa);
+  detalhe.className = "detalhe-item";
+  const i = runtime.sel;
+  if (!i || !s.bag.includes(i)) {
+    el("p", "Selecione uma peça para comparar ou equipar.", detalhe);
+    return;
+  }
+  const equipado = usa(i.slot);
+  const on = equipado === i;
+  const [, atributo] = SLOTS[i.slot];
+  const preco = 15 * (i.t + 1);
+  detalhe.append(icone(i));
+  const info = el("div", "", detalhe);
+  el("h3", nome(i), info).style.color = RARO[i.t];
+  el("p", `+${val(i)} ${atributo}`, info);
+  if (equipado && !on) {
+    const delta = val(i) - val(equipado);
+    el(
+      "small",
+      `${delta >= 0 ? "+" : ""}${delta} ${atributo} em relação ao equipado`,
+      info,
     );
-    e.append(icone(i));
-    e.title = nome(i);
-    e.setAttribute("aria-label", nome(i));
-    e.style.borderColor = RARO[i.t];
-    if (s.eq[i.slot] === i.id) e.className = "on";
-  });
-  if (runtime.sel && s.bag.includes(runtime.sel)) {
-    const [, a] = SLOTS[runtime.sel.slot],
-      on = s.eq[runtime.sel.slot] === runtime.sel.id,
-      p = 15 * (runtime.sel.t + 1);
-    el("p", `${nome(runtime.sel)}: +${val(runtime.sel)} ${a}`, d);
-    bt(
-      on ? "Tirar" : "Equipar",
+  }
+  const acoes = el("div", "", detalhe);
+  acoes.className = "acoes-item";
+  bt(
+    on ? "Tirar" : "Equipar",
+    () => {
+      if (on) delete s.eq[i.slot];
+      else s.eq[i.slot] = i.id;
+      somInterface("equipar");
+      feito();
+    },
+    acoes,
+  ).className = "primario";
+  if (!on) {
+    const venda = bt(
+      `Vender por ${preco}`,
       () => {
-        on
-          ? delete s.eq[runtime.sel.slot]
-          : (s.eq[runtime.sel.slot] = runtime.sel.id);
+        venda.hidden = true;
+        confirmar.hidden = false;
+        cancelar.hidden = false;
+        cancelar.focus();
+      },
+      acoes,
+    );
+    const confirmar = bt(
+      "Confirmar venda",
+      () => {
+        s.ouro += preco;
+        s.bag = s.bag.filter((x) => x !== i);
+        runtime.sel = null;
         feito();
       },
-      d,
+      acoes,
     );
-    if (!on)
-      bt(
-        `Vender por ${p}`,
-        () => {
-          s.ouro += p;
-          s.bag = s.bag.filter((x) => x !== runtime.sel);
-          feito();
-        },
-        d,
-      );
+    const cancelar = bt(
+      "Cancelar",
+      () => {
+        confirmar.hidden = cancelar.hidden = true;
+        venda.hidden = false;
+        venda.focus();
+      },
+      acoes,
+    );
+    confirmar.hidden = cancelar.hidden = true;
   }
 }
 

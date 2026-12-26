@@ -37,4 +37,9 @@ setInterval(() => {
   som(n, 1.4, "triangle", s.cfg.mus);
   if (passoM % 4 === 1) som(n / 2, 2.4, "sine", s.cfg.mus);
 }, 600);
-export { sfx };
+function somInterface(tipo = "abrir") {
+  if (tipo === "fechar") sfx(520, 0.09, "sine", 250);
+  else if (tipo === "equipar") sfx(330, 0.17, "triangle", 830);
+  else sfx(350, 0.12, "sine", 690);
+}
+export { sfx, somInterface };

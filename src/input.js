@@ -10,6 +10,13 @@ import { VW, VH, cam } from "./maps.js";
 import { perto } from "./npcs.js";
 function lidarTecla(e) {
   const k = e.key.toLowerCase();
+  if (runtime.aba && s.criado) {
+    if (k === "escape") {
+      e.preventDefault();
+      abrir(runtime.aba);
+    }
+    return;
+  }
   if (
     !s.criado ||
     e.target.closest("input, textarea, select, [contenteditable=true]")
@@ -38,10 +45,6 @@ function lidarTecla(e) {
   if (k === "t") habilidade(5);
   if (k === "g") habilidade(6);
   if (k === "m") abrir("inv");
-  if (k === "escape") {
-    runtime.aba = "";
-    menu();
-  }
   if (k === "v") habilidade(2);
   if (k === "f") habilidade(3);
   if (k === " ") atacar();
@@ -56,8 +59,7 @@ function lidarTecla(e) {
     const p =
       { i: "inv", c: "status", j: "quests" }[k] || (k === "e" && perto()?.p);
     if (p) {
-      runtime.aba = p;
-      menu();
+      abrir(p);
     }
   }
 }

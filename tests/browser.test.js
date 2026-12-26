@@ -247,3 +247,81 @@ test("ataque interrompe o inimigo derrotado e Segunda chance intercepta dano fat
   });
   assert.deepEqual(resultado, { semRevidar: true, reviveu: true });
 });
+
+test("janelas da 0.3 abrem e mantêm ações de mercado, inventário, atributos e habilidades", async (t) => {
+  const page = await abrir(t, {
+    viewport: { width: 1440, height: 960 },
+    save: {
+      nome: "Nara",
+      lv: 8,
+      ouro: 120,
+      pts: 3,
+      bag: [{ id: "teste", slot: "arma", t: 0 }],
+    },
+  });
+  const abrirJanela = (nome) =>
+    page
+      .locator("#topo")
+      .getByRole("button", { name: nome, exact: true })
+      .click();
+  const dialogo = page.getByRole("dialog");
+  const telas = {
+    Mochila: "Inventário",
+    Status: "Status",
+    Despertar: "Despertar",
+    Poderes: "Habilidades",
+    Joias: "Joias",
+    Missões: "Missões diárias",
+    Forja: "Forja",
+    Guilda: "Guildas",
+    Grupo: "Grupo",
+    Fendas: "Fendas",
+    Mercado: "Loja da Nessa",
+    Expedições: "Expedições",
+    Ajustes: "Configurações",
+  };
+  for (const [nome, titulo] of Object.entries(telas)) {
+    await abrirJanela(nome);
+    assert.equal(
+      await dialogo
+        .getByRole("heading", { name: titulo, exact: true })
+        .isVisible(),
+      true,
+    );
+    await page.keyboard.press("Escape");
+    await dialogo.waitFor({ state: "hidden" });
+  }
+  await abrirJanela("Mochila");
+  await dialogo.getByRole("searchbox").fill("sem resultado");
+  assert.equal(
+    await dialogo.getByText("Nenhum equipamento encontrado.").isVisible(),
+    true,
+  );
+  await dialogo.getByRole("searchbox").fill("espada");
+  await dialogo.getByTitle("Espada de ferro").click();
+  await botao(page, "Vender por 15").click();
+  await botao(page, "Cancelar").click();
+  assert.equal(await dialogo.getByTitle("Espada de ferro").count(), 1);
+  await botao(page, "Vender por 15").click();
+  await botao(page, "Confirmar venda").click();
+  assert.equal((await ficha(page)).ouro, 135);
+  await page.keyboard.press("Escape");
+  await abrirJanela("Mercado");
+  await botao(page, "Poção: 20 de ouro").click();
+  assert.equal((await ficha(page)).pocoes, 3);
+  await page.keyboard.press("Escape");
+  await abrirJanela("Status");
+  await botao(page, "Força 0 +1").click();
+  assert.equal((await ficha(page)).forca, 1);
+  await page.keyboard.press("Escape");
+  await abrirJanela("Poderes");
+  await dialogo.getByRole("button", { name: /^Avanço/ }).click();
+  assert.equal((await ficha(page)).hab[0], 1);
+  await page.keyboard.press("Escape");
+  await abrirJanela("Fendas");
+  await botao(page, "E · Cripta").click();
+  assert.match(
+    await page.locator("#notificacao").textContent(),
+    /Fenda aberta · Cripta/,
+  );
+});

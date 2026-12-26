@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0-alfa.1 — Identidade visual
+
+- HUD com retrato, vida, XP, rank e objetivo, com barra do chefe durante o encontro.
+- Janelas holográficas com layouts próprios para inventário, personagem, habilidades, Despertar e fendas.
+- Inventário com busca, ordenação, comparação de atributo e confirmação de venda.
+- Navegação de Veyr com atalhos para mercado e expedições, novos ícones de habilidade e notificações animadas do Sistema.
+- Portais fracturados desenhados em Canvas e efeitos sonoros de interface sintetizados com Web Audio.
+- Regressões de interface no Chromium e capturas comparativas contra a tag v0.2.0.
+
 ## 0.2.0 — Fundação
 
 - Backup funcional idêntico ao HTML recebido.

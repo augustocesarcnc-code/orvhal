@@ -141,18 +141,8 @@ function pintaFenda(r) {
         "#ffb347",
       );
     }
-  brilho(f, 600, 150, 230, `hsla(${m},100%,55%,.55)`);
-  f.fillStyle = "#030208";
-  f.beginPath();
-  f.ellipse(600, 130, 62, 92, 0, 0, 7);
-  f.fill();
-  for (let i = 0; i < 5; i++) {
-    f.strokeStyle = `hsla(${m},100%,${55 + i * 8}%,.9)`;
-    f.lineWidth = 7 - i;
-    f.beginPath();
-    f.ellipse(600, 130, 70 - i * 9, 100 - i * 14, 0, i, i + 5);
-    f.stroke();
-  }
+  desenharLimiar(f, 600, 135, 1.72, m, 0);
+  brilho(f, 600, 244, 180, `hsla(${m},92%,53%,.24)`);
   for (const [x, d] of [
     [470, 1],
     [730, -1],
@@ -572,27 +562,110 @@ const cidade = tela();
   }
 }
 
-function portal(t) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(200, 25, 80, 83);
-  ctx.clip();
-  brilho(ctx, 240, 68, 56, "#8b5cffcc");
-  for (let i = 0; i < 6; i++) {
-    ctx.strokeStyle = i % 2 ? "#7fe0ff" : "#c9a6ff";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(
-      240,
-      68,
-      6 + i * 6,
-      9 + i * 7,
-      0,
-      (t / 300) * (i % 2 ? 1 : -1) + i,
-      (t / 300) * (i % 2 ? 1 : -1) + i + 4,
+// Original rift mark: a fractured aperture inside two suspended stone arcs.
+function desenharLimiar(f, x, y, escala, matiz, tempo) {
+  f.save();
+  f.translate(x, y);
+  f.scale(escala, escala);
+  brilho(f, 0, 8, 79, `hsla(${matiz},95%,56%,.43)`);
+  const contorno = [
+    [0, -58],
+    [14, -33],
+    [24, -16],
+    [19, 2],
+    [28, 20],
+    [12, 41],
+    [0, 57],
+    [-13, 35],
+    [-22, 16],
+    [-16, -5],
+    [-25, -23],
+    [-10, -38],
+  ];
+  const interior = f.createLinearGradient(-25, 0, 24, 0);
+  interior.addColorStop(0, "#09081d");
+  interior.addColorStop(0.52, "#35175e");
+  interior.addColorStop(1, "#090a1f");
+  f.beginPath();
+  contorno.forEach(([px, py], i) => (i ? f.lineTo(px, py) : f.moveTo(px, py)));
+  f.closePath();
+  f.fillStyle = interior;
+  f.fill();
+  f.strokeStyle = `hsla(${matiz},100%,69%,.53)`;
+  f.lineWidth = 5;
+  f.stroke();
+  f.strokeStyle = `hsl(${matiz},100%,88%)`;
+  f.lineWidth = 1.15;
+  f.stroke();
+  const pulso = Math.sin(tempo / 560) * 2;
+  forma(
+    f,
+    [
+      [0, -49],
+      [7, -14],
+      [2, 7],
+      [8, 27],
+      [0, 49],
+      [-6, 19],
+      [-4, -3],
+      [-8, -24],
+    ],
+    `hsla(${matiz},100%,72%,.67)`,
+  );
+  forma(
+    f,
+    [
+      [0, -38],
+      [3, -12],
+      [pulso, 8],
+      [4, 28],
+      [0, 42],
+      [-3, 13],
+      [-1, -2],
+      [-4, -19],
+    ],
+    "#eff3ff",
+  );
+  for (const d of [-1, 1]) {
+    forma(
+      f,
+      [
+        [d * 30, -41],
+        [d * 40, -27],
+        [d * 44, 20],
+        [d * 32, 45],
+        [d * 24, 38],
+        [d * 34, 15],
+        [d * 32, -24],
+      ],
+      "#151a35",
     );
-    ctx.stroke();
+    f.strokeStyle = `hsla(${matiz},95%,69%,.78)`;
+    f.lineWidth = 1;
+    f.beginPath();
+    f.moveTo(d * 30, -41);
+    f.lineTo(d * 35, -23);
+    f.lineTo(d * 38, 17);
+    f.lineTo(d * 32, 42);
+    f.stroke();
   }
-  ctx.restore();
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.399 + tempo / 1800;
+    const px = Math.cos(a) * (32 + (i % 4) * 6);
+    const py = Math.sin(a) * (44 + (i % 3) * 6);
+    ret(
+      f,
+      px,
+      py,
+      i % 3 ? 1 : 2,
+      i % 3 ? 1 : 2,
+      `hsla(${matiz + 17},96%,79%,.8)`,
+    );
+  }
+  f.restore();
+}
+
+function portal(t) {
+  desenharLimiar(ctx, 240, 66, 0.8, 247, t);
 }
 export { VW, VH, W, H, fundo, cam, MATIZ, pintaFenda, cidade, portal };

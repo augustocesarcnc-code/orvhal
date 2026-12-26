@@ -6,25 +6,52 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>Orvhal: a cripta</title>
     <meta
-      name="claude:search"
-      content="Jogo de ação em pixel art em que um caçador enfrenta esqueletos e um chefe numa cripta, sobe de nível e equipa espada, armadura e botas que mudam o visual do personagem."
+      name="description"
+      content="Explore Veyr, desperte seu rank e atravesse as fendas de Orvhal."
     />
+    <title>ORVHAL · A Cripta</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <div id="jogo">
-      <canvas id="c" width="1440" height="960" aria-label="Jogo"></canvas>
-      <div id="topo"></div>
-      <div id="chat">
-        <nav></nav>
-        <div class="msgs"></div>
-        <input maxlength="120" placeholder="Enter para conversar" />
-      </div>
-    </div>
-    <div id="barra"></div>
-    <div id="painel" hidden></div>
+    <main id="orvhal">
+      <header class="masthead">
+        <div class="marca">
+          <span class="sigilo" aria-hidden="true"></span><strong>ORVHAL</strong>
+        </div>
+        <nav id="topo" aria-label="Operações do caçador"></nav>
+      </header>
+      <section id="jogo" aria-label="Campo de jogo">
+        <canvas
+          id="c"
+          width="1440"
+          height="960"
+          aria-label="Veyr e fendas"
+        ></canvas>
+        <div id="hud" hidden>
+          <div id="hud-personagem"></div>
+          <div id="hud-objetivo"></div>
+        </div>
+        <div id="notificacao" role="status" aria-live="polite" hidden></div>
+        <div id="chat" aria-label="Comunicações locais">
+          <nav aria-label="Canais"></nav>
+          <div class="msgs"></div>
+          <input
+            maxlength="120"
+            placeholder="Mensagem local"
+            aria-label="Mensagem local"
+          />
+        </div>
+      </section>
+      <div id="barra" aria-label="Ações de combate"></div>
+    </main>
+    <div
+      id="painel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-painel"
+      hidden
+    ></div>
     <script type="module" src="./src/core.js"></script>
   </body>
 </html>

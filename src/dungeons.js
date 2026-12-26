@@ -62,7 +62,7 @@ function entrar(r) {
   runtime.furia = 0;
   runtime.efeitos = [];
   runtime.tremor = 0;
-  runtime.faixa.t = 0;
+  runtime.faixa = { txt: `Fenda aberta · ${TEMAS[r][0]}`, t: 2.6 };
   runtime.drops = [];
   pintaFenda(r);
   aliados.forEach((a, i) => {
@@ -80,6 +80,7 @@ function fim(t) {
   runtime.local = "cidade";
   runtime.ms = [];
   runtime.aviso = t;
+  runtime.faixa = { txt: t, t: 3 };
   runtime.teclas = {};
   runtime.alvo = null;
   novo();
