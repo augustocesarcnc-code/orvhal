@@ -15,7 +15,7 @@ import { s } from "./save.js";
 import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
 import { corClasse } from "./player.js";
 import { runtime } from "./runtime.js";
-import { NPCS, trajeNpc, perfilNpc } from "./npcs.js";
+import { npcsDaArea, areaCivil, trajeNpc, perfilNpc } from "./npcs.js";
 import { RK, TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
 import { aliados } from "./party.js";
@@ -62,11 +62,21 @@ function desenhar(t) {
     }
   }
   if (arte) {
-    for (const [x, y] of luzesDoMapa())
-      brilho(ctx, x, y, 45 + Math.sin(t / 240 + x) * 3, "#f4a35429");
+    for (const [x, y, raio = 45, cor = "#f4a35429"] of luzesDoMapa())
+      brilho(ctx, x, y, raio + Math.sin(t / 240 + x) * 3, cor);
     if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, meuRank(), t);
     if (runtime.criptaNova && runtime.saidaCripta)
       pintarPortal(saidaAtual().x, saidaAtual().y, 0.75, fenda + 1, t);
+  }
+  if (runtime.local === "cidade") {
+    ctx.fillStyle = "#0b1324ed";
+    ctx.fillRect(222, 238, 106, 18);
+    ctx.strokeStyle = "#b5935c";
+    ctx.strokeRect(222, 238, 106, 18);
+    ctx.fillStyle = "#f0d6a1";
+    ctx.textAlign = "center";
+    ctx.font = "10px Georgia";
+    ctx.fillText("ASSOCIAÇÃO", 275, 250);
   }
   if (runtime.exploracao) pintarExploracao(t);
   if (runtime.criptaNova && runtime.onda >= 3 && !runtime.bauCripta)
@@ -102,26 +112,24 @@ function desenhar(t) {
       }
     }
   }
-  if (runtime.local !== "cidade")
-    for (const d of runtime.drops) desenharDrop(d, t);
+  if (!areaCivil()) for (const d of runtime.drops) desenharDrop(d, t);
   const heroi = camadas(),
     companhia = aliados.map((a) => Object.assign(a, { aliado: 1 })),
-    lista =
-      runtime.local === "cidade"
-        ? [
-            ...NPCS.map((n) =>
-              Object.assign(n, {
-                ang:
-                  n.rota && n.anda
-                    ? n.ang
-                    : Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 90
-                      ? Math.atan2(runtime.h.y - n.y, runtime.h.x - n.x)
-                      : Math.PI / 2,
-              }),
-            ),
-            runtime.h,
-          ]
-        : [...runtime.ms, ...(runtime.treino ? [] : companhia), runtime.h];
+    lista = areaCivil()
+      ? [
+          ...npcsDaArea().map((n) =>
+            Object.assign(n, {
+              ang:
+                n.rota && n.anda
+                  ? n.ang
+                  : Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 90
+                    ? Math.atan2(runtime.h.y - n.y, runtime.h.x - n.x)
+                    : Math.PI / 2,
+            }),
+          ),
+          runtime.h,
+        ]
+      : [...runtime.ms, ...(runtime.treino ? [] : companhia), runtime.h];
   if (arte) lista.push(...camadasFrente(lista));
   lista
     .sort((a, b) => a.y - b.y)
@@ -150,13 +158,20 @@ function desenhar(t) {
   ctx.font = "12px Georgia";
   ctx.fillStyle = "#fff";
   ctx.fillText(s.nome || "", runtime.h.x, runtime.h.y - 40);
-  if (runtime.local !== "cidade") {
+  if (!areaCivil()) {
     ctx.fillStyle = "#d9a6ff";
     if (!runtime.treino)
       for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
   }
-  if (runtime.local === "cidade")
-    for (const n of NPCS) {
+  if (areaCivil())
+    for (const n of npcsDaArea()) {
+      if (runtime.local === "associacao") {
+        ctx.fillStyle = "#0a1325d9";
+        const largura = ctx.measureText(n.setor).width + 16;
+        ctx.fillRect(n.x - largura / 2, n.y - 66, largura, 17);
+        ctx.fillStyle = "#ebdbaa";
+        ctx.fillText(n.setor, n.x, n.y - 54);
+      }
       ctx.fillStyle = "#9fe4ff";
       ctx.fillText(
         n.n + (Number.isInteger(n.rank) ? " · " + RK[n.rank] : ""),
@@ -215,7 +230,7 @@ function desenhar(t) {
   {
     const px = (runtime.h.x - C.x) * C.zoom,
       py = (runtime.h.y - C.y) * C.zoom,
-      cid = runtime.local === "cidade",
+      cid = areaCivil(),
       g = ctx.createRadialGradient(
         px,
         py,
@@ -256,10 +271,9 @@ function desenhar(t) {
     }
   }
   for (let i = 0; s.cfg.part && i < 24; i++) {
-    ctx.fillStyle =
-      runtime.local === "cidade"
-        ? "#9fd8ff88"
-        : `hsla(${MATIZ[fenda]},100%,75%,.6)`;
+    ctx.fillStyle = areaCivil()
+      ? "#9fd8ff88"
+      : `hsla(${MATIZ[fenda]},100%,75%,.6)`;
     ctx.fillRect(
       (i * 97 + Math.sin(t / 900 + i) * 20) % VW,
       VH - ((t / 40 + i * 53) % VH),
@@ -284,8 +298,8 @@ function desenhar(t) {
     ctx.fillStyle = ponto.cor;
     ctx.fillRect(mx + (ponto.x * m) / W - 1, my + (ponto.y * m) / W - 1, 3, 3);
   }
-  for (const o of runtime.local === "cidade"
-    ? NPCS
+  for (const o of areaCivil()
+    ? npcsDaArea()
     : runtime.exploracao
       ? []
       : runtime.ms) {

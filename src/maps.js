@@ -13,12 +13,11 @@ const VW = 720,
   fundo = tela();
 
 const cam = () => {
-  const zoom =
-    runtime.local === "cidade"
-      ? 0.74
-      : runtime.criptaNova || runtime.local === "expedicao"
-        ? 0.83
-        : 1;
+  const zoom = ["cidade", "associacao"].includes(runtime.local)
+    ? 0.74
+    : runtime.criptaNova || runtime.local === "expedicao"
+      ? 0.83
+      : 1;
   const largura = VW / zoom;
   const altura = VH / zoom;
   return {

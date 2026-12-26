@@ -42,7 +42,10 @@ function selecao() {
   for (let n = 0; n < TOTAL; n++) {
     const { dados, erro } = ler(n);
     const linha = criar("div", "", lista);
-    const rank = ["E", "D", "C", "B", "A", "S", "SS"][dados?.visto] || "E";
+    const rank =
+      ["E", "D", "C", "B", "A", "S", "SS"][
+        dados?.rankOficial ?? dados?.visto
+      ] || "E";
     const classe = CLASSES[dados?.classe]?.[0] || "Sem classe";
     const texto = erro
       ? "Registro ilegível (preservado)"

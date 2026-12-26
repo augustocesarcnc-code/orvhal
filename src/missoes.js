@@ -1,3 +1,6 @@
+import { RK } from "./dungeons.js";
+import { aliados } from "./party.js";
+import { nomeGuilda, temLicenca } from "./association.js";
 import { s } from "./save.js";
 import { meuRank } from "./progression.js";
 import { el, bt } from "./dom.js";
@@ -119,4 +122,140 @@ export function tarefasDoSistema(pai) {
       "mana",
     ]);
   for (const m of missões) contrato(grade, m);
+}
+
+const OFICIAIS = [
+  [
+    "solo",
+    "Solo",
+    "Eliminar a vanguarda",
+    "Abata 10 criaturas",
+    0,
+    10,
+    3_600,
+    45,
+    5,
+    () => s.tot.k,
+    () => true,
+    "Cripta dos Esquecidos",
+    "Individual",
+  ],
+  [
+    "grupo",
+    "Grupo",
+    "Fechar a passagem",
+    "Feche uma Fenda com companhia",
+    0,
+    1,
+    7_200,
+    85,
+    10,
+    () => s.fendasEmGrupo ?? 0,
+    () => aliados.length > 0,
+    "Fenda ativa",
+    "Ao menos um NPC",
+  ],
+  [
+    "guilda",
+    "Guilda",
+    "Serviço de fronteira",
+    "Conclua uma operação delegada",
+    1,
+    1,
+    14_400,
+    180,
+    15,
+    () => s.operacoesConcluidas ?? 0,
+    () => nomeGuilda(),
+    "Regiões do atlas",
+    "Filiação a uma guilda",
+  ],
+  [
+    "especial",
+    "Especial",
+    "Conter a ruptura",
+    "Defenda Veyr de uma ruptura",
+    2,
+    1,
+    21_600,
+    300,
+    25,
+    () => s.rupturasContidas ?? 0,
+    () => temLicenca("restrita"),
+    "Pátio de Veyr",
+    "Credencial de área restrita",
+  ],
+];
+
+export function contratosOficiais(pai) {
+  const grade = el("div", "", pai);
+  grade.className = "contratos";
+  const registros = (s.agendasOficiais ??= {});
+  for (const [
+    id,
+    grupo,
+    nome,
+    objetivo,
+    rank,
+    meta,
+    prazo,
+    ouro,
+    prestigio,
+    contar,
+    equipe,
+    local,
+    requisitoEquipe,
+  ] of OFICIAIS) {
+    const item = el("article", "", grade);
+    item.className = "atlas-info";
+    el("small", `${grupo.toUpperCase()} · RANK ${RK[rank]}`, item);
+    el("h3", nome, item);
+    el(
+      "p",
+      `${objetivo} · ${["Moderado", "Alto", "Crítico"][rank]} · prazo de ${prazo / 3600} h`,
+      item,
+    );
+    el(
+      "p",
+      `${local} · ${requisitoEquipe} · ${ouro} ouro · +${prestigio} reputação`,
+      item,
+    );
+    const r = registros[id];
+    if (r?.concluido === hoje()) {
+      el("p", "Recompensa recebida hoje", item);
+    } else if (r?.ate > Date.now() && !r.concluido) {
+      const progresso = Math.min(meta, Math.max(0, contar() - r.inicio));
+      el(
+        "p",
+        `${progresso}/${meta} · até ${new Date(r.ate).toLocaleTimeString("pt-BR")}`,
+        item,
+      );
+      bt(
+        "Receber recompensa",
+        () => {
+          if (r.ate <= Date.now() || contar() - r.inicio < meta || r.concluido)
+            return;
+          r.concluido = hoje();
+          s.ouro += ouro;
+          s.meritoAssociacao = (s.meritoAssociacao ?? 0) + prestigio;
+          avisar("mundo", `Contrato cumprido · ${nome}`);
+          avisar("pessoal", `+${ouro} ouro · +${prestigio} reputação`);
+          feito();
+        },
+        item,
+        progresso < meta,
+      );
+    } else {
+      bt(
+        "Aceitar contrato",
+        () => {
+          if (meuRank() < rank || !equipe()) return;
+          registros[id] = { inicio: contar(), ate: Date.now() + prazo * 1000 };
+          feito();
+        },
+        item,
+        meuRank() < rank || !equipe(),
+      );
+    }
+  }
 }

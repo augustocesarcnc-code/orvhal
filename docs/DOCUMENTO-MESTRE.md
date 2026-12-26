@@ -540,3 +540,22 @@ Incorpore todos estes requisitos ao documento mestre do Orvhal.
 Conclua e valide as pendências da versão 0.3.2 antes de iniciar a versão 0.3.3A.
 
 Não entregue somente um planejamento. Execute efetivamente o desenvolvimento por etapas.
+## Associação dos Caçadores e saque de campo
+
+Equipamentos novos passam pelo gerador de itens. Saques de monstros e chefes, baús, recompensas de operações e compras começam em +0. A forja continua responsável por +1 a +15. A migração preserva as melhorias, gemas e vínculos de equipamentos existentes. Material, raridade, qualidade, requisitos, bônus e aprimoramento têm funções separadas. O balanceamento atual mantém nível 1 e rank E como requisitos de equipamentos.
+
+O jogador pode segurar Tab para revelar nomes e quantidades no chão ou escolher o modo alternado nas configurações. A coleta manual depende de distância e caminho livre. Inventário e rótulos compartilham as cores de raridade. Os feixes do saque e os sons variam por raridade.
+
+| Setor | Sistema integrado |
+| --- | --- |
+| Recepção e arquivo | Licença com retrato, identidade, serviços, credenciais e avaliações |
+| Cristal de avaliação | Requisitos de Despertar existentes, medição de atributos e promoção oficial de E a SS |
+| Departamento de guildas | Guildas de NPCs, filtros, solicitações e fundação local a partir de S |
+| Central de incursões e sala de estratégia | Fases dinâmicas de Fendas, disponibilidade, convocação e grupo de até cinco incluindo o jogador |
+| Comando de operações | Delegações no atlas, composição de equipe, chance prevista, recompensas e relatórios |
+| Arquivo de inteligência | Ameaças, descobertas comprovadas e credenciais para investigações |
+| Mural de contratos | Objetivos da Associação vinculados aos contadores de campo, prazos e reputação |
+
+Maelis orienta o acesso ao interior em Veyr. A identificação dos balcões é feita no cenário e as interações funcionam pela tecla E ou pelo botão contextual. A campanha e as expedições de campo continuam disponíveis. O treinamento conserva o salão em Veyr e os contadores de proficiência. As notificações oficiais da Associação aparecem no alto e as privadas do Sistema aparecem junto à base.
+
+A reputação individual é calculada a partir de Fendas, incursões e rupturas, mais o mérito obtido com contratos, operações e descobertas. O rank oficial é persistido separadamente do nível. No primeiro carregamento, personagens anteriores recebem o maior rank compatível com seus requisitos já alcançados. Avaliações futuras são registradas por Auren. Delegações antigas seguem seu prazo e recompensa originais. O registro de guilda e o recrutamento desta etapa pertencem à campanha local e usam NPCs.

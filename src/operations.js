@@ -1,0 +1,230 @@
+import { s } from "./save.js";
+import { REGIOES } from "./expedicoes.js";
+import { RK } from "./dungeons.js";
+import { CLASSES, EXPS } from "./catalogs.js";
+import { el, bt } from "./dom.js";
+import { feito } from "./interface.js";
+import { meuRank, ganharXP } from "./progression.js";
+import { usa } from "./equipment.js";
+import { ganhar, val } from "./items.js";
+import { alterarMaterial } from "./materiais.js";
+import { avisar } from "./sistema.js";
+import { temLicenca } from "./association.js";
+import { dia } from "./quests.js";
+
+export const EQUIPE_NPC = {
+  Kael: "Tanque",
+  Maelis: "Mago",
+  Rovan: "Arqueiro",
+  Élia: "Curandeiro",
+};
+const TAREFAS = [
+  ["Reconhecimento", "Arqueiro", 0, null],
+  ["Proteção territorial", "Tanque", 0, null],
+  ["Coleta de materiais", "Arqueiro", 0, null],
+  ["Investigação", "Mago", 0, "exploracao"],
+  ["Resgate", "Curandeiro", 0, null],
+  ["Escolta", "Tanque", 1, "lideranca"],
+  ["Caçada de criaturas", "Arqueiro", 2, null],
+  ["Contenção", "Mago", 2, "restrita"],
+  ["Coleta de inteligência", "Mago", 1, "inteligencia"],
+  ["Investigação de portais", "Arqueiro", 2, "inteligencia"],
+];
+let regiao = 0;
+let tarefa = 0;
+const selecionados = new Set(["Kael", "Élia"]);
+
+function botoesOperacao(pai, reg, tipo) {
+  const [nome, especialidade, risco, credencial] = tipo;
+  const classe = CLASSES[s.classe]?.[0];
+  const papeis = new Set([...selecionados].map((n) => EQUIPE_NPC[n]));
+  papeis.add(classe);
+  const equipamento = Object.keys(s.eq)
+    .map(usa)
+    .filter(Boolean)
+    .reduce((total, i) => total + val(i), 0);
+  const forca =
+    36 +
+    Math.min(45, s.lv + meuRank() * 6) +
+    papeis.size * 5 +
+    (papeis.has(especialidade) ? 12 : 0) +
+    Math.min(18, Math.round(equipamento / 7));
+  const probabilidade = Math.max(
+    15,
+    Math.min(95, forca - reg.rank * 11 - risco * 8),
+  );
+  const nivel = Math.max(reg.rank, risco);
+  const x = EXPS[regiao];
+  el(
+    "p",
+    `${nome} · Rank ${RK[nivel]} · ${x[1]} min · ${probabilidade}% de chance · até ${x[2]} ouro e ${x[3]} XP`,
+    pai,
+  );
+  if (credencial && !temLicenca(credencial))
+    el("p", "Credencial necessária: " + credencial, pai);
+  const autorizado = () =>
+    meuRank() >= nivel && (!credencial || temLicenca(credencial));
+  bt(
+    "Despachar equipe",
+    () => {
+      if (s.exp || !autorizado() || !selecionados.size) return;
+      const dado = Math.random() * 100;
+      const resultado =
+        dado < probabilidade
+          ? "Concluída"
+          : dado < probabilidade + 15
+            ? "Parcial"
+            : "Retirada";
+      s.exp = {
+        i: regiao,
+        fim: Date.now() + x[1] * 60_000,
+        plano: {
+          nome,
+          equipe: [...selecionados],
+          resultado,
+          descoberta:
+            resultado === "Concluída" &&
+            [
+              "Investigação",
+              "Investigação de portais",
+              "Coleta de inteligência",
+            ].includes(nome)
+              ? "A equipe mapeou uma assinatura dimensional inédita."
+              : "",
+          reforco:
+            resultado === "Retirada" && risco >= 1
+              ? "Reforço solicitado ao Comando."
+              : "",
+          incidente:
+            resultado === "Concluída"
+              ? "Nenhuma baixa registrada."
+              : papeis.has("Curandeiro")
+                ? "Ferimentos leves tratados em campo."
+                : "Um NPC retornou com ferimentos.",
+        },
+      };
+      avisar("mundo", `Equipe despachada · ${reg.nome}`);
+      feito();
+    },
+    pai,
+    !autorizado() || !selecionados.size,
+  ).className = "primario";
+}
+
+export function telaOperacoes(pai, legado) {
+  const ativa = s.exp;
+  if (ativa && !ativa.plano) {
+    legado(pai);
+  } else if (ativa) {
+    const { plano, fim, i } = ativa;
+    const x = EXPS[i];
+    const falta = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
+    el("h3", `${plano.nome} · ${REGIOES[i].nome}`, pai);
+    el("p", plano.equipe.join(" · NPC / ") + " · NPC", pai);
+    el(
+      "p",
+      falta
+        ? `Retorno em ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, "0")}`
+        : "Equipe de volta a Veyr",
+      pai,
+    );
+    bt(
+      "Arquivar relatório e receber recompensas",
+      () => {
+        if (s.exp !== ativa || Date.now() < fim) return;
+        s.exp = null;
+        const fator =
+          plano.resultado === "Concluída"
+            ? 1
+            : plano.resultado === "Parcial"
+              ? 0.5
+              : 0;
+        const ouro = Math.floor(x[2] * fator);
+        const xp = Math.floor(x[3] * fator);
+        s.ouro += ouro;
+        ganharXP(xp);
+        if (fator > 0) {
+          dia().exp++;
+          s.operacoesConcluidas = (s.operacoesConcluidas ?? 0) + 1;
+          s.meritoAssociacao = (s.meritoAssociacao ?? 0) + Math.ceil(5 * fator);
+          alterarMaterial(i >= 2 ? "mana" : "fragmento", 1);
+        }
+        if (fator === 1 && i >= 2) ganhar("luvas", i >= 4 ? 2 : 1);
+        (s.relatorios ??= []).unshift({
+          ...plano,
+          local: REGIOES[i].nome,
+          ouro,
+          xp,
+        });
+        s.relatorios.length = Math.min(s.relatorios.length, 12);
+        if (plano.reforco) avisar("mundo", plano.reforco);
+        avisar("mundo", `Operação encerrada · ${plano.resultado}`);
+        feito();
+      },
+      pai,
+      falta > 0,
+    ).className = "primario";
+  } else {
+    const grade = el("div", "", pai);
+    grade.className = "atlas-layout";
+    const mapa = el("div", "", grade);
+    mapa.className = "atlas";
+    for (const [i, r] of REGIOES.entries()) {
+      const pino = bt(
+        RK[r.rank],
+        () => {
+          regiao = i;
+          feito();
+        },
+        mapa,
+      );
+      pino.className = "atlas-pino" + (regiao === i ? " on" : "");
+      pino.style.left = r.x + "%";
+      pino.style.top = r.y + "%";
+      pino.setAttribute("aria-label", r.nome);
+    }
+    const ficha = el("div", "", grade);
+    ficha.className = "atlas-info";
+    const r = REGIOES[regiao];
+    el("h3", r.nome, ficha);
+    el("p", `${r.perigo} · ${r.criaturas}`, ficha);
+    const linha = el("label", "Tipo de operação ", ficha);
+    const select = el("select", "", linha);
+    for (const [i, [nome]] of TAREFAS.entries())
+      el("option", nome, select).value = i;
+    select.value = tarefa;
+    select.onchange = () => {
+      tarefa = +select.value;
+      feito();
+    };
+    for (const [nome, papel] of Object.entries(EQUIPE_NPC)) {
+      const rotulo = el(
+        "label",
+        ` ${nome} · ${papel} · NPC`,
+        el("div", "", ficha),
+      );
+      const caixa = el("input", "", rotulo);
+      caixa.type = "checkbox";
+      caixa.checked = selecionados.has(nome);
+      caixa.onchange = () => {
+        if (caixa.checked) selecionados.add(nome);
+        else selecionados.delete(nome);
+        feito();
+      };
+    }
+    botoesOperacao(ficha, r, TAREFAS[tarefa]);
+  }
+  if (s.relatorios?.length) el("h3", "Relatórios de operações", pai);
+  for (const r of s.relatorios ?? []) {
+    const ficha = el("article", "", pai);
+    ficha.className = "atlas-info";
+    el("h3", `${r.nome} · ${r.local}`, ficha);
+    if (r.descoberta) el("p", r.descoberta, ficha);
+    if (r.reforco) el("p", r.reforco, ficha);
+    el(
+      "p",
+      `${r.resultado} · ${r.equipe.join(", ")} (NPCs) · ${r.incidente} · ${r.ouro} ouro e ${r.xp} XP`,
+      ficha,
+    );
+  }
+}

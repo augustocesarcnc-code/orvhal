@@ -734,3 +734,172 @@ test("cada tipo de drop é desenhado sem erros", async (t) => {
       desenharDrop({ x: 50, y: 50, ...d }, 0);
   });
 });
+
+test("Associação física conecta licença, avaliação, contratos, inteligência e operações", async (t) => {
+  const page = await abrir(t, {
+    viewport: { width: 1440, height: 1000 },
+    save: {
+      nome: "Naya",
+      criado: 1,
+      classe: "mago",
+      rankOficial: 0,
+      lv: 6,
+      ouro: 450,
+      tot: { k: 60, f: 3, por: { 0: 3 } },
+    },
+  });
+  const caminhar = (x, y) =>
+    page.evaluate(
+      async ([x, y]) => {
+        const { runtime } = await import("/src/runtime.js");
+        runtime.alvo = { x, y };
+      },
+      [x, y],
+    );
+  const usar = async (nome) => {
+    await botao(page, "E · " + nome).waitFor({ timeout: 6500 });
+    await page.keyboard.press("e");
+  };
+  const fechar = () => page.keyboard.press("Escape");
+  await caminhar(290, 316);
+  await usar("Entrar na Associação");
+  await page.getByText("Associação dos Caçadores", { exact: true }).waitFor();
+  await page.screenshot({ path: "artifacts/associacao-interior.png" });
+  await caminhar(600, 333);
+  await usar("Avaliação de energia");
+  await botao(page, "Medir energia").click();
+  await page.getByText(/Última medição:.*Rank D/).waitFor();
+  assert.equal((await ficha(page)).rankOficial, 1);
+  await fechar();
+  await caminhar(600, 205);
+  await page.waitForFunction(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    return (
+      runtime.h.y <= 312 &&
+      runtime.h.y >= 307 &&
+      Math.abs(runtime.h.x - 600) < 4
+    );
+  });
+  await caminhar(420, 305);
+  await page.waitForTimeout(1150);
+  await caminhar(342, 308);
+  await usar("Recepção e registro");
+  await botao(page, "Emitir licença de caçador").click();
+  assert.match((await ficha(page)).registroCacador, /^VEYR-/);
+  await page.screenshot({ path: "artifacts/associacao-licenca.png" });
+  await fechar();
+  await caminhar(354, 563);
+  await usar("Registro de contratos");
+  await botao(page, "Aceitar contrato").first().click();
+  await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    s.tot.k += 10;
+  });
+  await fechar();
+  await usar("Registro de contratos");
+  await botao(page, "Receber recompensa").click();
+  assert.equal((await ficha(page)).meritoAssociacao, 5);
+  await fechar();
+  await caminhar(357, 420);
+  await usar("Arquivo e inteligência");
+  await botao(page, "Entregar · Resíduo do selo da Cripta").click();
+  assert.deepEqual((await ficha(page)).descobertas, ["cripta"]);
+  await fechar();
+  await caminhar(812, 536);
+  await usar("Comando de operações");
+  await page.screenshot({ path: "artifacts/associacao-operacoes.png" });
+  await botao(page, "Despachar equipe").click();
+  await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    s.exp.fim = Date.now() - 1;
+    s.exp.plano.resultado = "Concluída";
+  });
+  await fechar();
+  await usar("Comando de operações");
+  await botao(page, "Arquivar relatório e receber recompensas").click();
+  assert.equal((await ficha(page)).operacoesConcluidas, 1);
+  assert.equal((await ficha(page)).relatorios[0].resultado, "Concluída");
+  await fechar();
+  await caminhar(820, 248);
+  await usar("Departamento de guildas");
+  assert.equal(await botao(page, "Fundar guilda").isDisabled(), true);
+  await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    s.rankOficial = 5;
+  });
+  await fechar();
+  await usar("Departamento de guildas");
+  await page.getByLabel("Nome da guilda").fill("Vigília de Naya");
+  await botao(page, "Fundar guilda").click();
+  await botao(page, "Convidar Élia · Curandeiro · NPC").click();
+  assert.equal((await ficha(page)).guildaFundada.membros["Élia"], "Recruta");
+  await fechar();
+  await page.locator("#topo [data-operacao=grupo]").click();
+  for (const nome of ["Kael", "Maelis", "Rovan", "Élia"])
+    await botao(page, "Convidar " + nome).click();
+  assert.equal(
+    await page.evaluate(
+      async () => (await import("/src/party.js")).aliados.length,
+    ),
+    4,
+  );
+  await page.reload();
+  await entrar(page);
+  const data = await ficha(page);
+  assert.equal(data.rankOficial, 5);
+  assert.equal(data.guildaFundada.nome, "Vigília de Naya");
+  assert.equal(data.operacoesConcluidas, 1);
+});
+
+test("TAB exibe e recolhe saque em +0 nos dois modos e preserva peça +15", async (t) => {
+  const page = await abrir(t, {
+    save: {
+      nome: "Hana",
+      tutorial: 5,
+      criado: 1,
+      classe: "mago",
+      bag: [{ id: "legado", slot: "arma", t: 1, up: 15 }],
+    },
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { gerarEquipamento } = await import("/src/items.js");
+    runtime.drops.push(
+      {
+        x: runtime.h.x + 55,
+        y: runtime.h.y,
+        tipo: "item",
+        v: gerarEquipamento("arma", 4),
+        t: 1,
+      },
+      { x: runtime.h.x + 53, y: runtime.h.y, tipo: "ouro", v: 12, t: 1 },
+    );
+    document.activeElement.blur();
+  });
+  const item = botao(page, "Espada celestial +0 ×1");
+  const ouro = botao(page, "Ouro ×12");
+  await page.keyboard.down("Tab");
+  await item.waitFor();
+  await ouro.waitFor();
+  const [a, b] = await Promise.all([item.boundingBox(), ouro.boundingBox()]);
+  assert.ok(a.y + a.height <= b.y || b.y + b.height <= a.y);
+  await page.screenshot({ path: "artifacts/associacao-saque.png" });
+  await item.click();
+  await page.keyboard.up("Tab");
+  await ouro.waitFor({ state: "hidden" });
+  const data = await ficha(page);
+  assert.equal(data.bag.find((i) => i.id === "legado").up, 15);
+  assert.equal(data.bag.find((i) => i.t === 4).up, 0);
+  await page.keyboard.press("Escape");
+  await botao(page, "Áudio e vídeo").click();
+  await page.getByLabel("Rótulos de saque (Tab)").selectOption("alternar");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("Tab");
+  await ouro.waitFor();
+  await page.keyboard.press("Tab");
+  await ouro.waitFor({ state: "hidden" });
+});

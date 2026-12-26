@@ -1,8 +1,14 @@
 import { alterarMaterial, MATERIAIS } from "./materiais.js";
-import { nome, ganhar } from "./items.js";
+import {
+  gerarEquipamento,
+  nomeComForja,
+  raridade,
+  indiceRaridade,
+} from "./items.js";
 import { s, salvar } from "./save.js";
 import { SLOTS } from "./equipment.js";
 import { bonusG } from "./guilds.js";
+import { pisoLivre } from "./ambientes.js";
 import { runtime } from "./runtime.js";
 import { MULT, fenda } from "./dungeons.js";
 import { GEMAS } from "./progression.js";
@@ -29,45 +35,80 @@ function soltar(m) {
   else if (Math.random() < 0.22) add("material", "fragmento");
   if (m.chefe || Math.random() < 0.04) {
     const k = Object.keys(SLOTS);
-    add("item", {
-      slot: k[Math.floor(Math.random() * k.length)],
-      t: Math.min(4, Math.floor(fenda / 2)),
-    });
+    add(
+      "item",
+      gerarEquipamento(
+        k[Math.floor(Math.random() * k.length)],
+        Math.min(4, Math.floor(fenda / 2)),
+      ),
+    );
   }
 }
 
+export function descricaoDrop(d) {
+  if (d.tipo === "ouro") return ["Ouro", "#ffd54a", d.v];
+  if (d.tipo === "pocao") return ["Poção de cura", "#ffa2b7", 1];
+  if (d.tipo === "joia") return [GEMAS[d.v][0], GEMAS[d.v][2], 1];
+  if (d.tipo === "material") return [MATERIAIS[d.v], "#86dcff", 1];
+  return [nomeComForja(d.v), raridade(d.v)[1], 1];
+}
+export function alcancavel(d) {
+  const dx = d.x - runtime.h.x,
+    dy = d.y - runtime.h.y;
+  const distancia = Math.hypot(dx, dy);
+  if (distancia > 170) return false;
+  for (let p = 12; p < distancia; p += 12) {
+    if (
+      !pisoLivre(
+        runtime.h.x + (dx * p) / distancia,
+        runtime.h.y + (dy * p) / distancia,
+      )
+    )
+      return false;
+  }
+  return true;
+}
+export function recolherDrop(d, automatico = false) {
+  const index = runtime.drops.indexOf(d);
+  if (index === -1 || (!automatico && !alcancavel(d))) return false;
+  runtime.drops.splice(index, 1);
+  if (d.tipo === "joia") {
+    s.gemas[d.v]++;
+    texto(runtime.h.x, runtime.h.y - 55, GEMAS[d.v][0], GEMAS[d.v][2]);
+    chat("sis", "Drop", "Joia: " + GEMAS[d.v][0]);
+  } else if (d.tipo === "material") {
+    alterarMaterial(d.v, 1);
+    chat("sis", "Drop", MATERIAIS[d.v]);
+  } else if (d.tipo === "ouro") {
+    s.ouro += d.v;
+    texto(runtime.h.x, runtime.h.y - 48, "+" + d.v + " ouro", "#ffd54a");
+    chat("sis", "Drop", d.v + " de ouro");
+  } else if (d.tipo === "pocao") {
+    s.pocoes++;
+    texto(runtime.h.x, runtime.h.y - 48, "+1 poção", "#8dffb0");
+    chat("sis", "Drop", "Poção de cura");
+  } else {
+    const i = d.v;
+    s.bag.push(i);
+    texto(runtime.h.x, runtime.h.y - 60, nomeComForja(i), raridade(i)[1]);
+    chat("sis", "Drop", nomeComForja(i));
+  }
+  faiscas(d.x, d.y, "#fff3b0", 10, 70);
+  if (d.tipo === "item" && indiceRaridade(d.v) >= 2) {
+    const nivel = indiceRaridade(d.v);
+    sfx(400 + nivel * 105, 0.18 + nivel * 0.04, "triangle", 1080 + nivel * 250);
+  } else sfx(880, 0.12, "sine", 1400);
+  salvar();
+  return true;
+}
 function coletar(dt) {
-  runtime.drops = runtime.drops.filter((d) => {
+  for (const d of [...runtime.drops]) {
     d.t += dt;
     if (
-      d.t < 0.4 ||
-      (Math.hypot(d.x - runtime.h.x, d.y - runtime.h.y) > 22 && d.t < 15)
+      d.t >= 15 ||
+      (d.t >= 0.4 && Math.hypot(d.x - runtime.h.x, d.y - runtime.h.y) <= 22)
     )
-      return true;
-    if (d.tipo === "joia") {
-      s.gemas[d.v]++;
-      texto(runtime.h.x, runtime.h.y - 55, GEMAS[d.v][0], GEMAS[d.v][2]);
-      chat("sis", "Drop", "Joia: " + GEMAS[d.v][0]);
-    } else if (d.tipo === "material") {
-      alterarMaterial(d.v, 1);
-      chat("sis", "Drop", MATERIAIS[d.v]);
-    } else if (d.tipo === "ouro") {
-      s.ouro += d.v;
-      texto(runtime.h.x, runtime.h.y - 48, "+" + d.v + " ouro", "#ffd54a");
-      chat("sis", "Drop", d.v + " de ouro");
-    } else if (d.tipo === "pocao") {
-      s.pocoes++;
-      texto(runtime.h.x, runtime.h.y - 48, "+1 poção", "#8dffb0");
-      chat("sis", "Drop", "Poção de cura");
-    } else {
-      const i = ganhar(d.v.slot, d.v.t);
-      texto(runtime.h.x, runtime.h.y - 60, nome(i), "#9be8ff");
-      chat("sis", "Drop", nome(i));
-    }
-    faiscas(d.x, d.y, "#fff3b0", 10, 70);
-    sfx(880, 0.12, "sine", 1400);
-    salvar();
-    return false;
-  });
+      recolherDrop(d, true);
+  }
 }
 export { soltar, coletar };

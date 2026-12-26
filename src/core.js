@@ -1,3 +1,4 @@
+import { atualizarRotulos } from "./loot-labels.js";
 import { atualizarTutorial } from "./tutorial.js";
 import { atualizarSistema } from "./sistema.js";
 import { atualizarIncursao } from "./incursoes.js";
@@ -10,7 +11,6 @@ import { spritesProntos } from "./assets.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
 import { menu, barraViva } from "./interface.js";
-import { meuRank } from "./progression.js";
 import { chat } from "./party.js";
 import { passo } from "./combat.js";
 import { desenhar } from "./renderer.js";
@@ -38,6 +38,7 @@ function loop(t) {
   runtime.efeitos = runtime.efeitos.filter((e) => e.t > 0);
   atualizarHUD();
   desenhar(t);
+  atualizarRotulos();
   requestAnimationFrame(loop);
 }
 
@@ -51,8 +52,6 @@ async function iniciar() {
     "Sistema",
     "Bem-vindo a Veyr. Mundo e Guilda são falas de NPCs: não há outros jogadores.",
   );
-
-  s.visto = meuRank();
 
   menu();
   requestAnimationFrame(loop);

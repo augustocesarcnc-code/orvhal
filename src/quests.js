@@ -1,3 +1,4 @@
+import { telaOperacoes } from "./operations.js";
 import { ganharXP } from "./progression.js";
 import { EXPS } from "./catalogs.js";
 import { s } from "./save.js";
@@ -34,20 +35,11 @@ function abaQuests(d) {
 }
 
 function abaExp(d) {
+  telaOperacoes(d, patrulhaLegada);
+}
+
+function patrulhaLegada(d) {
   const e = s.exp;
-  if (!e) {
-    EXPS.forEach((x, i) =>
-      bt(
-        `${x[0]}: ${x[1]} min, ${x[2]} de ouro e ${x[3]} XP`,
-        () => {
-          s.exp = { i, fim: Date.now() + x[1] * 60000 };
-          feito();
-        },
-        el("div", "", d),
-      ),
-    );
-    return;
-  }
   const x = EXPS[e.i],
     falta = Math.ceil((e.fim - Date.now()) / 1000);
   bt(
@@ -69,7 +61,8 @@ function abaExp(d) {
 setInterval(() => {
   if (
     !runtime.ativo &&
-    runtime.aba === "exp" &&
+    ["exp", "patrulha"].includes(runtime.aba) &&
+    document.activeElement?.tagName !== "SELECT" &&
     s.exp &&
     Date.now() < s.exp.fim + 1500
   )

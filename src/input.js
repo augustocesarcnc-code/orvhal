@@ -1,3 +1,5 @@
+import { interagirNpc } from "./association-world.js";
+import { tratarTabSaque } from "./loot-labels.js";
 import { ordemBarra } from "./barra.js";
 import { guardarTreino } from "./treinamento.js";
 import { acaoCripta } from "./roteiro.js";
@@ -14,6 +16,7 @@ import { VW, VH, cam } from "./maps.js";
 import { perto } from "./npcs.js";
 function lidarTecla(e) {
   const k = e.key.toLowerCase();
+  if (k === "tab" && tratarTabSaque(e)) return;
   if (k === "escape" && s.criado && !e.repeat) {
     if (
       !runtime.aba &&
@@ -78,17 +81,18 @@ function lidarTecla(e) {
   if (k === "x") habilidade(1);
   if (k === "q") pocao();
   if (!runtime.ativo) {
-    const p =
-      { i: "inv", c: "status", j: "quests" }[k] || (k === "e" && perto()?.p);
-    if (p) {
-      if (p === "loja" && k === "e") runtime.categoriaLoja = perto()?.categoria;
-      abrir(p);
+    if (k === "e" && !e.repeat) {
+      const npc = perto();
+      if (npc) interagirNpc(npc);
     }
+    const p = { i: "inv", c: "status", j: "quests" }[k];
+    if (p) abrir(p);
   }
 }
 
 function limparEntrada() {
   runtime.teclas = {};
+  if (s.cfg.lootTab === "manter") runtime.lootVisivel = false;
   runtime.alvo = null;
 }
 
@@ -103,10 +107,11 @@ const c = $("c"),
   };
 
 window.addEventListener("keydown", lidarTecla);
-window.addEventListener(
-  "keyup",
-  (e) => delete runtime.teclas[e.key.toLowerCase()],
-);
+window.addEventListener("keyup", (e) => {
+  delete runtime.teclas[e.key.toLowerCase()];
+  if (e.key === "Tab" && s.cfg.lootTab === "manter")
+    runtime.lootVisivel = false;
+});
 window.addEventListener("blur", limparEntrada);
 document.addEventListener("focusin", (e) => {
   if (e.target.closest("input, textarea, select, [contenteditable=true]"))

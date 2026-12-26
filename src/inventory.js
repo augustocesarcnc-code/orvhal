@@ -1,4 +1,12 @@
-import { val, nome, podeEquipar } from "./items.js";
+import {
+  val,
+  nome,
+  podeEquipar,
+  nomeComForja,
+  raridade,
+  requisitos,
+} from "./items.js";
+import { RK } from "./dungeons.js";
 import { s } from "./save.js";
 import { SLOTS, usa, icone, camadas } from "./equipment.js";
 import { feito, menu } from "./interface.js";
@@ -7,7 +15,7 @@ import { runtime } from "./runtime.js";
 import { somInterface } from "./audio.js";
 import { tinta } from "./assets.js";
 import { MATERIAIS, quantidade } from "./materiais.js";
-const RARO = ["#8a93a8", "#5fd08a", "#ffc93c", "#b47cff", "#6fe8ff"];
+
 let mostrarMateriais = false;
 function retrato(d) {
   const c = el("canvas", "", d);
@@ -122,7 +130,7 @@ function mochila(d) {
       e.append(icone(i));
       el("span", nome(i), e);
       e.title = nome(i);
-      e.style.setProperty("--raridade", RARO[i.t]);
+      e.style.setProperty("--raridade", raridade(i)[1]);
       if (i === runtime.sel) e.classList.add("selecionado");
       if (s.eq[i.slot] === i.id) el("small", "Equipado", e);
     }
@@ -146,8 +154,15 @@ function mochila(d) {
   const preco = 15 * (i.t + 1);
   detalhe.append(icone(i));
   const info = el("div", "", detalhe);
-  el("h3", nome(i), info).style.color = RARO[i.t];
+  el("h3", nomeComForja(i), info).style.color = raridade(i)[1];
   el("p", `+${val(i)} ${atributo}`, info);
+  el(
+    "small",
+    `Raridade: ${raridade(i)[0]} · Qualidade: ${i.qualidade ?? "Padrão"} · Forja: +${i.up ?? 0}/+15`,
+    info,
+  );
+  const [nivel, rank] = requisitos(i);
+  el("p", `Nível mínimo ${nivel} · Rank mínimo ${RK[rank]}`, info);
   if (equipado && !on) {
     const delta = val(i) - val(equipado);
     el(

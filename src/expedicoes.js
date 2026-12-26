@@ -13,9 +13,10 @@ import { aliados } from "./party.js";
 import { transicaoPortal, pintarPortal } from "./portais.js";
 import { sfx } from "./audio.js";
 import { pertoDo } from "./roteiro.js";
+import { ganhar } from "./items.js";
 import { ctx, brilho } from "./canvas.js";
 
-const REGIOES = [
+export const REGIOES = [
   {
     nome: "Bosque Sombrio",
     rank: 0,
@@ -313,7 +314,7 @@ async function iniciarExpedicao() {
     ],
   });
   aliados.forEach((a, i) => {
-    a.x = 600 + (i ? -36 : 36);
+    a.x = 600 + [-36, 36, -56, 56][i];
     a.y = 730;
   });
   transicaoPortal(true);
@@ -426,8 +427,7 @@ export function acaoExpedicao() {
         );
         s.ouro +=
           marco.ouro + (marco.id === "monumento" ? (e.recompensa ?? 0) : 0);
-        if (marco.bau)
-          s.bag.push({ id: "bosque-" + Date.now(), slot: "elmo", t: 1 });
+        if (marco.bau) ganhar("elmo", 1);
         e.colhidos.add(marco.id);
         runtime.faixa = { txt: "Descoberta · " + marco.nome, t: 3 };
         sfx(400, 0.2, "sine", 800);

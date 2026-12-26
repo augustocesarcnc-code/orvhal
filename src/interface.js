@@ -1,6 +1,8 @@
 import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
-import { tarefasDoSistema } from "./missoes.js";
+import { telaLicenca, telaInteligencia } from "./association.js";
+import { avisar } from "./sistema.js";
+import { contratosOficiais, tarefasDoSistema } from "./missoes.js";
 import { quadroIncursao } from "./incursoes.js";
 import { historicoSistema } from "./sistema.js";
 import { telaTreino, guardarTreino } from "./treinamento.js";
@@ -25,6 +27,7 @@ import { runtime } from "./runtime.js";
 import { retrato, mochila } from "./inventory.js";
 import { RK, TEMAS, entrar, fim, pocao } from "./dungeons.js";
 import {
+  medirEnergia,
   REQ,
   REQN,
   feitos,
@@ -36,7 +39,7 @@ import {
   pontosH,
   grau,
 } from "./progression.js";
-import { abaQuests } from "./quests.js";
+import { abaExp, abaQuests } from "./quests.js";
 import { abaGuilda } from "./guilds.js";
 import { telaForja } from "./forja.js";
 import { HAB, habilidade, suprema } from "./skills.js";
@@ -64,6 +67,11 @@ const TIT = {
   portal: "Fendas",
   grupo: "Grupo",
   rank: "Despertar",
+  avaliacao: "Avaliação de Despertar",
+  licenca: "Registro de Caçadores",
+  inteligencia: "Arquivo de Inteligência",
+  contratos: "Contratos da Associação",
+  patrulha: "Comando de Operações",
   poder: "Habilidades",
   joias: "Joias",
   config: "Configurações",
@@ -206,7 +214,7 @@ function menu() {
         "poder",
         "quests",
         "forja",
-        "guilda",
+        ...(runtime.local === "associacao" ? [] : ["guilda"]),
         "grupo",
         "portal",
         "loja",
@@ -330,7 +338,11 @@ function menu() {
   const texto = el("div", "", cab);
   el(
     "small",
-    runtime.aba === "perso" ? "NOVO CAÇADOR" : "SISTEMA / VEYR",
+    runtime.aba === "perso"
+      ? "NOVO CAÇADOR"
+      : runtime.local === "associacao"
+        ? "ASSOCIAÇÃO DOS CAÇADORES"
+        : "SISTEMA / VEYR",
     texto,
   );
   el("h2", TIT[runtime.aba], texto).id = "titulo-painel";
@@ -354,10 +366,18 @@ function menu() {
   if (runtime.aba === "editarBarra") editarHabilidades(d);
   if (runtime.aba === "forja") telaForja(d);
   if (runtime.aba === "guilda") abaGuilda(d);
-  if (runtime.aba === "rank") abaDespertar(d);
+  if (["rank", "avaliacao"].includes(runtime.aba)) abaDespertar(d);
+  if (runtime.aba === "licenca") telaLicenca(d);
+  if (runtime.aba === "inteligencia") telaInteligencia(d);
+  if (runtime.aba === "contratos") contratosOficiais(d);
+  if (runtime.aba === "patrulha") abaExp(d);
   if (runtime.aba === "poder") abaPoderes(d);
   if (runtime.aba === "grupo") {
-    el("p", "Leve até 2 companheiros (NPCs) para lutar com você.", d);
+    el(
+      "p",
+      "Grupo de até 5 caçadores, incluindo você. Todos os companheiros são NPCs.",
+      d,
+    );
     for (const n in ALIADOS)
       bt(
         `${aliados.some((a) => a.n === n) ? "Remover" : "Convidar"} ${n}`,
@@ -517,6 +537,33 @@ function abaDespertar(d) {
     r === 6 ? "Rank máximo alcançado" : `Avaliação de Rank ${RK[r + 1]}`,
     proximo,
   );
+  if (runtime.aba === "avaliacao") {
+    bt(
+      "Medir energia",
+      () => {
+        if (runtime.medindoEnergia) return;
+        medirEnergia();
+        if (runtime.medindoEnergia) menu();
+        else avisar("pessoal", "Aproxime-se de Auren para a medição.");
+      },
+      proximo,
+      runtime.medindoEnergia,
+    ).className = "primario";
+    if (runtime.medindoEnergia) el("p", "Medição em andamento…", proximo);
+    const ultima = s.avaliacoes[0];
+    if (ultima)
+      el(
+        "p",
+        `Última medição: ${ultima.energia} unidades · Rank ${RK[ultima.rank]}`,
+        proximo,
+      );
+  } else {
+    el(
+      "p",
+      "A avaliação oficial é realizada por Auren, junto ao cristal na Associação.",
+      proximo,
+    );
+  }
   if (r === 6) return;
   feitos(r + 1).forEach((v, j) => {
     const q = REQ[r + 1][j];

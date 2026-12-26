@@ -42,3 +42,10 @@
 - Salvamento versionado com migração de slots e proteção de registros futuros ou ilegíveis.
 - Identificação dos canais locais de NPC, ajuste responsivo e foco visível.
 - Suites de regressão e documentação para execução e desenvolvimento.
+
+## 0.3.3 · Associação dos Caçadores
+
+- Centraliza a geração de equipamento em +0 e preserva os aprimoramentos existentes.
+- Exibe e coleta saque próximo com rótulos ativados pela tecla Tab.
+- Abre o interior explorável da Associação em Veyr, com licença, avaliação de energia e departamentos.
+- Integra a Associação ao atlas, às incursões dinâmicas e aos contadores de missões. Acrescenta administração de guilda local, contratos oficiais e relatórios de operações.

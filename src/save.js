@@ -1,3 +1,4 @@
+import { rankElegivel } from "./rank.js";
 import {
   SLOTS,
   MAT,
@@ -71,6 +72,7 @@ export function migrar(dados) {
     cfg: { mus: 0.3, sfx: 0.5, tremor: 1, part: 1, num: 1, brilho: 1, aura: 1 },
     hab: {},
   };
+  s.cfg.lootTab = fonte.cfg?.lootTab === "alternar" ? "alternar" : "manter";
   for (const chave of ["mus", "sfx"]) {
     const valor = fonte.cfg?.[chave];
     if (Number.isFinite(valor)) s.cfg[chave] = Math.max(0, Math.min(1, valor));
@@ -135,6 +137,46 @@ export function migrar(dados) {
       s.bag.some((item) => item.slot === slot && item.id === id),
     ),
   );
+  s.rankOficial = inteiro(
+    fonte.rankOficial,
+    Math.max(inteiro(fonte.visto, 0, 0, 6), rankElegivel(s)),
+    0,
+    6,
+  );
+  for (const campo of [
+    "meritoAssociacao",
+    "operacoesConcluidas",
+    "fendasEmGrupo",
+  ])
+    s[campo] = inteiro(fonte[campo]);
+  for (const campo of ["credenciais", "descobertas"])
+    s[campo] = Array.isArray(fonte[campo])
+      ? fonte[campo].filter((id) => typeof id === "string").slice(0, 12)
+      : [];
+  s.relatorios = Array.isArray(fonte.relatorios)
+    ? fonte.relatorios
+        .filter((r) => typeof r?.nome === "string" && Array.isArray(r?.equipe))
+        .slice(0, 12)
+    : [];
+  if (
+    s.exp?.plano &&
+    (typeof s.exp.plano.nome !== "string" ||
+      !Array.isArray(s.exp.plano.equipe) ||
+      !["Concluída", "Parcial", "Retirada"].includes(s.exp.plano.resultado))
+  )
+    s.exp = null;
+  s.avaliacoes = Array.isArray(fonte.avaliacoes)
+    ? fonte.avaliacoes
+        .filter(
+          (a) =>
+            Number.isFinite(a?.quando) &&
+            Number.isFinite(a?.energia) &&
+            Number.isInteger(a?.rank) &&
+            a.rank >= 0 &&
+            a.rank <= 6,
+        )
+        .slice(0, 12)
+    : [];
   return s;
 }
 

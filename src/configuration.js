@@ -59,6 +59,20 @@ function config(d) {
     },
     video,
   );
+  const rotulos = el("label", "Rótulos de saque (Tab) ", d);
+  const modo = el("select", "", rotulos);
+  for (const [valor, nome] of [
+    ["manter", "Manter pressionado"],
+    ["alternar", "Alternar"],
+  ]) {
+    el("option", nome, modo).value = valor;
+  }
+  modo.value = c.lootTab;
+  modo.onchange = () => {
+    c.lootTab = modo.value;
+    runtime.lootVisivel = false;
+    salvar();
+  };
   bt("Voltar à seleção de personagens", trocarPersonagem, d);
   let certeza = 0;
   const z = bt(

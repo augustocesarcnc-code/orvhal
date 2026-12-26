@@ -56,8 +56,8 @@ const NPCS = [
   },
   {
     n: "Maelis",
-    p: "quests",
-    setor: "Associação dos Caçadores",
+    p: "associacao",
+    setor: "Entrar na Associação",
     x: 273,
     y: 291,
     roupa: "camisa|#51488e",
@@ -178,7 +178,37 @@ const NPCS = [
   ang: Math.PI / 2,
 }));
 
-export const perfilNpc = (nome) => NPCS.find((n) => n.n === nome);
+const FUNCIONARIOS = [
+  ["Seren", "licenca", "Recepção e registro", 342, 307, "#405882"],
+  ["Auren", "avaliacao", "Avaliação de energia", 600, 335, "#634879"],
+  ["Iria", "guilda", "Departamento de guildas", 821, 242, "#685346", 5],
+  ["Thane", "portal", "Central de incursões", 835, 391, "#476270", 3],
+  ["Mira", "patrulha", "Comando de operações", 819, 530, "#455873", 2],
+  ["Selys", "inteligencia", "Arquivo e inteligência", 357, 410, "#684573"],
+  ["Edrin", "contratos", "Registro de contratos", 354, 568, "#5b644c"],
+  ["Neris", "grupo", "Sala de estratégia", 708, 266, "#345c70", 1],
+  ["Lucan", "sairAssociacao", "Voltar a Veyr", 598, 652, "#405882"],
+].map(([n, p, setor, x, y, cor, rank]) => ({
+  n,
+  p,
+  setor,
+  x,
+  y,
+  rank,
+  roupa: "camisa|" + cor,
+  cabelo: "cab2|#c1ac95",
+  arma: rank ? "ironfg" : undefined,
+  ang: Math.PI / 2,
+  anda: 0,
+  golpe: 0,
+  dor: 0,
+}));
+
+export const npcsDaArea = () =>
+  runtime.local === "associacao" ? FUNCIONARIOS : NPCS;
+export const areaCivil = () => ["cidade", "associacao"].includes(runtime.local);
+export const perfilNpc = (nome) =>
+  [...NPCS, ...FUNCIONARIOS].find((n) => n.n === nome);
 
 export function trajeNpc(nome) {
   const n = perfilNpc(nome);
@@ -221,5 +251,7 @@ export function circularVeyr(dt) {
 }
 
 const perto = () =>
-  NPCS.find((n) => Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 42);
+  npcsDaArea().find(
+    (n) => Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 42,
+  );
 export { NPCS, perto };

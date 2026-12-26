@@ -1,42 +1,17 @@
-import { vidaMax } from "./player.js";
+import { REQ, REQN, feitosDoRegistro, rankElegivel } from "./rank.js";
+import { menu } from "./interface.js";
+import { perto } from "./npcs.js";
+import { avisar } from "./sistema.js";
+import { vidaMax, ataque, defesa } from "./player.js";
 import { GEMAS } from "./catalogs.js";
-import { s } from "./save.js";
+import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
 import { RK } from "./dungeons.js";
 import { sfx } from "./audio.js";
 import { faiscas } from "./effects.js";
 import { chat } from "./party.js";
-const REQ = [
-    [1, 0, 0, 0, 0],
-    [6, 60, 3, 0, 2],
-    [12, 220, 10, 1, 3],
-    [20, 600, 25, 3, 5],
-    [30, 1400, 50, 5, 8],
-    [45, 3500, 100, 8, 12],
-    [65, 8000, 200, 10, 20],
-  ],
-  REQN = [
-    "Nível",
-    "Abates",
-    "Fendas fechadas",
-    "Maior forja",
-    "Fendas do rank anterior",
-  ];
-
-const feitos = (i) => [
-  s.lv,
-  s.tot.k,
-  s.tot.f,
-  Math.max(0, ...s.bag.map((x) => x.up || 0)),
-  i ? s.tot.por[i - 1] || 0 : 0,
-];
-
-const meuRank = () => {
-  let r = 0;
-  while (r < 6 && feitos(r + 1).every((v, j) => v >= REQ[r + 1][j])) r++;
-  return r;
-};
-
+const feitos = (i) => feitosDoRegistro(s, i);
+const meuRank = () => s.rankOficial;
 const aberta = (i) =>
   i < 7 ? i <= meuRank() : meuRank() === 6 && s.lv >= [75, 85, 95][i - 7];
 
@@ -52,16 +27,51 @@ const CORR = [
   corRank = () => CORR[meuRank()];
 
 function checarRank() {
-  const r = meuRank();
-  if (r > (s.visto || 0)) {
-    s.visto = r;
-    const m = `DESPERTAR: Rank ${RK[r]}`;
-    runtime.faixa = { txt: m, t: 3.5 };
-    runtime.tremor = 0.8;
-    faiscas(runtime.h.x, runtime.h.y - 10, CORR[r], 90, 220);
-    runtime.efeitos.push({ aura: 1, t: 1 });
-    chat("sis", "Sistema", m);
-  }
+  const elegivel = rankElegivel(s);
+  if (elegivel <= meuRank() || runtime.rankAnunciado === elegivel) return;
+  runtime.rankAnunciado = elegivel;
+  avisar(
+    "mundo",
+    "Seu registro permite uma nova medição de energia. Procure Auren.",
+  );
+}
+
+export function medirEnergia() {
+  if (
+    runtime.local !== "associacao" ||
+    perto()?.p !== "avaliacao" ||
+    runtime.medindoEnergia
+  )
+    return;
+  const r = rankElegivel(s);
+  const anterior = meuRank();
+  const faixa = r > anterior ? r : anterior;
+  const energia = Math.round(
+    ataque() * 2 + defesa() * 4 + vidaMax() + s.lv * 3,
+  );
+  runtime.medindoEnergia = true;
+  for (const [i, f] of [220, 330, 440, 660].entries())
+    setTimeout(() => {
+      faiscas(600, 235, CORR[faixa], 12 + faixa * 5, 100 + faixa * 15);
+      sfx(f + faixa * 34, 0.4, "triangle", f * 2);
+    }, i * 185);
+  setTimeout(() => {
+    runtime.medindoEnergia = false;
+    s.rankOficial = faixa;
+    (s.avaliacoes ??= []).unshift({ quando: Date.now(), energia, rank: faixa });
+    s.avaliacoes.length = Math.min(s.avaliacoes.length, 12);
+    runtime.efeitos.push({ aura: 1, t: 1.2 });
+    runtime.tremor = faixa >= 5 ? 0.65 : 0;
+    salvar();
+    avisar(
+      "mundo",
+      faixa > anterior
+        ? `DESPERTAR · Rank ${RK[faixa]}`
+        : `Avaliação concluída · Rank ${RK[faixa]}`,
+    );
+    avisar("pessoal", `Energia medida · ${energia} unidades`);
+    menu();
+  }, 800);
 }
 
 const PODERES = [

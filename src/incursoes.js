@@ -1,3 +1,4 @@
+import { temLicenca } from "./association.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
 import { RK, TEMAS, entrar, criatura, fim } from "./dungeons.js";
@@ -75,10 +76,19 @@ function transitar(fase) {
   e.fase = fase;
   decorrido = 0;
   avisar("mundo", `${FASES[fase]} · ${TEMAS[e.indice][0]}`);
+  if (fase === "recruta" && s.disponivelIncursao === true && aberta(e.indice))
+    avisar(
+      "mundo",
+      "Solicitação de caçadores disponíveis · consulte a Central de Incursões.",
+    );
   salvar();
   if (runtime.aba === "portal") menu();
 }
 function comporEquipe() {
+  const montada = aliados
+    .map((a) => a.n)
+    .filter((nome) => Object.hasOwn(MAGOS, nome));
+  if (montada.length) return montada.slice(0, 4);
   const risco = eventoAtual().indice;
   return s.classe === "clerigo"
     ? ["Kael", risco >= 2 ? "Maelis" : "Rovan"]
@@ -107,6 +117,12 @@ export function atualizarIncursao(dt) {
     return;
   }
   decorrido += dt;
+  const relogio = document.querySelector("[data-incursao-tempo]");
+  if (relogio && DURACAO[e.fase]) {
+    const falta = Math.max(0, Math.ceil(DURACAO[e.fase] - decorrido));
+    const txt = `Nesta fase: ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, "0")}`;
+    if (relogio.textContent !== txt) relogio.textContent = txt;
+  }
   if (e.fase === "detectada" && decorrido >= DURACAO.detectada)
     transitar("avaliacao");
   else if (e.fase === "avaliacao" && decorrido >= DURACAO.avaliacao)
@@ -130,7 +146,13 @@ export function atualizarIncursao(dt) {
 
 function solicitar() {
   const e = eventoAtual();
-  if (e?.fase !== "recruta" || e.fila || !aberta(e.indice)) return;
+  if (
+    s.disponivelIncursao === false ||
+    e?.fase !== "recruta" ||
+    e.fila ||
+    !aberta(e.indice)
+  )
+    return;
   e.fila = true;
   e.espera = decorrido + 5;
   avisar("mundo", "Inscrição recebida · buscando caçadores NPC");
@@ -260,6 +282,19 @@ export function quadroIncursao(pai) {
     i = e.indice;
   const q = el("section", "", pai);
   q.className = "quadro-incursao atlas-info";
+  bt(
+    s.disponivelIncursao === false
+      ? "Marcar disponibilidade"
+      : "Marcar indisponibilidade",
+    () => {
+      s.disponivelIncursao = s.disponivelIncursao === false;
+      if (!s.disponivelIncursao && e.fila) sairDaFila();
+      salvar();
+      menu();
+    },
+    q,
+  );
+  if (DURACAO[e.fase]) el("p", "", q).dataset.incursaoTempo = "";
   el("small", "ASSOCIAÇÃO · " + FASES[e.fase].toUpperCase(), q);
   el("h3", TEMAS[i][0], q);
   el(
@@ -277,15 +312,39 @@ export function quadroIncursao(pai) {
     `Perigo ${i < 3 ? "moderado" : i < 6 ? "alto" : "extremo"} · 3 caçadores recomendados · requer Rank ${RK[Math.min(i, 6)]} · bônus de ${30 + i * 16} ouro e 1 essência`,
     q,
   );
+  if (
+    e.fase === "recruta" &&
+    !e.fila &&
+    temLicenca("solo") &&
+    s.disponivelIncursao !== false
+  ) {
+    bt(
+      "Convocação individual",
+      () => {
+        if (e.fase !== "recruta" || e.fila || !aberta(i)) return;
+        e.fila = true;
+        e.cacadores = [];
+        transitar("formada");
+      },
+      q,
+      !aberta(i),
+    );
+  }
   if (e.fase === "recruta" && !e.fila)
-    bt("Solicitar participação", solicitar, q, !aberta(i)).className =
-      "primario";
+    bt(
+      "Solicitar participação",
+      solicitar,
+      q,
+      !aberta(i) || s.disponivelIncursao === false,
+    ).className = "primario";
   if (e.fila && ["recruta", "formada"].includes(e.fase)) {
     el(
       "p",
       e.fase === "recruta"
         ? "Na fila da Associação · equipe local em formação"
-        : "Integrantes convocados",
+        : e.cacadores.length
+          ? "Integrantes convocados"
+          : "Convocação individual",
       q,
     );
     for (const n of e.cacadores) el("p", `${n} · ${MAGOS[n]} · NPC`, q);

@@ -22,6 +22,7 @@ const ALIADOS = {
   Kael: ["peito2", "elmo1"],
   Maelis: ["camisa", "cab2|#e8e8f0"],
   Rovan: ["peito0", "cab3|#3a3238"],
+  Élia: ["camisa", "cab2|#c6e1ee"],
 };
 
 const sorte = (l) => l[Math.floor(Math.random() * l.length)];
@@ -118,7 +119,7 @@ function convidar(n) {
   if (i >= 0) {
     aliados.splice(i, 1);
     chat("grupo", "Grupo", n + " saiu.");
-  } else if (aliados.length < 2) {
+  } else if (aliados.length < 4) {
     aliados.push({
       n,
       x: runtime.h.x + 40,
@@ -168,7 +169,7 @@ function grupo(dt) {
       }
     }
     const dest = alvoA || {
-        x: runtime.h.x + (i ? -50 : 50),
+        x: runtime.h.x + [-50, 50, -65, 65][i],
         y: runtime.h.y + 30,
       },
       dx = dest.x - a.x,

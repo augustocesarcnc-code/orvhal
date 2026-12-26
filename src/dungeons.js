@@ -1,3 +1,5 @@
+import { avisar } from "./sistema.js";
+import { alterarMaterial } from "./materiais.js";
 import { finalizarIncursao } from "./incursoes.js";
 import { CAMPOS } from "./territorios.js";
 import { ativarAmbiente, prepararBau } from "./ambientes.js";
@@ -122,7 +124,7 @@ async function entrar(r) {
   runtime.faixa = { txt: `Fenda aberta · ${TEMAS[r][0]}`, t: 2.6 };
   runtime.drops = [];
   aliados.forEach((a, i) => {
-    a.x = runtime.h.x + (i ? -50 : 50);
+    a.x = runtime.h.x + [-50, 50, -65, 65][i];
     a.y = runtime.h.y + 30;
   });
   chat("sis", "Sistema", `Você entrou: ${TEMAS[r][0]} ${RK[r]}.`);
@@ -131,6 +133,7 @@ async function entrar(r) {
 }
 
 function fim(t) {
+  runtime.mandatoGuilda = false;
   runtime.defesaRuptura = false;
   if (runtime.incursaoAtiva) finalizarIncursao(false);
   chat("sis", "Sistema", t);
@@ -155,8 +158,18 @@ function fim(t) {
 export function concluirFenda() {
   dia().fendas++;
   s.tot.f++;
+  if (aliados.length || runtime.incursaoAtiva)
+    s.fendasEmGrupo = (s.fendasEmGrupo ?? 0) + 1;
   s.tot.por[fenda] = (s.tot.por[fenda] || 0) + 1;
   checarRank();
+  if (runtime.mandatoGuilda && fenda === 5 && aliados.length) {
+    runtime.mandatoGuilda = false;
+    s.mandatoGuildaFeito = new Date().toDateString();
+    s.ouro += 250;
+    s.meritoAssociacao += 20;
+    alterarMaterial("essencia", 2);
+    avisar("mundo", "Mandato de guilda concluído · Selo do Reino Perdido");
+  }
   finalizarIncursao(true);
   fim("Fenda fechada! O que caiu está no inventário.");
 }

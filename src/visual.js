@@ -1,6 +1,7 @@
 import { acaoCripta, salasAtuais } from "./roteiro.js";
 import { acaoExpedicao, objetivoExpedicao } from "./expedicoes.js";
 import { abrir } from "./interface.js";
+import { interagirNpc } from "./association-world.js";
 import { $ } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -95,7 +96,9 @@ export function atualizarHUD() {
             : "Cripta dos Esquecidos"
           : runtime.ativo
             ? TEMAS[fenda][0]
-            : "Veyr";
+            : runtime.local === "associacao"
+              ? "Associação dos Caçadores"
+              : "Veyr";
   const detalhe = runtime.treino
     ? `${Math.ceil(runtime.treino.restante)}s · ${Math.round(runtime.treino.dano / Math.max(1, 30 - runtime.treino.restante))} DPS · U · Histórico`
     : runtime.exploracao
@@ -147,10 +150,7 @@ export function atualizarHUD() {
     (npc
       ? {
           rotulo: npc.setor,
-          executar: () => {
-            runtime.categoriaLoja = npc.categoria;
-            abrir(npc.p);
-          },
+          executar: () => interagirNpc(npc),
         }
       : null);
   const botao = $("interagir");
