@@ -1,3 +1,4 @@
+import { desenharDrop } from "./drops.js";
 import { pintarAlvo } from "./treinamento.js";
 import {
   pintarAmbiente,
@@ -63,7 +64,7 @@ function desenhar(t) {
   if (arte) {
     for (const [x, y] of luzesDoMapa())
       brilho(ctx, x, y, 45 + Math.sin(t / 240 + x) * 3, "#f4a35429");
-    if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, 0, t);
+    if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, meuRank(), t);
     if (runtime.criptaNova && runtime.saidaCripta)
       pintarPortal(saidaAtual().x, saidaAtual().y, 0.75, fenda + 1, t);
   }
@@ -102,19 +103,7 @@ function desenhar(t) {
     }
   }
   if (runtime.local !== "cidade")
-    for (const d of runtime.drops) {
-      const c = {
-          ouro: "#ffd54a",
-          pocao: "#ff5a78",
-          item: "#6fe0ff",
-          joia: "#e07bff",
-          material: "#7fbcff",
-        }[d.tipo],
-        y = d.y + Math.sin(t / 200 + d.x) * 2;
-      brilho(ctx, d.x, y, d.tipo === "item" ? 26 : 14, c + "99");
-      ctx.fillStyle = c;
-      ctx.fillRect(d.x - 4, y - 4, 8, 8);
-    }
+    for (const d of runtime.drops) desenharDrop(d, t);
   const heroi = camadas(),
     companhia = aliados.map((a) => Object.assign(a, { aliado: 1 })),
     lista =

@@ -36,3 +36,5 @@ Em máquinas sem Chromium do sistema, execute `npx playwright install chromium` 
 - [Changelog](CHANGELOG.md)
 - [Créditos dos assets](assets/CREDITOS.md)
 - [Backup original](legacy/original.html)
+
+A 0.3.3 tem tela inicial com três personagens locais e contas em servidor. A prévia usa a API da conta. Para desenvolvimento local e configuração de e-mail, consulte [Contas do Orvhal](docs/CONTAS.md). O ícone de edição fica no fim da barra de habilidades, e Esc fecha a janela aberta.

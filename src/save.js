@@ -9,8 +9,9 @@ import {
   GEMAS,
   EXPS,
 } from "./catalogs.js";
+import { chaveDoSlot, slotAtivo } from "./slots.js";
 
-export const CHAVE = "orvhal-cripta";
+export const CHAVE = chaveDoSlot(slotAtivo());
 export const VERSAO = 1;
 
 const registro = (valor) =>

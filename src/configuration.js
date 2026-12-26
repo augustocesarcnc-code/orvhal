@@ -53,6 +53,14 @@ function config(d) {
     },
     video,
   );
+  bt(
+    "Voltar à seleção de personagens",
+    () => {
+      salvar();
+      location.reload();
+    },
+    d,
+  );
   let certeza = 0;
   const z = bt(
     "Novo personagem (apaga o progresso)",

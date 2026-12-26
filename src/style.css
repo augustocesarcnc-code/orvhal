@@ -1120,3 +1120,36 @@ progress::-moz-progress-bar {
   align-content: start;
   grid-auto-rows: minmax(85px, max-content);
 }
+
+/* Tela inicial */
+#abertura { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #07080f; transition: opacity 0.7s; }
+#abertura.saindo { opacity: 0; pointer-events: none; }
+#abertura .arte { position: absolute; inset: -16px; background: url("../assets/mundo/abertura.webp") 62% 30% / cover; translate: var(--x, 0) var(--y, 0); animation: camera 24s ease-in-out infinite alternate; }
+#abertura .particulas { position: absolute; inset: 0 0 -200px; background-image: radial-gradient(2px 2px at 20% 30%, #7fd0ff, transparent), radial-gradient(2px 2px at 70% 60%, #b79bff, transparent), radial-gradient(1px 1px at 45% 80%, #cfe8ff, transparent); background-size: 260px 200px; opacity: 0.55; animation: subir 12s linear infinite; }
+#abertura .menu { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 16px; height: 100%; padding: 0 7vw; background: linear-gradient(90deg, #05060cdd 20%, transparent 55%); }
+#abertura h1 { margin: 0; font: 400 clamp(44px, 8vw, 92px) / 1 Georgia, serif; letter-spacing: 0.18em; color: #eee8ff; text-shadow: 0 0 24px #8b5cff; }
+#abertura p { margin: 0; color: #c9c4dd; letter-spacing: 0.2em; }
+#abertura button { min-width: 220px; padding: 14px 28px; font: 18px Georgia, serif; color: #f4efff; background: #1b1438cc; border: 1px solid #a88bff; cursor: pointer; }
+#abertura button:hover, #abertura button:focus-visible { background: #3a2878; }
+@keyframes camera { to { scale: 1.05; } }
+@keyframes subir { to { translate: 0 -200px; } }
+@media (max-width: 700px) { #abertura .arte { background-position: 66% 30%; } #abertura .menu { justify-content: flex-end; align-items: center; padding-bottom: 12vh; background: linear-gradient(0deg, #05060cee 20%, transparent 55%); } }
+@media (prefers-reduced-motion: reduce) { #abertura * { animation: none !important; } }
+.personagens { display: flex; flex-direction: column; gap: 8px; width: min(420px, 100%); color: #c9c4dd; }
+.personagens div { display: flex; gap: 8px; }
+#abertura .personagens button { flex: 1; min-width: 0; font-size: 15px; }
+#abertura .personagens button.excluir { flex: none; font-size: 13px; padding: 8px 12px; }
+#tutorial { position: absolute; top: 34%; left: 50%; translate: -50%; z-index: 4; display: flex; gap: 10px; align-items: center; width: max-content; max-width: 92%; padding: 8px 12px; font-size: 13px; color: #f4efff; background: #171136e8; border: 1px solid #a88bff; border-radius: 6px; pointer-events: none; }
+#tutorial button { pointer-events: auto; cursor: pointer; }
+
+.dock .editar-barra { display: grid; grid-template-rows: 1fr; width: 45px; min-width: 45px; border-color: #7188ba; }
+.lista-atalhos { list-style: none; padding: 0; display: grid; gap: 8px; }
+.lista-atalhos li { display: grid; grid-template-columns: 26px 1fr auto auto; align-items: center; gap: 8px; padding: 8px; border: 1px solid #3d5074; border-radius: 6px; }
+.lista-atalhos svg { width: 24px; height: 24px; }
+#conta { z-index: 110; width: min(94vw, 420px); padding: 22px; color: #edf2ff; background: #10162a; border: 1px solid #8a83d7; border-radius: 9px; box-shadow: 0 12px 50px #000b; }
+#conta::backdrop { background: #040713c9; }
+#conta > header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+#conta h2 { font: 500 1.5rem Georgia, serif; }
+#conta form, #conta label { display: grid; gap: 8px; margin: 9px 0; }
+#conta input { width: 100%; }
+#conta button { margin: 3px 5px 3px 0; }

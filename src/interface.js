@@ -1,4 +1,5 @@
 import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
+import { ordemBarra, trocarBarra } from "./barra.js";
 import { tarefasDoSistema } from "./missoes.js";
 import { quadroIncursao } from "./incursoes.js";
 import { historicoSistema } from "./sistema.js";
@@ -50,6 +51,7 @@ const feito = () => {
 
 const TIT = {
   perso: "Personagem",
+  editarBarra: "Editar barra de habilidades",
   treino: "Salão de Treinamento",
   inv: "Inventário",
   status: "Status",
@@ -248,15 +250,16 @@ function menu() {
     null,
     "1",
   );
-  HAB.forEach(([n, , , nv], i) =>
+  ordemBarra().forEach((i, pos) => {
+    const [n, , , nv] = HAB[i];
     slot(
       skillIcon(i),
       s.lv < nv ? "Nv " + nv : n,
       () => habilidade(i),
       s.lv < nv ? null : i,
-      i + 2,
-    ),
-  );
+      pos + 2,
+    );
+  });
   slot(
     svg('<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>'),
     runtime.correr ? "Correndo" : "Correr",
@@ -299,6 +302,15 @@ function menu() {
     bt("Histórico", () => abrir("treino"), dock).title =
       "Exercícios e histórico · U";
   }
+  const editar = bt("", () => abrir("editarBarra"), dock);
+  editar.className = "acao editar-barra";
+  editar.type = "button";
+  editar.title = "Editar barra de habilidades";
+  editar.setAttribute("aria-label", editar.title);
+  editar.innerHTML = svg(
+    '<path d="m4 16 12-12 4 4L8 20H4v-4Zm9-9 4 4M4 20h16"/>',
+  );
+  editar.dataset.operacao = "editarBarra";
   if (!s.criado) {
     runtime.aba = "perso";
     topo.innerHTML = barra.innerHTML = "";
@@ -309,7 +321,7 @@ function menu() {
   p.dataset.tela = runtime.aba;
   $("orvhal").inert = Boolean(runtime.aba);
   if (trocouTela && !runtime.aba && telaAnterior !== "perso") {
-    topo.querySelector(`[data-operacao="${telaAnterior}"]`)?.focus();
+    document.querySelector(`[data-operacao="${telaAnterior}"]`)?.focus();
   }
   if (!runtime.aba) return;
   const cab = el("header", "", p);
@@ -333,6 +345,7 @@ function menu() {
   if (runtime.aba === "perso") perso(d);
   if (runtime.aba === "treino") telaTreino(d);
   if (runtime.aba === "config") config(d);
+  if (runtime.aba === "editarBarra") editarHabilidades(d);
   if (runtime.aba === "forja") telaForja(d);
   if (runtime.aba === "guilda") abaGuilda(d);
   if (runtime.aba === "rank") abaDespertar(d);
@@ -361,6 +374,49 @@ function menu() {
     b.title = "Acesso individual à rota da Cripta para reconhecimento.";
   }
   p.scrollTop = y;
+}
+
+function editarHabilidades(pai) {
+  el(
+    "p",
+    "Mude a ordem dos atalhos de 2 a 8 com as setas. O jogo continua enquanto você edita.",
+    pai,
+  );
+  const lista = el("ol", "", pai);
+  lista.className = "lista-atalhos";
+  ordemBarra().forEach((id, posicao) => {
+    const linha = el("li", "", lista);
+    const icone = el("span", "", linha);
+    icone.innerHTML = skillIcon(id);
+    el("span", `${posicao + 2} · ${HAB[id][0]}`, linha);
+    for (const [seta, delta] of [
+      ["↑", -1],
+      ["↓", 1],
+    ]) {
+      const destino = posicao + delta;
+      const mover = bt(
+        seta,
+        () => {
+          trocarBarra(posicao, destino);
+          salvar();
+          menu();
+          $("painel")
+            .querySelector(
+              `[data-habilidade="${id}"][data-delta="${delta}"]:enabled`,
+            )
+            ?.focus();
+        },
+        linha,
+        destino < 0 || destino >= HAB.length,
+      );
+      mover.setAttribute(
+        "aria-label",
+        `Mover ${HAB[id][0]} para ${delta < 0 ? "cima" : "baixo"}`,
+      );
+      mover.dataset.habilidade = id;
+      mover.dataset.delta = delta;
+    }
+  });
 }
 
 function barraViva() {

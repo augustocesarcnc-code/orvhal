@@ -36,6 +36,12 @@ after(async () => {
   server?.kill();
 });
 
+async function entrar(page) {
+  await page.click("#abertura button");
+  await page.click(".personagens button");
+  await page.waitForSelector("#abertura", { state: "detached" });
+}
+
 async function abrir(t, opcoes = {}) {
   const { save, manual, ...view } = opcoes;
   const page = await browser.newPage(view);
@@ -69,6 +75,7 @@ async function abrir(t, opcoes = {}) {
         (rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0) / 2 ** 32;
     });
   await page.goto(url);
+  await entrar(page);
   return page;
 }
 
@@ -97,6 +104,7 @@ test("criação, Veyr, menus e persistência em desktop", async (t) => {
   await botao(page, "Convidar Rovan").click();
   assert.equal(await botao(page, "Remover Rovan").count(), 1);
   await page.reload();
+  await entrar(page);
   await botao(page, "Status").click();
   assert.equal((await ficha(page)).nome, "Selene");
   assert.equal(
@@ -207,6 +215,7 @@ test("Cripta E atravessa três ondas, Rei Ossário, saque e retorno a Veyr", asy
   assert.ok(Object.values(estado.gemas).some((n) => n > 0));
   assert.match(await page.locator("#ficha").textContent(), /Fenda fechada/);
   await page.reload();
+  await entrar(page);
   await botao(page, "Fendas").waitFor();
   assert.equal((await ficha(page)).tot.f, 1);
 });
@@ -451,6 +460,7 @@ test("forja preserva a peça após falhas, garante proteção e persiste +15", a
   assert.equal(r.existe, true);
   assert.ok(r.gemas < 50);
   await page.reload();
+  await entrar(page);
   await botao(page, "Forja").click();
   await page.getByText("Aprimoramento máximo.").waitFor();
   await botao(page, "Reciclar").click();
@@ -623,4 +633,77 @@ test("o atlas abre as seis regiões de campo quando o rank permite", async (t) =
     await botao(page, "Fugir").click();
   }
   assert.equal(new Set(mapas).size, 6);
+});
+
+test("três personagens têm progresso separado e a exclusão pede confirmação", async (t) => {
+  const page = await abrir(t, {
+    save: { versao: 1, criado: 1, nome: "Augusto", lv: 9 },
+  });
+  await page.reload();
+  await page.click("#abertura button");
+  assert.match(await page.textContent(".personagens"), /Augusto · Nv 9/);
+  await page.click(".personagens div:nth-of-type(2) button");
+  await page.waitForSelector("#abertura", { state: "detached" });
+  await page.waitForSelector("text=Começar aventura");
+  await page.reload();
+  await page.click("#abertura button");
+  const excluir = ".personagens div:nth-of-type(1) .excluir";
+  await page.click(excluir);
+  assert.notEqual(
+    await page.evaluate(() => localStorage.getItem("orvhal-cripta")),
+    null,
+  );
+  await page.click(excluir);
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem("orvhal-cripta")),
+    null,
+  );
+});
+
+test("Esc não pausa e a edição no fim da barra persiste", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { versao: 1, criado: 1, nome: "Teste", lv: 30 },
+  });
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#painel").isVisible(), false);
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const x = runtime.h.x;
+    runtime.teclas.d = true;
+    window.avancarFrames(5);
+    if (runtime.h.x <= x) throw new Error("Esc interrompeu o movimento");
+    delete runtime.teclas.d;
+  });
+  const editar = page.locator(".dock button").last();
+  assert.equal(
+    await editar.getAttribute("aria-label"),
+    "Editar barra de habilidades",
+  );
+  await editar.click();
+  await botao(page, "Mover Avanço para baixo").click();
+  assert.deepEqual((await ficha(page)).barra, [1, 0, 2, 3, 4, 5, 6]);
+  await page.keyboard.press("Escape");
+  await page.locator("#painel").waitFor({ state: "hidden" });
+  await page.reload();
+  await entrar(page);
+  assert.deepEqual((await ficha(page)).barra, [1, 0, 2, 3, 4, 5, 6]);
+});
+
+test("cada tipo de drop é desenhado sem erros", async (t) => {
+  const page = await abrir(t, {
+    save: { versao: 1, criado: 1, nome: "Teste", lv: 30 },
+  });
+  await page.evaluate(async () => {
+    const { desenharDrop } = await import("/src/drops.js");
+    for (const d of [
+      { tipo: "ouro" },
+      { tipo: "pocao" },
+      { tipo: "joia", v: "rubi" },
+      { tipo: "material", v: "mana" },
+      { tipo: "item", v: { slot: "arma", t: 2 } },
+      { tipo: "item", v: { slot: "capa", t: 3 } },
+    ])
+      desenharDrop({ x: 50, y: 50, ...d }, 0);
+  });
 });

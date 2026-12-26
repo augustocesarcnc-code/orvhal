@@ -1,0 +1,64 @@
+// Desenho do que cai no chão: cada recompensa aparece como o que ela é.
+import { ctx, brilho } from "./canvas.js";
+import { icone } from "./equipment.js";
+import { GEMAS, MAT } from "./catalogs.js";
+
+const icones = new Map();
+const forma = (pontos, cor) => {
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  pontos.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+};
+const elipse = (x, y, rx, ry, cor) => {
+  ctx.fillStyle = cor;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, 7);
+  ctx.fill();
+  ctx.stroke();
+};
+const BRILHO_MATERIAL = ["#c9d2e0", "#e8f0ff", "#ffc93c", "#b47cff", "#6fe8ff"];
+
+export function desenharDrop(d, t) {
+  const x = d.x,
+    y = d.y + Math.sin(t / 220 + d.x) * 2;
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#140d18";
+  if (d.tipo === "ouro") {
+    brilho(ctx, x, y, 16, "#ffd54a66");
+    for (const [dx, dy] of [[-6, 3], [6, 3], [0, 4], [-3, 0], [3, -1], [0, -4]]) {
+      elipse(x + dx, y + dy, 5, 3.2, "#e8a91e");
+      ctx.fillStyle = "#fff0a0";
+      ctx.fillRect(x + dx - 2, y + dy - 1.5, 3, 1);
+    }
+  } else if (d.tipo === "pocao") {
+    brilho(ctx, x, y, 16, "#ff5a7877");
+    elipse(x, y + 2, 7, 7, "#d9304f");
+    forma([[x - 2.5, y - 9], [x + 2.5, y - 9], [x + 2.5, y - 4], [x - 2.5, y - 4]], "#bfe6ff");
+    forma([[x - 3, y - 12], [x + 3, y - 12], [x + 3, y - 9], [x - 3, y - 9]], "#8a5a30");
+    ctx.fillStyle = "#ffffffaa";
+    ctx.fillRect(x - 4, y - 1, 2, 4);
+  } else if (d.tipo === "joia" || d.tipo === "material") {
+    const cor = d.tipo === "joia" ? GEMAS[d.v][2] : d.v === "essencia" ? "#b47cff" : "#59c8ff";
+    brilho(ctx, x, y, 18, cor + "88");
+    if (d.tipo === "joia") {
+      forma([[x - 8, y - 3], [x - 4, y - 8], [x + 4, y - 8], [x + 8, y - 3], [x, y + 8]], cor);
+      forma([[x - 4, y - 3], [x, y - 8], [x + 4, y - 3], [x, y + 3]], "#ffffff88");
+    } else
+      for (const [dx, a] of [[-5, 8], [4, 10], [0, 14]])
+        forma([[x + dx - 3, y + 6], [x + dx, y + 6 - a], [x + dx + 3, y + 6]], cor);
+  } else {
+    const chave = d.v.slot + d.v.t;
+    if (!icones.has(chave)) icones.set(chave, icone(d.v));
+    brilho(ctx, x, y, 30, BRILHO_MATERIAL[d.v.t] + "aa");
+    ctx.drawImage(icones.get(chave), x - 17, y - 20, 34, 34);
+    ctx.font = "9px Georgia";
+    ctx.textAlign = "center";
+    ctx.fillStyle = BRILHO_MATERIAL[d.v.t];
+    ctx.fillText(MAT[d.v.t], x, y + 21);
+  }
+  ctx.restore();
+}

@@ -1,3 +1,4 @@
+import { atualizarTutorial } from "./tutorial.js";
 import { atualizarSistema } from "./sistema.js";
 import { atualizarIncursao } from "./incursoes.js";
 import { circularVeyr } from "./npcs.js";
@@ -18,6 +19,7 @@ import { novo } from "./player.js";
 function loop(t) {
   const dt = runtime.ant ? Math.min(0.05, (t - runtime.ant) / 1000) : 0;
   runtime.ant = t;
+  atualizarTutorial();
   passo(dt);
   circularVeyr(dt);
   atualizarIncursao(dt);

@@ -1,3 +1,4 @@
+import { ordemBarra } from "./barra.js";
 import { guardarTreino } from "./treinamento.js";
 import { acaoCripta } from "./roteiro.js";
 import { acaoExpedicao } from "./expedicoes.js";
@@ -50,7 +51,7 @@ function lidarTecla(e) {
   }
   const num = "1234567890".indexOf(e.code.startsWith("Digit") ? e.code[5] : k);
   if (num === 0) atacar();
-  else if (num > 0 && num < 8) habilidade(num - 1);
+  else if (num > 0 && num < 8) habilidade(ordemBarra()[num - 1]);
   else if (num === 8) pocao();
   else if (num === 9) {
     runtime.auto = !runtime.auto;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3 — A Ascensão dos Caçadores
+
+- Tela inicial, três personagens locais, tutorial e visuais de saque importados da atualização enviada.
+- Editor de atalhos na barra de habilidades e jogo contínuo ao pressionar Esc.
+- Cadastro, login, recuperação, verificação de e-mail e sessões em SQLite.
+- Proficiência por arma, ajustes de classe e curva de combate no fim da progressão.
+
 ## 0.3.2 — A Era dos Caçadores
 
 - Novas pinturas 2.5D para as nove Fendas restantes, cinco territórios de expedição e Salão de Treinamento.
