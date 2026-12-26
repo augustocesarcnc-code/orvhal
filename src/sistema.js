@@ -1,0 +1,61 @@
+import { runtime } from "./runtime.js";
+import { el } from "./dom.js";
+import { sfx } from "./audio.js";
+
+const filas = { mundo: [], pessoal: [] };
+const atual = { mundo: null, pessoal: null };
+const historico = [];
+let ultimaFaixa;
+
+export function avisar(
+  tipo,
+  texto,
+  origem = tipo === "mundo" ? "ASSOCIAÇÃO" : "SISTEMA",
+) {
+  if (!filas[tipo] || !texto) return;
+  const fila = filas[tipo];
+  if (fila.some((n) => n.texto === texto) || atual[tipo]?.texto === texto)
+    return;
+  const nota = { tipo, texto, origem, tempo: tipo === "mundo" ? 4 : 2.65 };
+  if (fila.length >= 7) fila.shift();
+  fila.push(nota);
+  historico.unshift(nota);
+  if (historico.length > 35) historico.pop();
+}
+
+export function atualizarSistema(dt) {
+  if (runtime.faixa?.t > 0 && runtime.faixa !== ultimaFaixa) {
+    ultimaFaixa = runtime.faixa;
+    avisar("pessoal", runtime.faixa.txt);
+  }
+  for (const tipo of Object.keys(filas)) {
+    const area = document.getElementById(
+      tipo === "mundo" ? "notificacao-mundo" : "notificacao",
+    );
+    if (atual[tipo]) {
+      atual[tipo].tempo -= dt;
+      if (atual[tipo].tempo > 0) continue;
+      atual[tipo] = null;
+      area.hidden = true;
+    }
+    const nota = filas[tipo].shift();
+    if (!nota) continue;
+    atual[tipo] = nota;
+    area.replaceChildren();
+    const card = el("div", "", area);
+    card.className = "toast";
+    el("small", nota.origem, card);
+    el("strong", nota.texto, card);
+    area.hidden = false;
+    if (tipo === "mundo") sfx(225, 0.24, "sine", 490);
+  }
+}
+
+export function historicoSistema(pai) {
+  el("h3", "Histórico do Sistema", pai);
+  if (!historico.length) {
+    el("p", "As comunicações desta sessão aparecerão aqui.", pai);
+    return;
+  }
+  for (const nota of historico) el("p", `${nota.origem} · ${nota.texto}`, pai);
+}

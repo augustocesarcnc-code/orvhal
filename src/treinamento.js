@@ -1,0 +1,184 @@
+import { s, salvar } from "./save.js";
+import { runtime } from "./runtime.js";
+import { ativarAmbiente } from "./ambientes.js";
+import { criatura, fim } from "./dungeons.js";
+import { novo } from "./player.js";
+import { bt, el } from "./dom.js";
+import { menu } from "./interface.js";
+import { transicaoPortal } from "./portais.js";
+
+const TEMPO = 30;
+const ALVOS = [
+  [483, 446, "Boneco de combate"],
+  [732, 439, "Alvo de arco"],
+  [596, 328, "Foco mágico"],
+];
+const hoje = () => new Date().toLocaleDateString("sv-SE");
+const registro = () =>
+  (s.treinamento ??= { historico: [], proficiencia: {}, premio: null });
+
+export function telaTreino(pai) {
+  const t = runtime.treino;
+  el(
+    "p",
+    "Mestre Ulric orienta exercícios de precisão, combos e reação. Cada sessão dura 30 segundos.",
+    pai,
+  );
+  el(
+    "p",
+    "Ataque os alvos, use suas habilidades e pratique bloquear com H ou esquivar com Avanço quando o chão sinalizar o impacto.",
+    pai,
+  );
+  if (!t)
+    bt("Entrar no Salão de Treinamento", entrarTreino, pai).className =
+      "primario";
+  else {
+    el(
+      "p",
+      t.restante > 0
+        ? `Sessão em curso · ${Math.ceil(t.restante)}s`
+        : "A sessão terminou.",
+      pai,
+    );
+    if (!t.restante)
+      bt(
+        "Iniciar nova sessão",
+        () => {
+          novaSessao();
+          runtime.aba = "";
+          menu();
+        },
+        pai,
+      ).className = "primario";
+    bt("Voltar para Veyr", () => fim("Treino encerrado."), pai);
+  }
+  const dados = registro();
+  el("h3", "Histórico de exercícios", pai);
+  if (!dados.historico.length) el("p", "Nenhuma sessão registrada.", pai);
+  for (const h of dados.historico.slice(-5).reverse())
+    el(
+      "p",
+      `${h.dia} · ${h.dps} DPS · ${h.golpes} acertos · ${h.reacoes} reações`,
+      pai,
+    );
+  el(
+    "p",
+    `Proficiência da classe: ${dados.proficiencia[s.classe ?? "inicial"] ?? 0}`,
+    pai,
+  );
+  el(
+    "small",
+    dados.premio === hoje()
+      ? "Exercício diário já premiado."
+      : "Exercício diário: 8 acertos e duas esquivas ou defesas. Recompensa única de 25 ouro.",
+    pai,
+  );
+}
+
+function novaSessao() {
+  runtime.treino = {
+    restante: TEMPO,
+    dano: 0,
+    golpes: 0,
+    reacoes: 0,
+    proximo: 4,
+    guarda: 0.0,
+  };
+  runtime.ms = ALVOS.map(([x, y, nome], i) => ({
+    ...criatura(x, y, 999999, 0),
+    treino: true,
+    nome,
+    tema: [i === 1 ? "esq" : "corpo", i === 1 ? "esq" : "#b49c80"],
+    nasce: 0,
+    esc: 1.08,
+  }));
+  runtime.faixa = { txt: "Treinamento · sessão de 30 segundos", t: 2.7 };
+}
+
+async function entrarTreino() {
+  if (runtime.carregando) return;
+  runtime.carregando = true;
+  try {
+    await ativarAmbiente("treino");
+  } catch {
+    runtime.faixa = { txt: "O salão ainda não pôde ser carregado.", t: 3 };
+    return;
+  } finally {
+    runtime.carregando = false;
+  }
+  novo();
+  runtime.h.y = 692;
+  Object.assign(runtime, {
+    ativo: true,
+    local: "treino",
+    arteCampo: "treino",
+    criptaNova: false,
+    exploracao: null,
+    aba: "",
+    auto: false,
+    teclas: {},
+    alvo: null,
+    rec: Array(8).fill(0),
+    barreira: 0,
+    furia: 0,
+    meteoros: [],
+    efeitos: [],
+    drops: [],
+  });
+  novaSessao();
+  transicaoPortal(true);
+  menu();
+}
+
+export function guardarTreino() {
+  const t = runtime.treino;
+  if (!t?.restante || t.guarda > 0) return;
+  t.guarda = 0.6;
+  runtime.faixa = { txt: "Guarda erguida", t: 0.85 };
+}
+
+export function registrarGolpeTreino(dano) {
+  const t = runtime.treino;
+  if (!t?.restante) return;
+  t.dano += dano;
+  t.golpes++;
+}
+
+export function avancarTreino(dt) {
+  const t = runtime.treino;
+  if (!t?.restante) return;
+  t.restante = Math.max(0, t.restante - dt);
+  t.guarda = Math.max(0, t.guarda - dt);
+  t.proximo -= dt;
+  if (t.proximo <= 0 && !t.impacto) {
+    t.proximo = 5;
+    t.impacto = { x: runtime.h.x, y: runtime.h.y, r: 46, t: 1.12 };
+  }
+  if (t.impacto && (t.impacto.t -= dt) <= 0) {
+    if (
+      t.guarda > 0 ||
+      Math.hypot(runtime.h.x - t.impacto.x, runtime.h.y - t.impacto.y) >
+        t.impacto.r
+    )
+      t.reacoes++;
+    t.impacto = null;
+  }
+  if (t.restante) return;
+  const dados = registro();
+  const dps = Math.round(t.dano / TEMPO);
+  dados.historico.push({
+    dia: hoje(),
+    dps,
+    golpes: t.golpes,
+    reacoes: t.reacoes,
+  });
+  dados.historico = dados.historico.slice(-20);
+  if (t.golpes >= 8 && t.reacoes >= 2 && dados.premio !== hoje()) {
+    dados.premio = hoje();
+    s.ouro += 25;
+    const k = s.classe ?? "inicial";
+    dados.proficiencia[k] = Math.min(100, (dados.proficiencia[k] ?? 0) + 1);
+  }
+  salvar();
+  runtime.faixa = { txt: `Sessão registrada · ${dps} DPS`, t: 3 };
+}

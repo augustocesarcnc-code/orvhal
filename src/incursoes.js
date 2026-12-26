@@ -1,0 +1,310 @@
+import { s, salvar } from "./save.js";
+import { runtime } from "./runtime.js";
+import { RK, TEMAS, entrar, criatura, fim } from "./dungeons.js";
+import { aberta, meuRank } from "./progression.js";
+import { el, bt } from "./dom.js";
+import { menu } from "./interface.js";
+import { avisar } from "./sistema.js";
+import { aliados } from "./party.js";
+import { ativarAmbiente } from "./ambientes.js";
+import { novo } from "./player.js";
+import { alterarMaterial } from "./materiais.js";
+import { transicaoPortal } from "./portais.js";
+
+const LUGARES = [
+  "Veyr · Cripta dos Esquecidos",
+  "Charcos do Sul",
+  "Cavernas de Mana",
+  "Marcha do Forte",
+  "Bosques Uivantes",
+  "Ruínas de Nhal",
+  "Passo de Vhar",
+  "Ermos Rubros",
+  "Caldeira Infernal",
+  "Limite Abissal",
+];
+const FASES = {
+  detectada: "Detectada",
+  avaliacao: "Em avaliação",
+  recruta: "Recrutando caçadores",
+  formada: "Equipe formada",
+  andamento: "Incursão em andamento",
+  concluida: "Concluída",
+  instavel: "Instável",
+  ruptura: "Ruptura dimensional",
+};
+const DURACAO = {
+  detectada: 3,
+  avaliacao: 5,
+  recruta: 150,
+  formada: 65,
+  instavel: 22,
+  concluida: 38,
+};
+const MAGOS = {
+  Maelis: "Mago",
+  Kael: "Tanque",
+  Rovan: "Arqueiro",
+  Élia: "Curandeiro",
+  Sira: "Arqueiro",
+  Neral: "Guerreiro",
+};
+let decorrido = 0,
+  ciclo = 0;
+export const eventoAtual = () => s.incursao ?? null;
+
+function instalarEvento() {
+  const elegiveis = TEMAS.map((_, i) => i).filter(aberta);
+  const indice =
+    elegiveis[Math.min(elegiveis.length - 1, ciclo++ % elegiveis.length)] ?? 0;
+  s.incursao = {
+    id: Date.now(),
+    indice,
+    fase: "detectada",
+    abriu: Date.now(),
+    fila: false,
+    cacadores: [],
+    rup: false,
+  };
+  decorrido = 0;
+  avisar("mundo", `Fenda detectada · ${LUGARES[indice]}`);
+  salvar();
+}
+function transitar(fase) {
+  const e = eventoAtual();
+  e.fase = fase;
+  decorrido = 0;
+  avisar("mundo", `${FASES[fase]} · ${TEMAS[e.indice][0]}`);
+  salvar();
+  if (runtime.aba === "portal") menu();
+}
+function comporEquipe() {
+  const risco = eventoAtual().indice;
+  return s.classe === "clerigo"
+    ? ["Kael", risco >= 2 ? "Maelis" : "Rovan"]
+    : s.classe === "guardiao"
+      ? ["Élia", "Rovan"]
+      : ["Kael", "Élia"];
+}
+export function atualizarIncursao(dt) {
+  if (!s.criado || runtime.carregando || document.hidden) return;
+  if (runtime.ativo) {
+    if (runtime.incursaoAtiva) {
+      runtime.incursaoAtiva.restante -= dt;
+      if (runtime.incursaoAtiva.restante <= 0) {
+        const sessao = runtime.incursaoAtiva;
+        aliados.splice(0, aliados.length, ...sessao.antigos);
+        runtime.incursaoAtiva = null;
+        transitar("instavel");
+        fim("A janela da incursão terminou. A Associação aguarda a contenção.");
+      }
+    }
+    return;
+  }
+  let e = eventoAtual();
+  if (!e || !Object.hasOwn(FASES, e.fase) || e.fase === "andamento") {
+    instalarEvento();
+    return;
+  }
+  decorrido += dt;
+  if (e.fase === "detectada" && decorrido >= DURACAO.detectada)
+    transitar("avaliacao");
+  else if (e.fase === "avaliacao" && decorrido >= DURACAO.avaliacao)
+    transitar("recruta");
+  else if (e.fase === "recruta" && e.fila && e.espera <= decorrido) {
+    e.cacadores = comporEquipe();
+    transitar("formada");
+  } else if (
+    (e.fase === "recruta" || e.fase === "formada") &&
+    decorrido >= DURACAO[e.fase]
+  )
+    transitar("instavel");
+  else if (e.fase === "instavel" && decorrido >= DURACAO.instavel) {
+    e.rup = true;
+    transitar("ruptura");
+  } else if (e.fase === "concluida" && decorrido >= DURACAO.concluida) {
+    instalarEvento();
+    if (runtime.aba === "portal") menu();
+  }
+}
+
+function solicitar() {
+  const e = eventoAtual();
+  if (e?.fase !== "recruta" || e.fila || !aberta(e.indice)) return;
+  e.fila = true;
+  e.espera = decorrido + 5;
+  avisar("mundo", "Inscrição recebida · buscando caçadores NPC");
+  salvar();
+  menu();
+}
+function sairDaFila() {
+  const e = eventoAtual();
+  if (!e?.fila || !["recruta", "formada"].includes(e.fase)) return;
+  e.fila = false;
+  e.cacadores = [];
+  transitar("recruta");
+  menu();
+}
+
+function convocar() {
+  const e = eventoAtual();
+  if (e?.fase !== "formada" || !aberta(e.indice) || runtime.ativo) return;
+  const antigos = aliados.splice(0);
+  for (const n of e.cacadores)
+    aliados.push({
+      n,
+      x: runtime.h.x,
+      y: runtime.h.y,
+      ang: 1.57,
+      dir: 2,
+      anda: 0,
+      golpe: 0,
+      dor: 0,
+      cd: 0,
+      assist: 5,
+      funcao: MAGOS[n],
+    });
+  runtime.incursaoAtiva = { id: e.id, antigos, restante: 360 };
+  transitar("andamento");
+  avisar("mundo", "Convocação aceita · a equipe está entrando na Fenda");
+  void entrar(e.indice).then(() => {
+    if (!runtime.ativo) {
+      aliados.splice(0, aliados.length, ...antigos);
+      runtime.incursaoAtiva = null;
+      transitar("formada");
+    }
+  });
+}
+
+export function finalizarIncursao(sucesso) {
+  const sessao = runtime.incursaoAtiva;
+  if (!sessao) return;
+  runtime.incursaoAtiva = null;
+  aliados.splice(0, aliados.length, ...sessao.antigos);
+  const e = eventoAtual();
+  if (e?.id !== sessao.id) return;
+  if (sucesso) {
+    const ouro = 30 + e.indice * 16;
+    s.ouro += ouro;
+    alterarMaterial("essencia", 1);
+    s.incursaoVitorias = (s.incursaoVitorias ?? 0) + 1;
+    if (s.classe) {
+      const treino = (s.treinamento ??= {
+        historico: [],
+        proficiencia: {},
+        premio: null,
+      });
+      treino.proficiencia[s.classe] = Math.min(
+        100,
+        (treino.proficiencia[s.classe] ?? 0) + 1,
+      );
+    }
+    avisar("pessoal", `Recompensa da Associação · ${ouro} ouro e 1 essência`);
+    transitar("concluida");
+  } else {
+    e.fila = false;
+    transitar("recruta");
+  }
+}
+
+async function responder() {
+  const e = eventoAtual();
+  if (e?.fase !== "ruptura" || runtime.ativo || runtime.carregando) return;
+  runtime.carregando = true;
+  try {
+    await ativarAmbiente("cidade");
+  } finally {
+    runtime.carregando = false;
+  }
+  novo();
+  runtime.h.x = 824;
+  runtime.h.y = 675;
+  Object.assign(runtime, {
+    local: "ruptura",
+    arteCampo: "cidade",
+    ativo: true,
+    defesaRuptura: true,
+    aba: "",
+    auto: false,
+    teclas: {},
+    alvo: null,
+    rec: Array(8).fill(0),
+    efeitos: [],
+    meteoros: [],
+    barreira: 0,
+    furia: 0,
+    drops: [],
+    ms: [0, 1, 2, 3].map((i) =>
+      criatura(737 + i * 47, 590, 34 + e.indice * 12, 7 + e.indice, false, [
+        "zombie",
+        "#788bc6",
+      ]),
+    ),
+  });
+  transicaoPortal(true);
+  avisar("mundo", "Emergência · proteja o pátio de Veyr");
+  menu();
+}
+
+export function concluirRuptura() {
+  s.rupturasContidas = (s.rupturasContidas ?? 0) + 1;
+  s.ouro += 60;
+  alterarMaterial("essencia", 2);
+  transitar("concluida");
+  fim("Ruptura contida · 60 ouro e duas essências.");
+}
+
+export function quadroIncursao(pai) {
+  if (!eventoAtual()) instalarEvento();
+  const e = eventoAtual(),
+    i = e.indice;
+  const q = el("section", "", pai);
+  q.className = "quadro-incursao atlas-info";
+  el("small", "ASSOCIAÇÃO · " + FASES[e.fase].toUpperCase(), q);
+  el("h3", TEMAS[i][0], q);
+  el(
+    "p",
+    `${LUGARES[i]} · Rank ${RK[i]} · ${i < 2 ? "comum" : i < 4 ? "instável" : i < 7 ? "corrompida" : "primordial"}`,
+    q,
+  );
+  el(
+    "p",
+    `Detectada às ${new Date(e.abriu).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · Mobilização: 2 min 30 s · Incursão: 6 min em jogo`,
+    q,
+  );
+  el(
+    "p",
+    `Perigo ${i < 3 ? "moderado" : i < 6 ? "alto" : "extremo"} · 3 caçadores recomendados · requer Rank ${RK[Math.min(i, 6)]} · bônus de ${30 + i * 16} ouro e 1 essência`,
+    q,
+  );
+  if (e.fase === "recruta" && !e.fila)
+    bt("Solicitar participação", solicitar, q, !aberta(i)).className =
+      "primario";
+  if (e.fila && ["recruta", "formada"].includes(e.fase)) {
+    el(
+      "p",
+      e.fase === "recruta"
+        ? "Na fila da Associação · equipe local em formação"
+        : "Integrantes convocados",
+      q,
+    );
+    for (const n of e.cacadores) el("p", `${n} · ${MAGOS[n]} · NPC`, q);
+    bt("Desistir da fila", sairDaFila, q);
+  }
+  if (e.fase === "formada")
+    bt("Aceitar convocação", convocar, q).className = "primario";
+  if (e.fase === "ruptura")
+    bt("Responder à ruptura em Veyr", responder, q).className = "primario";
+  if (e.fase === "instavel")
+    el(
+      "small",
+      "Abra passagem para a equipe de contenção. A Associação anunciará a emergência.",
+      q,
+    );
+  if (e.fase === "concluida")
+    el(
+      "p",
+      "Relatório arquivado. A Associação continua a monitorar a região.",
+      q,
+    );
+}
