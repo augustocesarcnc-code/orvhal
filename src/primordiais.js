@@ -144,7 +144,7 @@ export function telaEmbarque(pai) {
   el("h3", ilha.ordem, pai);
   el(
     "p",
-    `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda derrota em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
+    `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
     pai,
   );
   el(
@@ -171,6 +171,13 @@ export function telaEmbarque(pai) {
         `Grupo ${i + 1} · ${equipe.map((q) => q.join(" — ")).join(", ")}`,
         pai,
       );
+  const ultima = registroMar().historico[0];
+  if (ultima)
+    el(
+      "p",
+      `Última penalidade registrada · ${ILHAS[ultima.ilha].nome} · −${ultima.custo} XP (${ultima.causa}).`,
+      pai,
+    );
   const aviso = el(
     "input",
     "",
@@ -311,6 +318,7 @@ export function objetivoMar() {
   const v = runtime.viagem,
     ilha = v && ILHAS[v.id];
   if (!ilha) return null;
+  if (v.raizes > 0) return "Raízes nos pés · Cura dissipa a lentidão";
   if (v.concluida) return "Chefe derrotado · retorne ao ancoradouro";
   if (v.caverna && v.zona === 3)
     return "Caverna limpa · investigue a relíquia e volte à superfície";
@@ -356,6 +364,7 @@ export function avancarMar() {
     Object.assign(chefe, {
       nome,
       primordial: v.id,
+      rank: ilha.rank,
       esc: v.id === "nharok" ? 2.15 : 2.5,
       esp: 2,
     });
@@ -385,6 +394,7 @@ export function golpearPrimordial(m, dt) {
     const brasa = m.primordial === "vortharys";
     const fase = ((m.fasePrimordial ?? 0) + 1) % 3;
     m.fasePrimordial = fase;
+    m.feriuNestaOnda = false;
     const x = runtime.h.x,
       y = runtime.h.y;
     const enfurecido = m.vida < m.max * 0.45;
@@ -425,6 +435,7 @@ export function golpearPrimordial(m, dt) {
     );
     somVFX("impacto", 118, "impacto");
     if (
+      m.feriuNestaOnda ||
       Math.hypot(runtime.h.x - a.x, runtime.h.y - a.y) >= a.r ||
       runtime.barreira > 0
     )
@@ -434,8 +445,13 @@ export function golpearPrimordial(m, dt) {
         o.funcao === "Tanque" &&
         Math.hypot(o.x - runtime.h.x, o.y - runtime.h.y) < 80,
     );
+    m.feriuNestaOnda = true;
     runtime.h.vida -= Math.max(6, m.dano * (cobertura ? 1.05 : 1.8) - defesa());
     runtime.h.dor = 0.28;
+    if (m.primordial === "nharok")
+      runtime.viagem.raizes = cobertura ? 0.7 : 1.65;
+    else
+      runtime.h.energia = Math.max(0, runtime.h.energia - (cobertura ? 6 : 12));
   }
   m.areas = (m.areas ?? []).filter((a) => a.t > 0);
 }

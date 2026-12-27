@@ -150,12 +150,16 @@ function grupo(dt) {
     if (a.funcao) {
       a.assist = Math.max(0, (a.assist ?? 0) - dt);
       if (a.assist === 0) {
-        if (a.funcao === "Curandeiro" && runtime.h.vida < vidaMax() * 0.72) {
+        if (
+          a.funcao === "Curandeiro" &&
+          (runtime.h.vida < vidaMax() * 0.72 || runtime.viagem?.raizes > 0)
+        ) {
           runtime.h.vida = Math.min(
             vidaMax(),
             runtime.h.vida + vidaMax() * 0.16,
           );
           runtime.efeitos.push({ aura: 1, t: 0.6 });
+          if (runtime.viagem) runtime.viagem.raizes = 0;
           a.assist = 10;
         } else if (
           a.funcao === "Tanque" &&

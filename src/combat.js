@@ -242,10 +242,14 @@ function passo(dt) {
   runtime.furia -= dt;
   runtime.tremor -= dt;
   if (runtime.auto && runtime.ativo && !dx && !dy) [dx, dy] = piloto();
+  if (runtime.viagem?.raizes > 0) runtime.viagem.raizes -= dt;
   const l = Math.hypot(dx, dy);
   if (l && runtime.h.golpe <= 0) {
     const distancia =
-      veloc() * (runtime.teclas.shift || runtime.correr ? 1.8 : 1) * dt;
+      veloc() *
+      (runtime.teclas.shift || runtime.correr ? 1.8 : 1) *
+      (runtime.viagem?.raizes > 0 ? 0.55 : 1) *
+      dt;
     moverNoPiso(runtime.h, (dx / l) * distancia, (dy / l) * distancia);
     runtime.h.dir = direcao(dx, dy);
     runtime.h.ang =

@@ -1712,3 +1712,300 @@ test("o meteoro tem voo antes do impacto e a suprema reaproveita o relógio de c
   assert.equal(etapas.descarga, true);
   assert.ok(etapas.acabou < etapas.antesDaDescarga);
 });
+
+test("convocações levam às duas ilhas e a raid conquista caverna e Primordial", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    viewport: { width: 1280, height: 920 },
+    save: {
+      nome: "Lira",
+      classe: "mago",
+      criado: 1,
+      rankOficial: 4,
+      lv: 30,
+      guilda: "vigias",
+      forca: 900,
+      energia: 30,
+    },
+  });
+  const aguardarLugar = (nome) =>
+    page.waitForFunction(
+      (nome) => {
+        window.avancarFrames(1);
+        return (
+          document.querySelector("#hud-objetivo strong")?.textContent === nome
+        );
+      },
+      nome,
+      { polling: 70 },
+    );
+  const ir = (x, y) =>
+    page.evaluate(
+      async ([x, y]) => {
+        const { runtime } = await import("/src/runtime.js");
+        Object.assign(runtime.h, { x, y });
+        window.avancarFrames(2);
+      },
+      [x, y],
+    );
+  const capturar = async (nome) => {
+    await frames(page, 30);
+    await page.evaluate(async () => {
+      const { runtime } = await import("/src/runtime.js");
+      if (!runtime.ativo) runtime.faixa.t = 0;
+      window.avancarFrames(1);
+    });
+    await page.screenshot({ path: `artifacts/05-${nome}.png` });
+  };
+  await ir(275, 290);
+  await page.evaluate(async () => {
+    const { NPCS } = await import("/src/npcs.js");
+    const { runtime } = await import("/src/runtime.js");
+    const pessoa = NPCS.find((n) => n.p === "associacao");
+    Object.assign(runtime.h, { x: pessoa.x, y: pessoa.y });
+    window.avancarFrames(2);
+  });
+  await page.keyboard.press("e");
+  await aguardarLugar("Associação dos Caçadores");
+  await ir(758, 374);
+  await page.keyboard.press("e");
+  await aguardarLugar("Salão da Presidência");
+  await capturar("presidencia");
+  await ir(601, 326);
+  await page.keyboard.press("e");
+  await botao(page, "Emitir convocação para Ilha de Nharok").click();
+  assert.ok(
+    await botao(page, "Emitir convocação para Ilha de Vortharys").isDisabled(),
+  );
+  await page.keyboard.press("Escape");
+
+  async function rota(cidade) {
+    await botao(page, "Expedições").click();
+    await botao(page, "Rotas do continente").click();
+    await botao(page, `Viajar para ${cidade}`).click();
+    await aguardarLugar(cidade);
+    await capturar(cidade.toLowerCase());
+  }
+  for (const cidade of ["Kaelthor", "Aetheris", "Valdrak"]) await rota(cidade);
+  async function sairDoPorto(destino, formacao) {
+    await ir(828, 297);
+    await page.keyboard.press("e");
+    await page.getByLabel("Destino").selectOption(destino);
+    await page.getByLabel("Formação").selectOption(formacao);
+    assert.ok(await botao(page, "Confirmar embarque").isDisabled());
+    await page.getByLabel("Li e aceito o risco desta expedição").check();
+    await botao(page, "Confirmar embarque").click();
+  }
+  async function vencer(id, formacao) {
+    const mundo = await page.evaluate(
+      async (id) => (await import("/src/primordiais-mapas.js")).ILHAS[id],
+      id,
+    );
+    await sairDoPorto(id, formacao);
+    await aguardarLugar(mundo.nome);
+    await capturar(id);
+    if (formacao === "raid") {
+      assert.deepEqual(
+        await page.evaluate(async () => {
+          const { aliados } = await import("/src/party.js");
+          return [aliados.length, new Set(aliados.map((a) => a.esquadra)).size];
+        }),
+        [6, 2],
+      );
+    }
+    async function vencerEncontro(x, y) {
+      await ir(x, y);
+      for (let i = 0; i < 2; i++) {
+        await page.evaluate(async () => {
+          const { runtime } = await import("/src/runtime.js");
+          runtime.rec[1] = 0;
+        });
+        await page.keyboard.press("x");
+        await frames(page, 19);
+      }
+    }
+    for (const [, x, y] of mundo.zonas.slice(0, 2)) await vencerEncontro(x, y);
+    await ir(...mundo.zonas[2].slice(1, 3));
+    await page.keyboard.press("e");
+    await aguardarLugar(mundo.zonas[2][0]);
+    await capturar("caverna-" + id);
+    await vencerEncontro(600, 370);
+    await ir(...mundo.segredo.slice(1, 3));
+    await page.keyboard.press("e");
+    const seraSaida = page.getByRole("button", { name: /Voltar à superfície/ });
+    await ir(600, 709);
+    await seraSaida.click();
+    await aguardarLugar(mundo.nome);
+    const [, x, y] = mundo.zonas[3];
+    await page.evaluate(async () => {
+      const { s } = await import("/src/save.js");
+      s.forca = 24;
+    });
+    await ir(x, y + 83);
+    await frames(page, 75);
+    await capturar("chefe-" + id);
+    const chefe = await page.evaluate(
+      async () =>
+        (await import("/src/runtime.js")).runtime.ms.find((m) => m.chefe)?.nome,
+    );
+    assert.equal(chefe, mundo.chefe[0]);
+    await page.evaluate(async () => {
+      const { s } = await import("/src/save.js");
+      s.forca = 900;
+    });
+    await vencerEncontro(x, y + 27);
+    assert.equal((await ficha(page)).primordiais.vitorias[id], 1);
+    assert.equal((await ficha(page)).primordiais.segredos[id], true);
+    await ir(600, 722);
+    await page.keyboard.press("e");
+    await aguardarLugar("Valdrak");
+  }
+  await vencer("nharok", "raid");
+  // Volta por Veyr para entregar o relatório e receber a segunda ordem.
+  await botao(page, "Expedições").click();
+  await botao(page, "Rotas do continente").click();
+  await botao(page, "Voltar a Veyr").click();
+  await aguardarLugar("Veyr");
+  await page.evaluate(async () => {
+    const { NPCS } = await import("/src/npcs.js");
+    const { runtime } = await import("/src/runtime.js");
+    const pessoa = NPCS.find((n) => n.p === "associacao");
+    Object.assign(runtime.h, { x: pessoa.x, y: pessoa.y });
+    window.avancarFrames(1);
+  });
+  await page.keyboard.press("e");
+  await aguardarLugar("Associação dos Caçadores");
+  await ir(758, 374);
+  await page.keyboard.press("e");
+  await aguardarLugar("Salão da Presidência");
+  await ir(601, 326);
+  await page.keyboard.press("e");
+  await botao(page, "Emitir convocação para Ilha de Vortharys").click();
+  await page.keyboard.press("Escape");
+  await rota("Valdrak");
+  await vencer("vortharys", "solo");
+
+  await sairDoPorto("vortharys", "solo");
+  await aguardarLugar("Ilha de Vortharys");
+  await ir(620, 637);
+  await page.evaluate(async () => {
+    const { s, salvar } = await import("/src/save.js");
+    s.xp = 0;
+    s.lv = 30;
+    salvar();
+  });
+  const antes = await ficha(page);
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    runtime.h.vida = 0;
+    window.avancarFrames(2);
+  });
+  await aguardarLugar("Valdrak");
+  const depois = await ficha(page);
+  assert.equal(depois.primordiais.historico.length, 1);
+  assert.equal(depois.lv, antes.lv - 1);
+  assert.equal(depois.rankOficial, antes.rankOficial);
+  assert.equal(depois.primordiais.ativa, undefined);
+  await frames(page, 60);
+  assert.equal((await ficha(page)).primordiais.historico.length, 1);
+  await sairDoPorto("vortharys", "solo");
+  await aguardarLugar("Ilha de Vortharys");
+  await ir(620, 637);
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { s } = await import("/src/save.js");
+    s.xp = 0;
+    runtime.h.vida = 0;
+    window.avancarFrames(2);
+  });
+  await aguardarLugar("Valdrak");
+  const rebaixado = await ficha(page);
+  assert.equal(rebaixado.primordiais.historico.length, 2);
+  assert.equal(rebaixado.rankOficial, antes.rankOficial - 1);
+});
+
+test("dois personagens da mesma conta guardam e retiram equipamento no jogo", async (t) => {
+  const page = await browser.newPage({
+    viewport: { width: 1120, height: 870 },
+  });
+  const erros = [];
+  page.on("pageerror", (e) => erros.push(e.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(erros, []);
+  });
+  const registro = await page.request.post(url + "/api/register", {
+    data: { email: "teste-bau@example.test", password: "Passe-Do-Norte-3567" },
+  });
+  assert.equal(registro.status(), 201);
+  await page.addInitScript(() => {
+    const base = {
+      versao: 1,
+      criado: 1,
+      lv: 12,
+      classe: "guerreiro",
+      bag: [],
+      eq: {},
+      pocoes: 6,
+    };
+    localStorage.setItem(
+      "orvhal-cripta",
+      JSON.stringify({
+        ...base,
+        nome: "Ressa",
+        bag: [
+          {
+            id: "item-ressa",
+            slot: "arma",
+            t: 1,
+            up: 15,
+            raridade: 2,
+            modelo: "estandarte",
+            g: [],
+          },
+        ],
+      }),
+    );
+    localStorage.setItem(
+      "orvhal-cripta-2",
+      JSON.stringify({ ...base, nome: "Nilo" }),
+    );
+  });
+  await page.goto(url);
+  await botao(page, "Escolher personagem").click();
+  await page
+    .getByRole("button", { name: "Copiar personagem local para a conta" })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /^Ressa ·/ }).waitFor();
+  await page
+    .getByRole("button", { name: "Copiar personagem local para a conta" })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /^Nilo ·/ }).waitFor();
+  await page.getByRole("button", { name: /^Ressa ·/ }).click();
+  await page.waitForSelector("#abertura", { state: "detached" });
+  await botao(page, "Mochila").click();
+  await botao(page, "Baú compartilhado").click();
+  await page.getByLabel("Buscar item").fill("estandarte");
+  const linha = page.locator(".bau-lista article");
+  await linha.getByRole("button", { name: "Guardar", exact: true }).click();
+  await page.getByText("Item guardado.", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await botao(page, "Ajustes").click();
+  await botao(page, "Voltar à seleção de personagens").click();
+  await page.getByRole("button", { name: /^Nilo ·/ }).click();
+  await page.waitForSelector("#abertura", { state: "detached" });
+  await botao(page, "Mochila").click();
+  await botao(page, "Baú compartilhado").click();
+  await page.getByLabel("Operação").selectOption("withdraw");
+  await page.getByLabel("Categoria").selectOption("raro");
+  await linha.getByRole("button", { name: "Retirar", exact: true }).waitFor();
+  await page.screenshot({ path: "artifacts/05-bau.png" });
+  await linha.getByRole("button", { name: "Retirar", exact: true }).click();
+  await page.getByText("Item retirado.", { exact: true }).waitFor();
+  const dados = await (await page.request.get(url + "/api/campaign")).json();
+  assert.equal(dados.characters[0].bag.length, 0);
+  assert.equal(dados.characters[1].bag[0].up, 15);
+  assert.deepEqual(dados.vault.items, []);
+});

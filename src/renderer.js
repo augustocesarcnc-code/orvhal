@@ -62,7 +62,9 @@ function inimigo(o) {
     b,
     ...(esq ? [] : ["calca"]),
     ...(o.chefe ? ["peito" + Math.min(4, fenda >> 1)] : []),
+    ...(o.primordial === "nharok" ? ["@peito-colosso"] : []),
     c,
+    ...(o.primordial === "vortharys" ? ["@elmo-coroa"] : []),
   ];
 }
 

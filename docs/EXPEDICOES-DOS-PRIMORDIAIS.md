@@ -8,12 +8,12 @@ Por dentro da Associação, Vessa guarda a passagem para o salão do presidente 
 
 | Operação | Acesso | Ameaça | Retorno base |
 | --- | --- | --- | --- |
-| Raiz Profunda | Nível 8 e rank D | Kharum usa enraizamento e pisadas. Seus avisos encurtam na segunda fase | 185 ouro, 3 essências, 430 XP e chance de despojo |
-| Coroa de Cinzas | Nível 29, rank A e relatório de Nharok | Vorthar invoca linhas de escória e explosões de caldeira. A pressão cresce abaixo de 45% de vida | 470 ouro, 7 essências, 925 XP e chance de despojo |
+| Raiz Profunda | Nível 8 e rank D | Kharum combina pisadas com raízes que desaceleram o caçador. Cura remove o efeito | 185 ouro, 3 essências, 430 XP e chance de despojo |
+| Coroa de Cinzas | Nível 29, rank A e relatório de Nharok | Vorthar rouba Energia com a escória e abre o núcleo da caldeira. A pressão cresce abaixo de 45% de vida | 470 ouro, 7 essências, 925 XP e chance de despojo |
 
 Cada ilha tem quatro encontros, uma caverna explorável em mapa próprio, uma relíquia de descoberta única e um chefe. Os chefes usam janelas de reação diferentes. Tanques próximos reduzem o dano das áreas, curandeiros recuperam vitalidade, arqueiros e magos atacam à distância e assassinos executam alvos enfraquecidos. A raid de guilda é formada por **dois destacamentos de três NPCs**, aproveita os companheiros recrutados e aumenta a vida dos monstros. O jogador pode partir só ou levar seu grupo atual. O Orvhal continua sendo um RPG com companheiros locais controlados pelo jogo.
 
-Uma derrota em Nharok custa 16% da barra de XP do nível, em Vortharys 22%. A penalidade pode reduzir no máximo um nível. A perda de rank exige uma segunda derrota em 24 horas e que o nível resultante fique abaixo do exigido pelo rank atual. Pontos de atributo já gastos geram um débito ao recuperar o nível, para que perder e recuperar níveis não conceda pontos extras. Retirada pelo ancoradouro fora de combate é segura. Sair durante um combate aplica a penalidade uma única vez. A chave da incursão é arquivada quando a partida é resolvida.
+Uma derrota em Nharok custa 16% da barra de XP do nível, em Vortharys 22%. A penalidade pode reduzir no máximo um nível. A perda de rank exige uma segunda penalidade em 24 horas e que o nível resultante fique abaixo do exigido pelo rank atual. Pontos de atributo já gastos geram um débito ao recuperar o nível, para que perder e recuperar níveis não conceda pontos extras. Retirada pelo ancoradouro fora de combate é segura. Sair durante um combate aplica a penalidade uma única vez. A chave da incursão é arquivada quando a partida é resolvida.
 
 ## Baú e personagens
 

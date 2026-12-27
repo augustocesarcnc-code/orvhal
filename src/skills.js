@@ -182,6 +182,7 @@ function executar(n, h, v, alvo) {
       for (const m of aoRedor(h, 110)) ferir(m, v);
       break;
     case 2:
+      if (runtime.viagem) runtime.viagem.raizes = 0;
       restaurar(fracaoCura());
       break;
     case 3:
