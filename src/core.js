@@ -1,3 +1,4 @@
+import { recuperarViagem } from "./primordiais.js";
 import { prepararArteCombate } from "./combat-art.js";
 import { perderOcorrencia, atualizarDiariaSistema } from "./system-missions.js";
 import { sincronizarCampanha } from "./system-journey.js";
@@ -52,6 +53,7 @@ async function iniciar() {
   await Promise.all([spritesProntos, ativarAmbiente("cidade")]);
   prepararArteCombate();
   novo();
+  recuperarViagem();
   sincronizarCampanha();
   perderOcorrencia();
   atualizarDiariaSistema();

@@ -112,7 +112,9 @@ function ganharXP(v) {
   while (s.xp >= s.lv * 60) {
     s.xp -= s.lv * 60;
     s.lv++;
-    s.pts += 3;
+    const debito = Math.min(3, s.primordiais?.debitoAtributos ?? 0);
+    s.pts += 3 - debito;
+    if (debito) s.primordiais.debitoAtributos -= debito;
     runtime.h.vida = vidaMax();
   }
   if (s.lv === anterior) return;

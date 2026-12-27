@@ -11,6 +11,7 @@ import {
   GEMAS,
   EXPS,
 } from "./catalogs.js";
+import { contaAtiva, campanha, agendarCampanha, alertaCampanha } from "./campaign-account.js";
 import { chaveDoSlot, slotAtivo } from "./slots.js";
 
 export const CHAVE = chaveDoSlot(slotAtivo());
@@ -185,6 +186,17 @@ export function migrar(dados) {
         )
         .slice(0, 12)
     : [];
+  const mar = registro(fonte.primordiais);
+  const ilhas = ["nharok", "vortharys"];
+  s.primordiais = {
+    autorizacoes: Object.fromEntries(ilhas.map(id => [id, mar.autorizacoes?.[id] === true])),
+    segredos: Object.fromEntries(ilhas.map(id => [id, mar.segredos?.[id] === true])),
+    vitorias: contadores(mar.vitorias, ilhas),
+    historico: Array.isArray(mar.historico) ? mar.historico.filter(x => Number.isFinite(x?.quando) && ilhas.includes(x.ilha)).slice(0, 12) : [],
+    debitoAtributos: inteiro(mar.debitoAtributos),
+  };
+  if (ilhas.includes(mar.ativa?.id) && typeof mar.ativa.chave === "string")
+    s.primordiais.ativa = { id: mar.ativa.id, chave: mar.ativa.chave, combate: mar.ativa.combate === true };
   s.sistema = migrarSistema(fonte.sistema);
   return s;
 }
@@ -213,7 +225,7 @@ export function abrirSave(storage) {
 }
 
 const sessao = abrirSave({
-  getItem: (chave) => globalThis.localStorage.getItem(chave),
+  getItem: (chave) => contaAtiva() ? JSON.stringify(campanha().characters[slotAtivo()]) : globalThis.localStorage.getItem(chave),
 });
 
 export const s = sessao.estado;
@@ -221,6 +233,10 @@ export let avisoSave = sessao.aviso;
 
 export function salvar() {
   if (!sessao.gravavel) return false;
+  if (contaAtiva()) {
+    avisoSave = alertaCampanha();
+    return agendarCampanha(slotAtivo(), s);
+  }
   try {
     localStorage.setItem(CHAVE, JSON.stringify(s));
     avisoSave = "";
@@ -232,6 +248,7 @@ export function salvar() {
 }
 
 export function apagarSave() {
+  if (contaAtiva()) return agendarCampanha(slotAtivo(), null);
   try {
     localStorage.removeItem(CHAVE);
     return true;

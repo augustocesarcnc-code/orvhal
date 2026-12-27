@@ -1,3 +1,4 @@
+import { pintarMar, pontoMar } from "./primordiais.js";
 import { pintarArteCombate, pintarClimax, pintarPreparacao, pintarProtecao } from "./combat-art.js";
 import { desenhoItem, camadaArsenal } from "./arsenal-art.js";
 import { desenharDrop } from "./drops.js";
@@ -116,6 +117,7 @@ function desenhar(t) {
     ctx.fillText("ASSOCIAÇÃO", 275, 250);
   }
   if (runtime.exploracao) pintarExploracao(t);
+  pintarMar();
   pintarTravessia(t, VW, VH, true);
   if (runtime.criptaNova && runtime.onda >= 3 && !runtime.bauCripta)
     pintarBau(bauAtual().x, bauAtual().y, t);
@@ -328,6 +330,13 @@ function desenhar(t) {
   janela(mx, my, m, (m * H) / W);
   pintarPlanta(mx, my, m / W);
   pintarNevoa(mx, my, m / W);
+  const rotaMar = pontoMar();
+  if (rotaMar) {
+    const [x, y] = rotaMar;
+    ctx.fillStyle = "#ffd77e";
+    ctx.fillRect(mx + x * m / W - 2, my + y * m / W - 2, 4, 4);
+  }
+
   for (const ponto of pontosCripta()) {
     const px = mx + (ponto.x * m) / W;
     const py = my + (ponto.y * m) / W;

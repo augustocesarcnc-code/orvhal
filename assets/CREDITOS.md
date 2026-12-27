@@ -15,3 +15,7 @@ As novas formas de armas, escudo, vestimentas, ícones e efeitos foram desenhada
 ## Reconstrução dos efeitos 0.4.2
 
 As texturas procedurais, folhas de animação, silhuetas dos portais e efeitos sonoros são criações do Orvhal. O arquivo `efeitos/horizontes.webp` reúne recortes em miniatura dos dez mapas de Fenda, de Veyr, do Bosque Sombrio e do Salão de Treinamento. As imagens de origem já integram `mundo/` e estão descritas no [registro de arte ambiental](mundo/README.md). Os personagens permanecem sobre as folhas LPC creditadas acima. [Direção e implementação dos efeitos](../docs/EFEITOS-0.4.2.md)
+
+## Expedições dos Primordiais
+
+Os oito cenários da versão 0.5 foram gerados para o Orvhal e tratados como fundos 2.5D originais. As armas, armaduras, capas e máscaras novas são desenhadas no código sobre os pontos de encaixe LPC. Nenhuma biblioteca adicional de sprites de terceiros foi incorporada nesta versão. [Registro da expansão](../docs/EXPEDICOES-DOS-PRIMORDIAIS.md)

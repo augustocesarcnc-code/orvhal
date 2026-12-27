@@ -13,7 +13,7 @@ const VW = 720,
   fundo = tela();
 
 const cam = () => {
-  const zoom = ["cidade", "associacao"].includes(runtime.local)
+  const zoom = runtime.viagem ? 1.04 : ["cidade", "associacao", "presidencia", "kaelthor", "aetheris", "valdrak"].includes(runtime.local)
     ? 0.74
     : runtime.criptaNova || runtime.local === "expedicao"
       ? 0.83

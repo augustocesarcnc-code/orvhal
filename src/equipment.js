@@ -103,7 +103,8 @@ export function camadasCom(
   const arma = equipado("arma"),
     escudo = equipado("escudo");
   const peito = equipado("peito"),
-    elmo = equipado("elmo");
+    elmo = equipado("elmo"),
+    capa = equipado("capa");
   const desenho = desenhoItem(arma);
   const armadura = (i) =>
     i?.modelo ? camadaArsenal(desenhoItem(i)) : i ? i.slot + i.t : null;
@@ -111,9 +112,10 @@ export function camadasCom(
     escudo && ["arco", "silvestre", "adaga", "montante"].includes(desenho);
   const capaAljava = peito?.modelo === "peito-arqueiro" ? "@aljava" : null;
   return [
+    capa?.modelo ? camadaArsenal(desenhoItem(capa)) : null,
     capaAljava,
     segundoPlano ? camadaArsenal(desenhoItem(escudo)) : null,
-    desenho === "adaga" ? camadaArsenal(desenho, "esq") : null,
+    ["adaga", "ferrao"].includes(desenho) ? camadaArsenal(desenho, "esq") : null,
     "corpo" + peleAtual,
     "calca",
     armadura(equipado("pernas")),

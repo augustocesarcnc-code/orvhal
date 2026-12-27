@@ -1315,3 +1315,13 @@ body #topo [data-mensagens-sistema][hidden] { display: none; }
 .status-valores dd { margin: 0.35rem 0; color: #e8eaff; font-weight: 700; }
 .energia progress { accent-color: #a990ff; }
 .dock .sem-energia { opacity: .55; }
+
+.bau-filtros, .bau-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: .6rem;
+  margin-block: .65rem;
+}
+.bau-filtros label, .bau-lista article, .bau-lista article label { display: grid; gap: .4rem; }
+.bau-filtros input, .bau-lista input { width: 100%; min-width: 0; box-sizing: border-box; }
+.bau-lista article { padding: .7rem; background: #0f1a31; border: 1px solid #385076; border-radius: 4px; }

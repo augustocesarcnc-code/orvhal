@@ -115,6 +115,8 @@ const RANKS = [
 ];
 
 const TIPOS = {
+  nharok: { cor: [70,169,115], acento: [185,246,175], horizonte: 13, motivo: "raiz", w: 37, h: 64 },
+  vortharys: { cor: [238,97,41], acento: [255,222,165], horizonte: 14, motivo: "brasa", desvio: 17, w: 46, h: 73 },
   cidade: { motivo: "coroa", corona: true },
   retorno: { horizonte: 10, w: 31, h: 62, ritmo: -0.64 },
   oculta: {

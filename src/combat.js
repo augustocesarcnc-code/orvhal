@@ -1,3 +1,4 @@
+import { avancarMar, encerrarMar } from "./primordiais.js";
 import { desenhoItem } from "./arsenal-art.js";
 import { somVFX } from "./audio.js";
 import {
@@ -271,13 +272,13 @@ function passo(dt) {
     runtime.faixa = { txt: "Segunda chance!", t: 2 };
     faiscas(runtime.h.x, runtime.h.y, "#fff2a8", 60, 180);
   }
-  if (runtime.h.vida <= 0) return fim("Você caiu na fenda.");
+  if (runtime.h.vida <= 0) return runtime.viagem ? encerrarMar("derrota") : fim("Você caiu na fenda.");
   const derrotados = runtime.ms.filter((m) => m.vida <= 0);
   const nivelAnterior = s.lv;
   const rankAnterior = meuRank();
   for (const m of derrotados) {
     registrarContencao(m);
-    if (runtime.defesaRuptura) continue;
+    if (runtime.defesaRuptura || runtime.viagem) continue;
     if (runtime.exploracao) {
       derrotaExpedicao(m);
       continue;
@@ -302,7 +303,8 @@ function passo(dt) {
     checarRank();
     salvar();
   }
-  if (runtime.defesaRuptura) {
+  if (runtime.viagem) avancarMar();
+  else if (runtime.defesaRuptura) {
     if (!runtime.ms.length) concluirRuptura();
   } else if (runtime.exploracao) avancarExpedicao();
   else if (runtime.criptaNova) {

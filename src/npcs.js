@@ -1,3 +1,4 @@
+import { NPCS_NOVOS } from "./primordiais-mapas.js";
 import { runtime } from "./runtime.js";
 import { moverNoPiso } from "./ambientes.js";
 
@@ -199,6 +200,7 @@ const FUNCIONARIOS = [
   ["Selys", "inteligencia", "Arquivo e inteligência", 357, 410, "#684573"],
   ["Edrin", "contratos", "Registro de contratos", 354, 568, "#5b644c"],
   ["Neris", "grupo", "Sala de estratégia", 708, 266, "#345c70", 1],
+  ["Vessa", "entradaPresidencia", "Salão da Presidência", 758, 374, "#4e5072", 4],
   ["Lucan", "sairAssociacao", "Voltar a Veyr", 598, 652, "#405882"],
 ].map(([n, p, setor, x, y, cor, rank]) => ({
   n,
@@ -218,10 +220,10 @@ const FUNCIONARIOS = [
 }));
 
 export const npcsDaArea = () =>
-  runtime.local === "associacao" ? FUNCIONARIOS : NPCS;
-export const areaCivil = () => ["cidade", "associacao"].includes(runtime.local);
-export const perfilNpc = (nome) =>
-  [...NPCS, ...FUNCIONARIOS].find((n) => n.n === nome);
+  NPCS_NOVOS[runtime.local] ?? (runtime.local === "associacao" ? FUNCIONARIOS : NPCS);
+export const areaCivil = () => ["cidade", "associacao"].includes(runtime.local) || Object.hasOwn(NPCS_NOVOS, runtime.local);
+const PERFIS = new Map([...NPCS, ...FUNCIONARIOS, ...Object.values(NPCS_NOVOS).flat()].map(n => [n.n, n]));
+export const perfilNpc = (nome) => PERFIS.get(nome);
 
 export function trajeNpc(nome) {
   const n = perfilNpc(nome);

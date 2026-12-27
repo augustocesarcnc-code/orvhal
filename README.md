@@ -1,6 +1,6 @@
-# ORVHAL — A Cripta
+# ORVHAL — Expedições dos Primordiais
 
-RPG de ação local ambientado em Veyr, uma cidade de caçadores que guarda portais para fendas dimensionais. A versão em avaliação é **0.3.2 — A Era dos Caçadores**, com expansão dos cenários, mercado, Forja, treinamento e incursões locais da Associação. A tag `v0.2.0` identifica a fundação publicada.
+RPG de ação local ambientado em Veyr, uma cidade de caçadores que guarda portais para fendas dimensionais. A versão em avaliação é **0.5.0 — Expedições dos Primordiais**, com navios, duas ilhas, a Presidência da Associação e baú de conta. A tag `v0.2.0` identifica a fundação publicada.
 
 ## Executar
 
@@ -23,6 +23,7 @@ Requer Node.js 22+ e um Chromium compatível. O servidor de testes usa uma porta
 ```sh
 npm ci
 npm test
+npm run test:campanha
 CHROMIUM_PATH=/usr/bin/chromium npm run test:browser
 ```
 
@@ -30,6 +31,7 @@ Em máquinas sem Chromium do sistema, execute `npx playwright install chromium` 
 
 ## Desenvolvimento
 
+- [Expedições dos Primordiais 0.5.0](docs/EXPEDICOES-DOS-PRIMORDIAIS.md)
 - [A Era dos Caçadores 0.3.2](docs/ERA-DOS-CACADORES.md)
 - [Mundo e expedições 0.3.1](docs/MUNDO.md)
 - [Auditoria e arquitetura](docs/AUDITORIA.md)
@@ -37,4 +39,4 @@ Em máquinas sem Chromium do sistema, execute `npx playwright install chromium` 
 - [Créditos dos assets](assets/CREDITOS.md)
 - [Backup original](legacy/original.html)
 
-A 0.3.3 tem tela inicial com três personagens locais e contas em servidor. A prévia usa a API da conta. Para desenvolvimento local e configuração de e-mail, consulte [Contas do Orvhal](docs/CONTAS.md). O ícone de edição fica no fim da barra de habilidades, e Esc abre o menu para trocar personagem ou acessar áudio e vídeo. Esc também fecha uma janela aberta.
+A tela inicial oferece três personagens locais para visitantes. O login habilita três slots da conta e o baú compartilhado. A prévia usa a mesma API. Para desenvolvimento local e configuração de e-mail, consulte [Contas do Orvhal](docs/CONTAS.md). O ícone de edição fica no fim da barra de habilidades, e Esc abre o menu para trocar personagem ou acessar áudio e vídeo. Esc também fecha uma janela aberta.

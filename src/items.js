@@ -18,6 +18,8 @@ const nome = (i) =>
 
 export const podeEquipar = (i, classe = s.classe) => {
   const classes = PECAS[i.modelo]?.classes ?? ARMAS[i.armaTipo]?.classes;
+  if (PECAS[i.modelo]?.exclusivoNaval && (s.lv < i.nivelRequerido || s.rankOficial < i.rankRequerido))
+    return false;
   return !classes || classes.includes(classe);
 };
 
@@ -52,6 +54,10 @@ export function gerarEquipamento(slot, t, armaTipo, modelo) {
   };
   if (p) {
     i.modelo = modelo;
+    if (p.exclusivoNaval) {
+      i.nivelRequerido = p.t === 4 ? 29 : 8;
+      i.rankRequerido = p.t === 4 ? 4 : 1;
+    }
     armaTipo = p.tipo ?? armaTipo;
   }
   if (slot === "arma" && Object.hasOwn(ARMAS, armaTipo)) i.armaTipo = armaTipo;

@@ -178,8 +178,8 @@ function grupo(dt) {
       }
     }
     const dest = alvoA || {
-        x: runtime.h.x + [-50, 50, -65, 65][i],
-        y: runtime.h.y + 30,
+        x: runtime.h.x + ([-50, 50, -65, 65][i] ?? (i % 2 ? 82 : -82)),
+        y: runtime.h.y + 30 + Math.floor(i / 3) * 12,
       },
       dx = dest.x - a.x,
       dy = dest.y - a.y,
@@ -204,7 +204,9 @@ function grupo(dt) {
             linha: [a.x, a.y - 12, alvoA.x, alvoA.y - 12],
             t: 0.3,
           });
-        ferir(alvoA, ataque() * 0.35);
+        if (runtime.viagem && a.funcao === "Assassino" && alvoA.vida < alvoA.max * 0.4) {
+          ferir(alvoA, ataque() * 0.58);
+        } else ferir(alvoA, ataque() * 0.35);
       }
     }
     if (l > 2) {

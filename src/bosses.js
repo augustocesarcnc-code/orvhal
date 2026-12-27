@@ -1,3 +1,4 @@
+import { golpearPrimordial } from "./primordiais.js";
 import { runtime } from "./runtime.js";
 import { defesa } from "./player.js";
 import { fenda } from "./dungeons.js";
@@ -5,6 +6,7 @@ import { fenda } from "./dungeons.js";
 export function atualizarChefes(dt) {
   for (const m of runtime.ms)
     if (m.chefe && m.vida > 0 && m.nasce <= 0) {
+      if (m.primordial) { golpearPrimordial(m, dt); continue; }
       m.esp = (m.esp ?? 4) - dt;
       if (m.esp <= 0) {
         m.esp = 5;

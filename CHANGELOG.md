@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — Expedições dos Primordiais
+
+- Baú de conta compartilhado e transferências atômicas de equipamento e pilhas.
+- Salão da Presidência, três cidades continentais e duas ilhas com cavernas, chefes e relíquias exclusivas.
+- Raids de guilda com dois grupos de NPCs, viagens solo e consequências proporcionais de derrota.
+- Armas, capas e armaduras LPC novas, integradas aos efeitos e ao refinamento até +15.
+
 ## 0.4.2 — Amostra do Arsenal
 
 - 26 modelos originais de equipamentos com amostras das seis classes, pares com bônus e itens exclusivos.

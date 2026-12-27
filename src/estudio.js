@@ -78,6 +78,8 @@ opcoes(
     desconhecida: "Assinatura desconhecida",
     expedicao: "Expedição",
     treino: "Treinamento",
+    nharok: "Passagem de Nharok",
+    vortharys: "Passagem de Vortharys",
   }),
 );
 opcoes(

@@ -1,7 +1,8 @@
 // Tela inicial e seleção de personagem. O login entra com as contas da 0.3.3A.
 import { TOTAL, chaveDoSlot, escolherSlot } from "./slots.js";
 import { CLASSES } from "./catalogs.js";
-import { instalarConta } from "./conta.js";
+import { ligarCampanha, desligarCampanha, contaAtiva, campanha, agendarCampanha, sincronizarCampanha } from "./campaign-account.js";
+import { api, instalarConta } from "./conta.js";
 
 const tela = document.querySelector("#abertura");
 const jogo = document.querySelector("#orvhal");
@@ -23,12 +24,27 @@ function criar(tag, texto, pai) {
   return e;
 }
 
-function ler(n) {
+function lerLocal(n) {
   try {
     const bruto = localStorage.getItem(chaveDoSlot(n));
     return bruto ? { dados: JSON.parse(bruto) } : {};
   } catch {
     return { erro: true };
+  }
+}
+
+async function selecionarConta() {
+  iniciar.disabled = true;
+  try {
+    const sessao = await api("session").catch(() => null);
+    if (sessao?.account) await ligarCampanha(sessao.account);
+    else desligarCampanha();
+    selecao();
+  } catch (erro) {
+    const status = menu.querySelector("#conta [role=status]");
+    if (status) status.textContent = erro.message;
+  } finally {
+    iniciar.disabled = false;
   }
 }
 
@@ -38,9 +54,11 @@ function selecao() {
   menu.querySelector(".personagens")?.remove();
   const lista = criar("div", "", menu);
   lista.className = "personagens";
-  criar("small", "Personagens salvos neste dispositivo", lista);
+  criar("small", contaAtiva() ? "Personagens e baú da conta" : "Personagens locais · visitante", lista);
+  const aviso = criar("p", "", lista);
+  aviso.setAttribute("role", "status");
   for (let n = 0; n < TOTAL; n++) {
-    const { dados, erro } = ler(n);
+    const { dados, erro } = contaAtiva() ? { dados: campanha().characters[n] } : lerLocal(n);
     const linha = criar("div", "", lista);
     const rank =
       ["E", "D", "C", "B", "A", "S", "SS"][
@@ -53,18 +71,37 @@ function selecao() {
         ? `${dados.nome || "Caçador"} · Nv ${dados.lv || 1} · Rank ${rank} · ${classe}`
         : "Criar novo caçador";
     criar("button", texto, linha).addEventListener("click", () => entrar(n));
-    if (!dados) continue;
+    if (!dados) {
+      const legado = contaAtiva() && lerLocal(n).dados;
+      if (legado?.versao === 1)
+        criar("button", "Copiar personagem local para a conta", linha).onclick = async () => {
+          lista.inert = true;
+          try {
+            agendarCampanha(n, legado);
+            await sincronizarCampanha();
+            selecao();
+          } catch (e) {
+            aviso.textContent = e.message;
+            lista.inert = false;
+          }
+        };
+      continue;
+    }
     const apagar = criar("button", "Excluir", linha);
     apagar.className = "excluir";
-    apagar.addEventListener("click", () => {
+    apagar.addEventListener("click", async () => {
       if (!apagar.dataset.certeza) {
         apagar.dataset.certeza = "1";
         apagar.textContent = "Confirmar exclusão";
         return;
       }
       try {
-        localStorage.removeItem(chaveDoSlot(n));
-      } catch {
+        if (contaAtiva()) {
+          agendarCampanha(n, null);
+          await sincronizarCampanha();
+        } else localStorage.removeItem(chaveDoSlot(n));
+      } catch (e) {
+        aviso.textContent = e.message;
         return;
       }
       selecao();
@@ -97,9 +134,9 @@ async function entrar(n) {
 }
 
 const iniciar = menu.querySelector("[data-entrar]");
-iniciar.addEventListener("click", selecao);
+iniciar.addEventListener("click", selecionarConta);
 instalarConta(menu);
 if (location.hash === "#personagens") {
   history.replaceState(null, "", location.pathname + location.search);
-  selecao();
+  void selecionarConta();
 }

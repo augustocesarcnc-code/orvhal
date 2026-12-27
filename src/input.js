@@ -1,3 +1,4 @@
+import { acaoMar } from "./primordiais.js";
 import { interagirNpc } from "./association-world.js";
 import { tratarTabSaque } from "./loot-labels.js";
 import { ordemBarra } from "./barra.js";
@@ -51,7 +52,7 @@ function lidarTecla(e) {
     return;
   }
   if (k === "e" && runtime.ativo) {
-    const acao = acaoCripta() ?? acaoExpedicao();
+    const acao = acaoMar() ?? acaoCripta() ?? acaoExpedicao();
     if (acao) {
       if (!e.repeat) acao.executar();
       return;

@@ -17,6 +17,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
+from campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
+
 DAY = 86400
 COOKIE = "orvhal_session"
 SCHEMA = """
@@ -62,7 +64,7 @@ class Application:
         self.database.touch(mode=0o600, exist_ok=True)
         with self.db() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
-            conn.executescript(SCHEMA)
+            conn.executescript(SCHEMA + CAMPAIGN_SCHEMA)
 
     @contextmanager
     def db(self):
@@ -133,9 +135,15 @@ class Request(SimpleHTTPRequestHandler):
         if path == "/api/session":
             account = self.server.app.identify(self.session())
             return self.reply(200, {
-                "account": {"email": account["email"], "verified": bool(account["verified"])} if account else None,
+                "account": {"id": account["id"], "email": account["email"], "verified": bool(account["verified"])} if account else None,
                 "emailAvailable": bool(self.server.app.mail),
             })
+        if path == "/api/campaign":
+            account = self.server.app.identify(self.session())
+            if not account:
+                return self.reply(401, {"error": "Entre na sua conta."})
+            with self.server.app.db() as conn:
+                return self.reply(200, campaign_snapshot(conn, account["id"]))
         if path.startswith("/api/") or not self.public_path(path):
             return self.reply(404, {"error": "Rota inexistente."})
         super().do_GET()
@@ -189,13 +197,20 @@ class Request(SimpleHTTPRequestHandler):
             return self.reply(403, {"error": "Origem não autorizada."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if not 0 < length <= 8192 or self.headers.get_content_type() != "application/json":
+            if not 0 < length <= (1_000_000 if path == "/api/campaign" else 8192) or self.headers.get_content_type() != "application/json":
                 raise ValueError()
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError()
         except (ValueError, UnicodeError):
             return self.reply(400, {"error": "Pedido inválido."})
+        if path == "/api/campaign":
+            account = app.identify(self.session())
+            if not account:
+                return self.reply(401, {"error": "Entre na sua conta."})
+            with app.db() as conn:
+                status, result = mutate_campaign(conn, account["id"], data)
+            return self.reply(status, result)
         if path == "/api/logout":
             with app.db() as conn:
                 conn.execute("DELETE FROM sessions WHERE token=?", (digest(self.session()),))
@@ -268,7 +283,7 @@ class Request(SimpleHTTPRequestHandler):
             conn.execute("INSERT INTO sessions VALUES (?, ?, ?)", (digest(token), account["id"], now + 7 * DAY))
         sent = path == "/api/register" and app.mail and app.email_link(account, "verify")
         return self.reply(201 if path == "/api/register" else 200,
-                          {"account": {"email": email, "verified": bool(account["verified"])},
+                          {"account": {"id": account["id"], "email": email, "verified": bool(account["verified"])},
                            "emailAvailable": bool(app.mail), "verificationSent": bool(sent)}, token)
 
 

@@ -1,3 +1,4 @@
+import { viajarRefugio } from "./primordiais.js";
 import { ativarAmbiente } from "./ambientes.js";
 import { abrir, menu } from "./interface.js";
 import { runtime } from "./runtime.js";
@@ -28,10 +29,16 @@ async function atravessar() {
 }
 
 export function interagirNpc(npc) {
+  if (npc.p === "entradaPresidencia" || npc.p === "retornoPresidencia") {
+    void viajarRefugio(npc.p === "entradaPresidencia" ? "presidencia" : "associacao");
+    return;
+  }
+  if (npc.p === "marco") runtime.marcoContinente = npc;
   if (npc.p === "associacao" || npc.p === "sairAssociacao") {
     void atravessar();
     return;
   }
   runtime.categoriaLoja = npc.categoria;
+  if (npc.p === "loja") runtime.nomeLoja = npc.setor;
   abrir(npc.p);
 }

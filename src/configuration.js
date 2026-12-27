@@ -1,17 +1,29 @@
+import { sincronizarCampanha, alertaCampanha } from "./campaign-account.js";
 import { s, salvar, apagarSave, avisoSave } from "./save.js";
 import { runtime } from "./runtime.js";
 import { el, bt } from "./dom.js";
 import { feito, menu } from "./interface.js";
 
-export function trocarPersonagem() {
+export async function trocarPersonagem() {
+  if (runtime.bauOcupado) return;
+  if (runtime.viagem) {
+    runtime.aviso = "Use o ancoradouro de retirada antes de trocar de personagem.";
+    menu();
+    return;
+  }
   salvar();
+  try { await sincronizarCampanha(); } catch (e) {
+    runtime.aviso = e.message;
+    menu();
+    return;
+  }
   location.hash = "personagens";
   location.reload();
 }
 
 function config(d) {
   const c = s.cfg;
-  if (avisoSave) el("p", avisoSave, d).setAttribute("role", "status");
+  if (avisoSave || alertaCampanha()) el("p", alertaCampanha() || avisoSave, d).setAttribute("role", "status");
   const audio = el("section", "", d);
   audio.className = "ajustes-grupo";
   el("h3", "Áudio", audio);
@@ -90,13 +102,14 @@ function config(d) {
   let certeza = 0;
   const z = bt(
     "Novo personagem (apaga o progresso)",
-    () => {
+    async () => {
       if (!certeza++) {
         z.textContent = "Toque de novo para apagar";
         return;
       }
-      if (apagarSave()) location.reload();
-      else menu();
+      if (!apagarSave()) return menu();
+      try { await sincronizarCampanha(); location.reload(); }
+      catch (e) { runtime.aviso = e.message; menu(); }
     },
     d,
     runtime.ativo,

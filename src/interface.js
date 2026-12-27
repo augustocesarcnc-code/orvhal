@@ -1,3 +1,6 @@
+import { telaBau } from "./vault.js";
+import { telaEmbarque, telaPresidente, telaRotas } from "./primordiais.js";
+import { REFUGIOS } from "./primordiais-mapas.js";
 import { iconeCombate } from "./combat-art.js";
 import { GOLPES, MOVIMENTOS } from "./combat-motion.js";
 import {
@@ -85,6 +88,11 @@ const TIT = {
   sistema: "Jornada do caçador",
   treino: "Salão de Treinamento",
   inv: "Inventário",
+  bau: "Baú de armazenamento",
+  presidente: "Presidência da Associação",
+  rotaMaritima: "Rotas do continente",
+  embarque: "Expedições marítimas de Valdrak",
+  marco: "Ponto de interesse",
   status: "Status",
   quests: "Missões diárias",
   loja: "Loja da Nessa",
@@ -105,6 +113,7 @@ const TIT = {
 };
 
 function abrir(k) {
+  if (runtime.bauOcupado) return;
   somInterface(runtime.aba === k ? "fechar" : "abrir");
   runtime.aba = runtime.aba === k ? "" : k;
   runtime.teclas = {};
@@ -435,14 +444,14 @@ function menu() {
         ? "SISTEMA · INTERVALO"
         : runtime.local === "associacao"
           ? "ASSOCIAÇÃO DOS CAÇADORES"
-          : "SISTEMA / VEYR",
+          : REFUGIOS[runtime.local]?.nome ?? "SISTEMA / VEYR",
     texto,
   );
   el(
     "h2",
     runtime.aba === "sistema" && s.sistema.manifesto
       ? "Arquivo do Intervalo"
-      : TIT[runtime.aba],
+      : (runtime.aba === "loja" && REFUGIOS[runtime.local] ? runtime.nomeLoja ?? "Mercado local" : TIT[runtime.aba]),
     texto,
   ).id = "titulo-painel";
   if (runtime.aba !== "perso" || s.criado) {
@@ -453,7 +462,18 @@ function menu() {
   }
   const d = el("div", "", p);
   d.className = "painel-corpo";
-  if (runtime.aba === "inv") mochila(d);
+  if (runtime.aba === "inv") {
+    bt("Baú compartilhado", () => abrir("bau"), d, runtime.ativo);
+    mochila(d);
+  }
+  if (runtime.aba === "bau") telaBau(d);
+  if (runtime.aba === "presidente") telaPresidente(d);
+  if (runtime.aba === "rotaMaritima") telaRotas(d);
+  if (runtime.aba === "embarque") telaEmbarque(d);
+  if (runtime.aba === "marco" && runtime.marcoContinente) {
+    el("h3", runtime.marcoContinente.setor, d);
+    el("p", runtime.marcoContinente.fala, d);
+  }
   if (runtime.aba === "perso") perso(d);
   if (runtime.aba === "treino") telaTreino(d);
   if (runtime.aba === "menuJogo") {
@@ -488,7 +508,11 @@ function menu() {
   }
   if (runtime.aba === "quests") abaQuests(d);
   if (runtime.aba === "sistema") telaSistema(d);
-  if (runtime.aba === "exp") telaExpedicoes(d);
+  if (runtime.aba === "exp") {
+    bt("Rotas do continente", () => abrir("rotaMaritima"), d, runtime.ativo);
+    if (runtime.local === "valdrak") bt("Embarque marítimo", () => abrir("embarque"), d);
+    telaExpedicoes(d);
+  }
   if (runtime.aba === "status") abaStatus(d);
   if (runtime.aba === "loja") telaLoja(d);
   if (runtime.aba === "portal") {

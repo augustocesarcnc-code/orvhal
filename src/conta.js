@@ -5,7 +5,7 @@ const titulo = {
   reset: "Redefinir senha",
 };
 
-async function api(acao, valores) {
+export async function api(acao, valores) {
   const resposta = await fetch(
     "/api/" + acao,
     valores === undefined
@@ -78,7 +78,7 @@ export function instalarConta(menu) {
     );
     elemento(
       "p",
-      "Os personagens desta versão continuam salvos neste dispositivo.",
+      "A conta tem três personagens e um baú compartilhado.",
       caixa,
     );
     if (!dados.account.verified) {

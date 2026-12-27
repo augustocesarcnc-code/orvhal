@@ -602,3 +602,7 @@ O [balanceamento de Status e habilidades](BALANCEAMENTO-COMBATE.md) detalha a re
 ### Portais e combate cinematográficos
 
 O Orvhal usa personagens e monstros LPC sobre cenários 2.5D, com portais e habilidades compostos em Canvas 2D. Os efeitos têm assinaturas por rank, tipo de Fenda e classe. O momento de impacto continua ligado à animação e ao contato real do combate. O Estúdio de efeitos permite revisar quadro a quadro. [Direção artística, infraestrutura e créditos](EFEITOS-0.4.2.md)
+
+### Expedições dos Primordiais
+
+A versão 0.5 acrescenta a Presidência, as rotas continentais, as ilhas de Nharok e Vortharys e o baú compartilhado por conta. A expansão mantém os personagens LPC, os cenários 2.5D semirrealistas e o motor cinematográfico da 0.4.2. [Rotas, penalidades, baú e direção artística](EXPEDICOES-DOS-PRIMORDIAIS.md)

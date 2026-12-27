@@ -28,6 +28,14 @@ const linha = (x, pontos, cor, largura = 1) => {
 };
 
 const PERFIS = {
+  voz: [[-1,-38],[9,-28],[5,-25],[11,-20],[7,-15],[9,-9],[4,-5],[13,-4],[8,1],[3,2],[3,12],[-3,12],[-3,2],[-9,2],[-11,-4],[-3,-7],[-7,-13],[-4,-18],[-8,-25]],
+  mandibula: [[-2,-33],[4,-31],[5,-18],[10,-29],[18,-26],[20,-16],[13,-7],[7,-3],[3,-12],[3,13],[-3,13],[-3,-11],[-12,-4],[-18,-12],[-16,-25],[-10,-22],[-7,-12]],
+  caldeira: [[0,-40],[11,-36],[10,-29],[5,-25],[10,-19],[3,-12],[2,17],[-3,17],[-3,-13],[-10,-19],[-5,-25],[-11,-29],[-10,-37]],
+  escarpa: [[-4,-28],[1,-30],[3,-18],[8,-26],[17,-22],[15,-12],[9,-8],[4,-10],[2,13],[-2,13],[-3,-12],[-10,-9],[-12,-15],[-8,-23]],
+  ferrao: [[-9,-23],[-2,-22],[7,-17],[10,-12],[10,-7],[4,-4],[8,0],[3,3],[2,9],[-2,9],[-2,2],[-7,2],[-7,-1],[-2,-4],[3,-9],[-1,-14]],
+  halita: [[0,-37],[8,-32],[13,-22],[9,-14],[4,-15],[3,16],[-2,16],[-3,-15],[-10,-13],[-13,-22],[-9,-29]],
+  egide: [[-12,-13],[-5,-17],[0,-20],[6,-17],[13,-13],[14,-1],[11,10],[1,20],[-9,13],[-13,5]],
+
   espada: [
     [0, -24],
     [4, -17],
@@ -193,16 +201,27 @@ const PERFIS = {
     [-10, -12],
   ],
 };
-const paleta = (id) =>
+const escudoArte = (id) => id === "escudo" || id === "egide";
+const arcoArte = (id) => id === "arco" || id === "silvestre" || id === "raizes";
+const PALETAS_RARAS = {
+  voz: ["#203638", "#4f9082", "#aff2c9", "#dbbd71"],
+  mandibula: ["#241619", "#7b3637", "#ffc08c", "#ff5834"],
+  caldeira: ["#261926", "#5b3d78", "#ffc0bc", "#ff7b40"],
+  escarpa: ["#21343e", "#466473", "#c0eafb", "#edbe88"],
+  ferrao: ["#371d28", "#855268", "#ffcf9a", "#ffc063"],
+  halita: ["#292047", "#6766b5", "#c9e9fd", "#e6c179"],
+  egide: ["#211d31", "#554861", "#ffb98a", "#ee7547"],
+};
+const paleta = (id) => PALETAS_RARAS[id] ?? (
   ["prisma", "fratura", "adaga"].includes(id)
     ? tintaArcana
     : ["fonte", "farol", "montante", "âncora"].includes(id)
       ? tintaSolar
-      : tintaMetal;
+      : tintaMetal);
 
 function arma(x, id, puxada = 0) {
-  if (id === "arco" || id === "silvestre") {
-    const galho = id === "silvestre";
+  if (arcoArte(id)) {
+    const galho = id !== "arco";
     const pontos = galho
       ? [
           [-8, -24],
@@ -223,6 +242,14 @@ function arma(x, id, puxada = 0) {
           [1, 23],
           [-6, 22],
         ];
+    if (id === "raizes") {
+      linha(x, [[-7,-27],[8,-19],[13,-10],[4,0],[13,11],[7,20],[-9,27]], "#25443f", 4);
+      linha(x, [[-2,-21],[10,-15],[14,-15],[8,-8]], "#e6dd7b", 1.3);
+      linha(x, [[-2,21],[9,15],[14,13],[10,6]], "#b7ffce", 1.3);
+      for (const [a,b] of [[9,-16],[12,-8],[9,16]]) {
+        forma(x, [[a-3,b],[a+3,b-5],[a+4,b+2],[a,b+5]], "#79d4b1");
+      }
+    }
     linha(x, pontos, "#1d1a19", 5);
     linha(x, pontos, galho ? "#6f9c80" : "#ad754b", 3);
     linha(x, pontos, "#e1c496");
@@ -336,6 +363,15 @@ function arma(x, id, puxada = 0) {
       ],
       metal,
     );
+  if (PALETAS_RARAS[id]) {
+    linha(x, [[-13,-21],[-5,-12],[0,-17],[6,-10],[15,-23]], metal, 1.05);
+    linha(x, [[-6,6],[0,2],[7,6]], metal, 1);
+    for (const y of [-25,-19,-10,4]) caixa(x, -1.5, y, 3, 1.3, reflexo);
+    if (id === "caldeira" || id === "halita")
+      forma(x, [[0,-35],[5,-26],[0,-17],[-5,-26]], reflexo);
+    if (id === "egide")
+      linha(x, [[-8,-9],[-3,-5],[1,-10],[6,-4],[2,7],[0,12]], reflexo, 1.8);
+  }
   x.restore();
 }
 
@@ -501,8 +537,24 @@ const ELMOS = {
 
 function veste(x, id, direcao) {
   const [slot, classe] = id.split("-");
-  const [base, claro, metal] = CONJUNTOS[classe].tom;
-  const pts = slot === "elmo" ? ELMOS[classe] : CORPETES[classe];
+  const especial = {
+    colosso: ["guardiao", ["#223c39", "#5a8b6e", "#c4e7a4"]],
+    coroa: ["guardiao", ["#372329", "#7a4942", "#ffc182"]],
+    legiao: ["guerreiro", ["#2c2f3a", "#68758a", "#d4a06d"]],
+    presidente: ["clerigo", ["#262340", "#4f5483", "#edbd72"]],
+    lanterna: ["arqueiro", ["#1a3c48", "#315b70", "#faad6a"]],
+  }[classe];
+  const corte = especial?.[0] ?? classe;
+  const [base, claro, metal] = especial?.[1] ?? CONJUNTOS[corte].tom;
+  if (slot === "capa") {
+    const d = direcao === 1 ? -1 : 1;
+    forma(x, [[-8,-8],[8,-8],[12,14],[16*d,20],[5,18],[-5,20],[-12,14]], "#101826");
+    forma(x, [[-7,-7],[7,-6],[10,12],[13*d,18],[4,16],[-6,18],[-10,13]], base);
+    linha(x, [[-8,0],[-6,8],[-7,16],[2,15],[6,13],[7,4]], claro, 2.1);
+    linha(x, [[-10,13],[-6,17],[4,15],[12*d,18]], metal, 1.2);
+    return;
+  }
+  const pts = slot === "elmo" ? ELMOS[corte] : CORPETES[corte];
   x.strokeStyle = "#101322";
   x.lineWidth = 1.2;
   forma(x, pts, base);
@@ -578,10 +630,52 @@ function veste(x, id, direcao) {
       );
   }
   x.restore();
+  if (slot === "elmo") {
+    if (corte === "guardiao") {
+      for (const d of [-1,1]) {
+        forma(x, [[d*6,-8],[d*(classe==="coroa"?16:12),-16],[d*11,-7],[d*11,2],[d*7,4]], base);
+        linha(x, [[d*7,-9],[d*(classe==="coroa"?15:11),-15],[d*11,-6]], metal, 1.3);
+      }
+    } else if (corte === "mago") {
+      forma(x, [[-3,-15],[4,-18],[7,-14],[3,-11]], claro);
+      linha(x, [[0,-15],[2,-13],[0,-10]], metal, 1.1);
+    } else if (corte === "assassino" && direcao !== 0) {
+      forma(x, [[-8,0],[0,3],[8,0],[5,7],[0,10],[-5,7]], "#1b1527");
+      linha(x, [[-7,2],[0,5],[7,2]], metal, 1.1);
+    } else if (corte === "clerigo") {
+      for (const d of [-1,1]) linha(x, [[d*8,-2],[d*13,-7],[d*10,-10]], metal, 1.4);
+    }
+    return;
+  }
+  for (const d of [-1, 1]) {
+    const borda = corte === "guardiao" ? 17 : corte === "guerreiro" ? 15 : 11;
+    const y = classe === "colosso" ? -17 : corte === "mago" ? -9 : -12;
+    if (corte === "arqueiro" && d < 0) continue;
+    forma(x, [[d*4,-7],[d*7,y],[d*borda,y+1],[d*(borda+2),y+5],[d*10,-2]], base);
+    linha(x, [[d*6,-8],[d*8,y+1],[d*borda,y+2],[d*(borda-1),y+6]], metal, 1);
+    if (corte === "guardiao" || corte === "guerreiro") {
+      linha(x, [[d*(borda-1),y+5],[d*(borda-2),y+8],[d*8,-1]], claro, 2);
+      caixa(x, d*10 - 1, y+4, 2, 2, metal);
+    }
+  }
+  if (["mago","clerigo"].includes(corte)) {
+    forma(x, [[-6,0],[-4,13],[0,18],[4,13],[6,0],[0,7]], base);
+    linha(x, [[-4,6],[-2,14],[0,16],[2,14],[4,6]], metal, 1);
+  }
+  if (classe === "presidente") {
+    linha(x, [[-9,-9],[2,6],[9,10]], "#9487e6", 3);
+    caixa(x, 1, 3, 4, 3, metal);
+  }
+  if (classe === "legiao") {
+    forma(x, [[-4,0],[4,0],[4,12],[0,16],[-4,12]], "#663b40");
+    linha(x, [[-4,1],[0,4],[4,1]], metal, 1.2);
+  }
+  if (classe === "colosso")
+    linha(x, [[-10,-7],[-7,5],[0,9],[7,5],[10,-8]], metal, 1.6);
 }
 
 const atlas = new Map();
-export const MEDIDA_PECA = 88;
+export const MEDIDA_PECA = 104;
 // Punhos medidos no corpo_walk.png de 64 px: repouso + oito quadros de passada.
 // Cada quadro contém a mão principal e a mão de apoio.
 const MAOS_PASSO_OESTE = [
@@ -825,7 +919,7 @@ export const desenhoItem = (i) =>
 export const camadaArsenal = (desenho, mao = "") =>
   "@" + desenho + (mao ? ":" + mao : "");
 const desenhoNoCorpo = (id) =>
-  id === "aljava" || id.startsWith("peito-") || id.startsWith("elmo-");
+  id === "aljava" || id.startsWith("peito-") || id.startsWith("elmo-") || id.startsWith("capa-");
 export const camadaNaMao = (camada) =>
   camada.startsWith("@") && !desenhoNoCorpo(camada.slice(1));
 
@@ -839,7 +933,7 @@ export function giroArsenal(lin, col, pose, arco) {
 
 export function pontaArsenal(lin, col, pose, id) {
   const [x, y] = MAOS[lin][col];
-  const arco = id === "arco" || id === "silvestre";
+  const arco = arcoArte(id);
   const ponta = id
     ? -(arco ? 20 : Math.min(...(PERFIS[id] ?? PERFIS.espada).map((p) => p[1])))
     : 6;
@@ -923,23 +1017,23 @@ export function folhaArsenal(camada, pose) {
         } else veste(x, id, lin);
       } else {
         const ataque = pose !== "walk";
-        const apoio = lado === "esq" || id === "escudo";
+        const apoio = lado === "esq" || escudoArte(id);
         const [a, b] = ataque
           ? apoio
             ? OUTRA[lin]
             : MAOS[lin][col]
           : MAOS_PASSO[lin][col][apoio ? 1 : 0];
-        const eArco = id === "arco" || id === "silvestre";
+        const eArco = arcoArte(id);
         const puxada = pose === "disparo" ? [0, 0.35, 1, 1, 0.18, 0][col] : 0;
         let giro = giroArsenal(lin, ataque ? col : 0, pose, eArco);
-        if (id === "escudo") giro = ataque ? (col < 4 ? -0.18 : 0.3) : -0.08;
+        if (escudoArte(id)) giro = ataque ? (col < 4 ? -0.18 : 0.3) : -0.08;
         if (!ataque) giro += BALANCO_PASSO[col];
         x.translate(a, b);
-        x.rotate(giro * (lado === "esq" && id !== "escudo" ? -0.94 : 1));
-        if (id === "escudo") x.scale(lin % 2 ? 0.68 : 0.88, 0.88);
-        if (!ataque && id !== "escudo") {
+        x.rotate(giro * (lado === "esq" && !escudoArte(id) ? -0.94 : 1));
+        if (escudoArte(id)) x.scale(lin % 2 ? 0.68 : 0.88, 0.88);
+        if (!ataque && !escudoArte(id)) {
           // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.
-          if (eArco) x.translate(id === "silvestre" ? -4.5 : -8.5, 0);
+          if (eArco) x.translate(id === "arco" ? -8.5 : -4.5, 0);
           else x.translate(0, -4);
         }
         arma(x, id, puxada);

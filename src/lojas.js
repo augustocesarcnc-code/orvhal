@@ -43,6 +43,7 @@ const PRODUTOS = [
       estoque: 2,
       nivel: 1,
       descricao: p.historia,
+      local: modelo.endsWith("-kaelthor") ? "kaelthor" : modelo.endsWith("-aetheris") ? "aetheris" : modelo.endsWith("-valdrak") ? "valdrak" : null,
     })),
   ...CATEGORIAS.flatMap((c) =>
     (c.slots ?? []).flatMap((slot) =>
@@ -108,8 +109,9 @@ function estoque(p) {
     p.estoque - (s.comercio?.dia === dia() ? (s.comercio.itens[p.id] ?? 0) : 0)
   );
 }
+const vendidaAqui = (p) => !p.local || p.local === runtime.local;
 function podeComprar(p) {
-  return s.ouro >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
+  return vendidaAqui(p) && s.ouro >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
 }
 function negociar() {
   if (selecao.tipo === "venda") {
@@ -195,7 +197,7 @@ export function telaLoja(d) {
       ? "Somente disponíveis"
       : "Todo o catálogo";
     const vender = categoria === "venda";
-    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria);
+    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && vendidaAqui(p));
     for (const item of lista) {
       const disponivel = vender ? vendavel(item) : podeComprar(item);
       if (

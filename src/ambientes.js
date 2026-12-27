@@ -1,3 +1,4 @@
+import { REFUGIOS, ILHAS, CAVERNAS } from "./primordiais-mapas.js";
 import { campoPorArte } from "./territorios.js";
 import { ctx } from "./canvas.js";
 import { runtime } from "./runtime.js";
@@ -168,7 +169,7 @@ export async function ativarAmbiente(chave) {
 
 function malha() {
   if (runtime.local === "cidade") return malhas.cidade;
-  return malhas[runtime.arteCampo] ?? campoPorArte(runtime.arteCampo);
+  return malhas[runtime.arteCampo] ?? REFUGIOS[runtime.arteCampo] ?? ILHAS[runtime.arteCampo] ?? CAVERNAS[runtime.arteCampo] ?? campoPorArte(runtime.arteCampo);
 }
 
 function dentro([x1, y1, x2, y2], x, y) {

@@ -1,3 +1,4 @@
+import { encerrarMar } from "./primordiais.js";
 import { perderOcorrencia } from "./system-missions.js";
 import { recolherSaqueFinal } from "./economy.js";
 import { concluirCapitulo, observarRetorno } from "./system-journey.js";
@@ -140,7 +141,8 @@ async function entrar(r, tipo = "comum") {
   return true;
 }
 
-function fim(t) {
+function fim(t, destino = "cidade") {
+  if (runtime.viagem) return encerrarMar("abandono");
   const portal = runtime.portalAtual;
   perderOcorrencia();
   if (runtime.provaAtiva) resolverProva(false);
@@ -149,12 +151,13 @@ function fim(t) {
   if (runtime.incursaoAtiva) finalizarIncursao(false);
   chat("sis", "Sistema", t);
   runtime.ativo = false;
-  runtime.local = "cidade";
+  runtime.local = destino;
+  runtime.arteCampo = destino;
   runtime.criptaNova = false;
   runtime.exploracao = null;
   runtime.treino = null;
   runtime.aba = "";
-  void ativarAmbiente("cidade").catch(console.error);
+  void ativarAmbiente(destino).catch(console.error);
   runtime.portalAtual = null;
   transicaoPortal(false, portal?.rank, portal?.tipo);
   runtime.ms = [];
@@ -163,6 +166,7 @@ function fim(t) {
   runtime.teclas = {};
   runtime.alvo = null;
   novo();
+  if (destino === "valdrak") runtime.h.y = 711;
   salvar();
   menu();
 }

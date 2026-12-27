@@ -159,6 +159,27 @@ export const PECAS = {
   },
 };
 
+// Os despojos marítimos preservam slots, tiers e aprimoramento do arsenal.
+const TESOUROS = [
+  ["lamina-nharok", "Lâmina das Três Vozes", "arma", "montante", "voz", 3, 0.24, "Nharok"],
+  ["arco-nharok", "Arco das Raízes Cantantes", "arma", "arco", "raizes", 3, 0.21, "Nharok"],
+  ["peito-nharok", "Couraça do Colosso Verde", "peito", null, "peito-colosso", 2, 0.28, "Nharok"],
+  ["machado-vortharys", "Mandíbula de Vorthar", "arma", "machado", "mandibula", 4, 0.18, "Vortharys"],
+  ["cajado-vortharys", "Cetro da Caldeira", "arma", "cajado", "caldeira", 4, 0.18, "Vortharys"],
+  ["escudo-vortharys", "Égide da Lava Fria", "escudo", null, "egide", 4, 0.23, "Vortharys"],
+  ["elmo-vortharys", "Máscara da Coroa Fendida", "elmo", null, "elmo-coroa", 4, 0.20, "Vortharys"],
+];
+for (const [id, nome, slot, tipo, desenho, t, chance, lugar] of TESOUROS)
+  PECAS[id] = { nome, slot, tipo, desenho, t, chance, exclusivoNaval: true, origem: `Convocação de ${lugar}` };
+
+Object.assign(PECAS, {
+  "peito-kaelthor": { nome: "Couraça de placas da Legião", slot: "peito", desenho: "peito-legiao", t: 2, preco: 420, origem: "Legião de Kaelthor" },
+  "machado-kaelthor": { nome: "Machado das Escarpas", slot: "arma", tipo: "machado", desenho: "escarpa", t: 2, preco: 390, origem: "Legião de Kaelthor" },
+  "adaga-kaelthor": { nome: "Ferrão da Sentinela", slot: "arma", tipo: "adaga", desenho: "ferrao", t: 2, preco: 330, origem: "Legião de Kaelthor" },
+  "cajado-aetheris": { nome: "Órbita de Halita", slot: "arma", tipo: "cajado", desenho: "halita", t: 2, preco: 380, origem: "Observatório de Aetheris" },
+  "capa-valdrak": { nome: "Manto da Última Lanterna", slot: "capa", desenho: "capa-lanterna", t: 2, preco: 355, origem: "Mercado de Valdrak" },
+});
+
 export const CONJUNTOS = {
   guerreiro: {
     nome: "Estandarte Partido",
@@ -236,6 +257,7 @@ export const AMOSTRAS_LEGADAS = {
   cajado: "prisma",
   maça: "martelo",
   machado: "talhador",
+  maça: "martelo",
   lança: "vigia",
   montante: "juramento",
 };

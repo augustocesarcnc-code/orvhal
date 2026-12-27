@@ -1,3 +1,5 @@
+import { objetivoMar, acaoMar } from "./primordiais.js";
+import { REFUGIOS, ILHAS, CAVERNAS } from "./primordiais-mapas.js";
 import { iconeCombate } from "./combat-art.js";
 import { PROVAS } from "./system-trials.js";
 import { acaoCripta, salasAtuais } from "./roteiro.js";
@@ -94,7 +96,7 @@ export function atualizarHUD() {
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
   const prova = runtime.provaAtiva;
-  const local = prova
+  const local = (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
     ? PROVAS[prova.tipo].nome
     : runtime.treino
       ? "Salão de Treinamento"
@@ -110,8 +112,8 @@ export function atualizarHUD() {
               ? TEMAS[fenda][0]
               : runtime.local === "associacao"
                 ? "Associação dos Caçadores"
-                : "Veyr";
-  const detalhe =
+                : "Veyr");
+  const detalhe = objetivoMar() ?? (
     prova?.tipo === "vigilia" && !runtime.saidaCripta
       ? prova.restante > 0
         ? `Sobreviva por ${Math.ceil(prova.restante)} s · ${runtime.ms.length} inimigos`
@@ -144,7 +146,7 @@ export function atualizarHUD() {
                         : "Campanha · Encontre Maelis na Associação"
                       : s.sistema.capitulo === 1
                         ? "Campanha · Enfrente o guardião da Cripta"
-                        : "Centro dos caçadores";
+                        : "Centro dos caçadores");
   const chave = local + detalhe;
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;
@@ -170,6 +172,7 @@ export function atualizarHUD() {
   }
   if (chefe && vidaChefe) vidaChefe(chefe.vida, chefe.max);
   const acao =
+    acaoMar() ??
     acaoExpedicao() ??
     acaoCripta() ??
     (npc
