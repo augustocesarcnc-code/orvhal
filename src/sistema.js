@@ -42,7 +42,12 @@ export function atualizarSistema(dt) {
           ? "manifestacao"
           : "notificacao",
     );
+    if (tipo === "extraordinario" && runtime.aba) {
+      area.hidden = true;
+      continue;
+    }
     if (atual[tipo]) {
+      area.hidden = false;
       atual[tipo].tempo -= dt;
       if (atual[tipo].tempo > 0) continue;
       atual[tipo] = null;

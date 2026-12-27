@@ -574,3 +574,7 @@ A abertura jogável se passa em Veyr. O registro com Seren leva à primeira Fend
 - Ecos determinam a ressonância. Sigilos financiam permutas. O inventário dimensional guarda chaves e fragmentos de memória. Títulos equipados concedem bônus de ataque ou defesa. A cada dez usos válidos, a habilidade evolui separadamente dos pontos manuais e da proficiência de arma.
 - A Fenda dupla reutiliza dois mapas aprovados e carrega a vida restante entre as câmaras. A Vigília usa ondas de inimigos na Cripta e exige a saída pelo portal. A prova de classe muda a classe ao ser concluída e desequipa peças incompatíveis, que voltam a ficar disponíveis na mochila. Abandono, prazo ou recarga de página encerram a tentativa ativa. A penalidade da Vigília e da prova de classe é limitada a dois sigilos. A chave da primeira Fenda dupla é devolvida após tentativa interrompida.
 - A partir da descoberta e durante a avaliação, a Central apresenta a Fenda como de classificação desconhecida. O laudo revela o conteúdo antes da mobilização. A passagem oculta do Bosque, o mandato de guilda, as fases instáveis e as rupturas continuam vinculados às rotas existentes.
+
+### Auditoria da primeira implementação
+
+A [auditoria de Orvhal 0.4](AUDITORIA-0.4.md) registra a jornada de uma personagem criada do zero até o epílogo, as correções de entrada, saque e patrulhas, e as prioridades para as próximas versões.
