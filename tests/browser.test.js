@@ -1568,3 +1568,56 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
   await page.keyboard.up("Shift");
   assert.deepEqual([andando, correndo], [3, 5]);
 });
+
+test("costas e diagonais traseiras encobrem armas e escudos com o corpo", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Íria", classe: "arqueiro", criado: 1 },
+  });
+  const vistas = await page.evaluate(async () => {
+    const { ctx } = await import("/src/canvas.js");
+    const { boneco } = await import("/src/animation.js");
+    ctx.save();
+    ctx.resetTransform();
+    const render = (ang, equipamento) => {
+      ctx.clearRect(0, 0, 100, 100);
+      boneco({ x: 50, y: 68, ang, anda: 0.3 }, [
+        "corpo",
+        "calca",
+        "camisa",
+        "cabeca",
+        "cab0",
+        ...equipamento,
+      ]);
+      return ctx.getImageData(0, 0, 100, 100).data;
+    };
+    const resultados = [-3, -2, -1, 2].map((direcao) => {
+      const ang = (direcao * Math.PI) / 4;
+      const corpo = render(ang, []);
+      return ["@silvestre", "@espada", "@escudo"].map((peca) => {
+        const equipado = render(ang, [peca]);
+        let sobreCorpo = 0;
+        let foraCorpo = 0;
+        for (let i = 0; i < corpo.length; i += 4) {
+          if (corpo[i + 3] === 0 && equipado[i + 3] === 255) foraCorpo++;
+          if (
+            corpo[i + 3] === 255 &&
+            (corpo[i] !== equipado[i] ||
+              corpo[i + 1] !== equipado[i + 1] ||
+              corpo[i + 2] !== equipado[i + 2])
+          ) sobreCorpo++;
+        }
+        return { sobreCorpo, foraCorpo };
+      });
+    });
+    ctx.restore();
+    return resultados;
+  });
+  for (const vista of vistas.slice(0, 3)) {
+    for (const { sobreCorpo, foraCorpo } of vista) {
+      assert.equal(sobreCorpo, 0);
+      assert.ok(foraCorpo > 0);
+    }
+  }
+  for (const { sobreCorpo } of vistas[3]) assert.ok(sobreCorpo > 0);
+});

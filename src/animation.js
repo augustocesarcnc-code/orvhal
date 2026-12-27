@@ -1,4 +1,4 @@
-import { folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
+import { camadaNaMao, folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
 import { ctx } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -98,7 +98,12 @@ function boneco(o, partes, utensilio) {
       Math.sin((Math.PI * acao.decorrido) / dur) * (acao.perfil.empuxo ?? 2);
     ctx.translate(Math.cos(o.ang) * empuxo, Math.sin(o.ang) * empuxo * 0.6);
   }
-  for (const p of partes) {
+  // De costas, o corpo encobre o que está nas mãos, inclusive nas diagonais.
+  const camadas =
+    lin === 0
+      ? [...partes.filter(camadaNaMao), ...partes.filter((p) => !camadaNaMao(p))]
+      : partes;
+  for (const p of camadas) {
     const u = o === runtime.h && runtime.brilhos[p];
     ctx.shadowColor = u && s.cfg.brilho ? u[0] : "transparent";
     ctx.shadowBlur = u

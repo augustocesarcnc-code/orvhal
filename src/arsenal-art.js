@@ -824,6 +824,10 @@ export const desenhoItem = (i) =>
   DESENHOS_LEGADOS[i?.slot];
 export const camadaArsenal = (desenho, mao = "") =>
   "@" + desenho + (mao ? ":" + mao : "");
+const desenhoNoCorpo = (id) =>
+  id === "aljava" || id.startsWith("peito-") || id.startsWith("elmo-");
+export const camadaNaMao = (camada) =>
+  camada.startsWith("@") && !desenhoNoCorpo(camada.slice(1));
 
 export function folhaArsenal(camada, pose) {
   const chave = camada + ":" + pose;
@@ -834,8 +838,7 @@ export function folhaArsenal(camada, pose) {
   c.width = MEDIDA_PECA * n;
   c.height = MEDIDA_PECA * 4;
   const x = c.getContext("2d");
-  const roupa =
-    id === "aljava" || id.startsWith("peito-") || id.startsWith("elmo-");
+  const roupa = desenhoNoCorpo(id);
   for (let lin = 0; lin < 4; lin++)
     for (let col = 0; col < n; col++) {
       x.save();
