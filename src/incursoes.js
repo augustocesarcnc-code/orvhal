@@ -7,7 +7,7 @@ import { aberta, meuRank } from "./progression.js";
 import { el, bt } from "./dom.js";
 import { menu } from "./interface.js";
 import { avisar } from "./sistema.js";
-import { aliados } from "./party.js";
+import { aliados, EQUIPE_NPC } from "./party.js";
 import { ativarAmbiente } from "./ambientes.js";
 import { novo } from "./player.js";
 import { alterarMaterial } from "./materiais.js";
@@ -43,14 +43,8 @@ const DURACAO = {
   instavel: 22,
   concluida: 38,
 };
-const MAGOS = {
-  Maelis: "Mago",
-  Kael: "Tanque",
-  Rovan: "Arqueiro",
-  Élia: "Curandeiro",
-  Sira: "Arqueiro",
-  Neral: "Guerreiro",
-};
+const papel = (nome) =>
+  EQUIPE_NPC[nome] ?? { Sira: "Arqueiro", Neral: "Guerreiro" }[nome];
 let decorrido = 0,
   ciclo = 0;
 export const eventoAtual = () => s.incursao ?? null;
@@ -89,7 +83,7 @@ function transitar(fase) {
 function comporEquipe() {
   const montada = aliados
     .map((a) => a.n)
-    .filter((nome) => Object.hasOwn(MAGOS, nome));
+    .filter((nome) => Boolean(papel(nome)));
   if (montada.length) return montada.slice(0, 4);
   const risco = eventoAtual().indice;
   return s.classe === "clerigo"
@@ -186,7 +180,7 @@ function convocar() {
       dor: 0,
       cd: 0,
       assist: 5,
-      funcao: MAGOS[n],
+      funcao: papel(n),
     });
   runtime.incursaoAtiva = { id: e.id, antigos, restante: 360 };
   transitar("andamento");
@@ -355,7 +349,7 @@ export function quadroIncursao(pai) {
           : "Convocação individual",
       q,
     );
-    for (const n of e.cacadores) el("p", `${n} · ${MAGOS[n]} · NPC`, q);
+    for (const n of e.cacadores) el("p", `${n} · ${papel(n)} · NPC`, q);
     bt("Desistir da fila", sairDaFila, q);
   }
   if (e.fase === "formada")

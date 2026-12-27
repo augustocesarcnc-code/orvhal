@@ -1,3 +1,4 @@
+import { EQUIPE_NPC } from "./party.js";
 import { s } from "./save.js";
 import { REGIOES } from "./expedicoes.js";
 import { RK } from "./dungeons.js";
@@ -10,14 +11,8 @@ import { ganhar, val } from "./items.js";
 import { alterarMaterial } from "./materiais.js";
 import { avisar } from "./sistema.js";
 import { temLicenca } from "./association.js";
-import { dia } from "./quests.js";
+import { acompanharPatrulha, dia } from "./quests.js";
 
-export const EQUIPE_NPC = {
-  Kael: "Tanque",
-  Maelis: "Mago",
-  Rovan: "Arqueiro",
-  Élia: "Curandeiro",
-};
 const TAREFAS = [
   ["Reconhecimento", "Arqueiro", 0, null],
   ["Proteção territorial", "Tanque", 0, null],
@@ -38,7 +33,7 @@ function botoesOperacao(pai, reg, tipo) {
   const [nome, especialidade, risco, credencial] = tipo;
   const classe = CLASSES[s.classe]?.[0];
   const papeis = new Set([...selecionados].map((n) => EQUIPE_NPC[n]));
-  papeis.add(classe);
+  if (classe) papeis.add(classe);
   const equipamento = Object.keys(s.eq)
     .map(usa)
     .filter(Boolean)
@@ -118,17 +113,10 @@ export function telaOperacoes(pai, legado) {
   } else if (ativa) {
     const { plano, fim, i } = ativa;
     const x = EXPS[i];
-    const falta = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
     el("h3", `${plano.nome} · ${REGIOES[i].nome}`, pai);
     el("p", plano.equipe.join(" · NPC / ") + " · NPC", pai);
-    el(
-      "p",
-      falta
-        ? `Retorno em ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, "0")}`
-        : "Equipe de volta a Veyr",
-      pai,
-    );
-    bt(
+    const tempo = el("p", "", pai);
+    const premio = bt(
       "Arquivar relatório e receber recompensas",
       () => {
         if (s.exp !== ativa || Date.now() < fim) return;
@@ -162,8 +150,14 @@ export function telaOperacoes(pai, legado) {
         feito();
       },
       pai,
-      falta > 0,
-    ).className = "primario";
+    );
+    premio.className = "primario";
+    acompanharPatrulha(fim, (falta) => {
+      tempo.textContent = falta
+        ? `Retorno em ${falta}`
+        : "Equipe de volta a Veyr";
+      premio.disabled = Boolean(falta);
+    });
   } else {
     const grade = el("div", "", pai);
     grade.className = "atlas-layout";

@@ -16,14 +16,12 @@ import { sfx } from "./audio.js";
 import { texto, faiscas } from "./effects.js";
 import { chat } from "./party.js";
 function soltar(m) {
-  const add = (tipo, v) =>
-    runtime.drops.push({
-      x: Math.max(30, Math.min(1170, m.x + Math.random() * 50 - 25)),
-      y: Math.max(130, Math.min(775, m.y + Math.random() * 30 - 15)),
-      tipo,
-      v,
-      t: 0,
-    });
+  const add = (tipo, v) => {
+    const x = Math.max(30, Math.min(1170, m.x + Math.random() * 50 - 25));
+    const y = Math.max(130, Math.min(775, m.y + Math.random() * 30 - 15));
+    const pos = pisoLivre(x, y) ? { x, y } : { x: m.x, y: m.y };
+    runtime.drops.push({ ...pos, tipo, v, t: 0 });
+  };
   add(
     "ouro",
     Math.round((m.chefe ? 40 : 4) * MULT[fenda] * (1 + bonusG("laminas"))),
@@ -56,7 +54,7 @@ export function alcancavel(d) {
   const dx = d.x - runtime.h.x,
     dy = d.y - runtime.h.y;
   const distancia = Math.hypot(dx, dy);
-  if (distancia > 170) return false;
+  if (distancia > 170 || !pisoLivre(d.x, d.y)) return false;
   for (let p = 12; p < distancia; p += 12) {
     if (
       !pisoLivre(
@@ -110,5 +108,8 @@ function coletar(dt) {
     )
       recolherDrop(d, true);
   }
+}
+export function recolherSaqueFinal() {
+  for (const d of [...runtime.drops]) recolherDrop(d, true);
 }
 export { soltar, coletar };

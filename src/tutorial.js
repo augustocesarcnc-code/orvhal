@@ -3,11 +3,23 @@ import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
 
 const PASSOS = [
-  ["Ande com WASD, as setas ou arrastando o dedo. Segure Shift para correr.", () => runtime.h.anda > 0.6],
-  ["Abra a Mochila no menu (tecla M) para ver seus itens.", () => runtime.aba === "inv"],
-  ["Feche a janela e abra Fendas.", () => runtime.aba === "portal"],
+  [
+    "Ande com WASD, as setas ou arrastando o dedo. Segure Shift para correr.",
+    () => runtime.h.anda > 0.6,
+  ],
+  [
+    "Abra a Mochila (M) para ver seus itens. Escolha sua classe inicial grátis em Status.",
+    () => runtime.aba === "inv",
+  ],
+  [
+    "Abra Fendas ou siga a Campanha para se registrar com Seren antes da Cripta.",
+    () => runtime.aba === "portal",
+  ],
   ["Entre na Fenda E, a Cripta.", () => runtime.ativo],
-  ["Ataque com 1 ou Espaço. Passe por cima do que cair para pegar.", () => runtime.ativo && runtime.h.golpe > 0],
+  [
+    "Ataque com 1 ou Espaço. Use 9 para beber poção e Tab para identificar saque próximo.",
+    () => runtime.ativo && runtime.h.golpe > 0,
+  ],
 ];
 
 let caixa, texto;

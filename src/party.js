@@ -25,6 +25,13 @@ const ALIADOS = {
   Élia: ["camisa", "cab2|#c6e1ee"],
 };
 
+export const EQUIPE_NPC = {
+  Kael: "Tanque",
+  Maelis: "Mago",
+  Rovan: "Arqueiro",
+  Élia: "Curandeiro",
+};
+
 const sorte = (l) => l[Math.floor(Math.random() * l.length)];
 
 function chat(k, quem, txt) {
@@ -122,6 +129,8 @@ function convidar(n) {
   } else if (aliados.length < 4) {
     aliados.push({
       n,
+      funcao: EQUIPE_NPC[n],
+      assist: 5,
       x: runtime.h.x + 40,
       y: runtime.h.y + 30,
       ang: 1.57,

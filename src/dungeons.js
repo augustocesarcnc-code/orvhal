@@ -1,3 +1,4 @@
+import { recolherSaqueFinal } from "./economy.js";
 import { concluirCapitulo } from "./system-journey.js";
 import { atravessarProva, resolverProva } from "./system-trials.js";
 import { avisar } from "./sistema.js";
@@ -160,12 +161,13 @@ function fim(t) {
 }
 
 export function concluirFenda() {
+  if (runtime.carregando) return;
+  recolherSaqueFinal();
   if (runtime.provaAtiva) return atravessarProva();
   concluirCapitulo();
   dia().fendas++;
   s.tot.f++;
-  if (aliados.length || runtime.incursaoAtiva)
-    s.fendasEmGrupo = (s.fendasEmGrupo ?? 0) + 1;
+  if (aliados.length) s.fendasEmGrupo = (s.fendasEmGrupo ?? 0) + 1;
   s.tot.por[fenda] = (s.tot.por[fenda] || 0) + 1;
   checarRank();
   if (runtime.mandatoGuilda && fenda === 5 && aliados.length) {

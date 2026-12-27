@@ -2,9 +2,8 @@ import { telaOperacoes } from "./operations.js";
 import { ganharXP } from "./progression.js";
 import { EXPS } from "./catalogs.js";
 import { s } from "./save.js";
-import { runtime } from "./runtime.js";
 import { el, bt } from "./dom.js";
-import { feito, menu } from "./interface.js";
+import { feito } from "./interface.js";
 function dia() {
   const d = new Date().toDateString();
   if (!s.diaria || s.diaria.dia !== d)
@@ -13,7 +12,7 @@ function dia() {
 }
 
 const QUESTS = [
-  ["mortes", "Derrote 15 esqueletos", 15],
+  ["mortes", "Derrote 15 inimigos em Fendas", 15],
   ["fendas", "Feche 1 fenda", 1],
   ["exp", "Conclua 1 expedição", 1],
 ];
@@ -40,13 +39,11 @@ function abaExp(d) {
 
 function patrulhaLegada(d) {
   const e = s.exp;
-  const x = EXPS[e.i],
-    falta = Math.ceil((e.fim - Date.now()) / 1000);
-  bt(
-    falta > 0
-      ? `${x[0]}: volta em ${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, "0")}`
-      : `Receber recompensa: ${x[0]}`,
+  const x = EXPS[e.i];
+  const premio = bt(
+    `Receber recompensa: ${x[0]}`,
     () => {
+      if (s.exp !== e || Date.now() < e.fim) return;
       s.ouro += x[2];
       ganharXP(x[3]);
       dia().exp++;
@@ -54,18 +51,29 @@ function patrulhaLegada(d) {
       feito();
     },
     d,
-    falta > 0,
   );
+  acompanharPatrulha(e.fim, (falta) => {
+    premio.disabled = Boolean(falta);
+    premio.textContent = falta
+      ? `${x[0]}: volta em ${falta}`
+      : `Receber recompensa: ${x[0]}`;
+  });
 }
 
-setInterval(() => {
-  if (
-    !runtime.ativo &&
-    ["exp", "patrulha"].includes(runtime.aba) &&
-    document.activeElement?.tagName !== "SELECT" &&
-    s.exp &&
-    Date.now() < s.exp.fim + 1500
-  )
-    menu();
-}, 1000);
+let relogio;
+export function acompanharPatrulha(fim, atualizar) {
+  const painel = document.querySelector(".painel-corpo");
+  clearTimeout(relogio);
+  function passo() {
+    if (!painel?.isConnected) return;
+    const segundos = Math.max(0, Math.ceil((fim - Date.now()) / 1000));
+    atualizar(
+      segundos
+        ? `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`
+        : "",
+    );
+    if (segundos) relogio = setTimeout(passo, 1000);
+  }
+  passo();
+}
 export { dia, abaQuests, abaExp };

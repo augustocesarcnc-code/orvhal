@@ -43,7 +43,7 @@ export function avancarCripta() {
   if (sala && pertoDo(sala, 97) && runtime.h.y <= sala.entrada) {
     chamar();
     runtime.faixa = { txt: sala.nome, t: 2 };
-  } else if (runtime.onda === 4 && !runtime.drops.length) {
+  } else if (runtime.onda === 4) {
     runtime.saidaCripta = true;
     runtime.faixa = {
       txt: "Guardião derrotado · portal de saída aberto",

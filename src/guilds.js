@@ -1,9 +1,8 @@
-import { aliados } from "./party.js";
+import { aliados, EQUIPE_NPC } from "./party.js";
 import { reputacao, nomeGuilda, temLicenca } from "./association.js";
 import { meuRank } from "./progression.js";
 import { runtime } from "./runtime.js";
 import { avisar } from "./sistema.js";
-import { EQUIPE_NPC } from "./operations.js";
 import { RK, entrar } from "./dungeons.js";
 import { GUILDAS } from "./catalogs.js";
 import { s } from "./save.js";

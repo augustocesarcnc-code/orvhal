@@ -1162,3 +1162,24 @@ test("0.4 remunera a Vigília e conclui a mudança de classe pelo portal", async
   assert.equal(salvo.bag[0].up, 9);
   assert.equal(salvo.rankOficial, 1);
 });
+
+test("saída da Cripta abre após o guardião e recolhe o saque restante ao atravessar", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Rui", lv: 6, ouro: 30 },
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { saidaAtual } = await import("/src/roteiro.js");
+    runtime.onda = 4;
+    runtime.drops = [{ x: 600, y: 600, tipo: "ouro", v: 12, t: 0 }];
+    Object.assign(runtime.h, saidaAtual());
+    window.avancarFrames(2);
+  });
+  await botao(page, "E · Atravessar portal de saída").click();
+  assert.equal((await ficha(page)).ouro, 42);
+  assert.equal((await ficha(page)).tot.f, 1);
+});

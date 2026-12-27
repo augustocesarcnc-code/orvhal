@@ -130,7 +130,13 @@ export function atualizarHUD() {
                     : `Onda ${Math.min(runtime.onda, 3)} de 3`
                   : npc
                     ? `E · Falar com ${npc.n}`
-                    : "Centro dos caçadores";
+                    : s.sistema.capitulo === 0
+                      ? runtime.local === "associacao"
+                        ? "Campanha · Emita sua licença com Seren"
+                        : "Campanha · Encontre Maelis na Associação"
+                      : s.sistema.capitulo === 1
+                        ? "Campanha · Enfrente o guardião da Cripta"
+                        : "Centro dos caçadores";
   const chave = local + detalhe;
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;

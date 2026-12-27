@@ -2,7 +2,7 @@ import { eventoAtual } from "./incursoes.js";
 import { s } from "./save.js";
 import { el, bt } from "./dom.js";
 import { runtime } from "./runtime.js";
-import { feito, menu } from "./interface.js";
+import { abrir, feito, menu } from "./interface.js";
 import { CLASSES } from "./catalogs.js";
 import { CAPITULOS, grauPratica, premiarSistema } from "./system-journey.js";
 import { iniciarProva, PROVAS } from "./system-trials.js";
@@ -36,6 +36,14 @@ function jornada(pai) {
   const atual = CAPITULOS[progresso];
   const area = secao(pai, "CAMPANHA PRINCIPAL", atual.nome, atual.texto);
   el("p", atual.objetivo, area).className = "intervalo-objetivo";
+  if (progresso === 0) {
+    el(
+      "p",
+      "Em Veyr, procure Maelis junto à placa da Associação, a oeste do portal. Entre e fale com Seren no balcão à esquerda.",
+      area,
+    );
+    if (!s.classe) bt("Escolher classe inicial", () => abrir("status"), area);
+  }
   if (progresso === 3)
     bt(
       "Ver provas do Sistema",
