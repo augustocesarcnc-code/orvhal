@@ -143,7 +143,8 @@ async function entrarTreino() {
     drops: [],
   });
   novaSessao();
-  transicaoPortal(true);
+  runtime.portalAtual = { rank: 0, tipo: "treino" };
+  transicaoPortal(true, 0, "treino");
   menu();
 }
 

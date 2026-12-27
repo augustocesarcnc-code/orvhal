@@ -1,4 +1,4 @@
-import { pintarArteCombate } from "./combat-art.js";
+import { pintarArteCombate, pintarClimax, pintarPreparacao, pintarProtecao } from "./combat-art.js";
 import { desenhoItem, camadaArsenal } from "./arsenal-art.js";
 import { desenharDrop } from "./drops.js";
 import { pintarAlvo } from "./treinamento.js";
@@ -9,7 +9,8 @@ import {
   pintarPlanta,
   luzesDoMapa,
 } from "./ambientes.js";
-import { pintarPortal } from "./portais.js";
+import { pintarPortal, pintarTravessia } from "./portais.js";
+import { eventoAtual } from "./incursoes.js";
 import { pintarExploracao, pintarNevoa } from "./expedicoes.js";
 import { pontosCripta, bauAtual, saidaAtual } from "./roteiro.js";
 import { ctx, brilho, forma } from "./canvas.js";
@@ -23,6 +24,27 @@ import { meuRank, CORR } from "./progression.js";
 import { aliados } from "./party.js";
 import { VW, VH, W, H, fundo, cam, MATIZ } from "./maps.js";
 import { boneco } from "./animation.js";
+import { movimentoReduzido } from "./vfx-textures.js";
+
+let escalaRaster = 2;
+let quadrosMedidos = 0;
+let intervaloTotal = 0;
+
+export function ajustarResolucao(intervalo) {
+  if (escalaRaster <= 1 || intervalo <= 0 || intervalo > 250 || document.hidden)
+    return;
+  quadrosMedidos++;
+  intervaloTotal += intervalo;
+  if (quadrosMedidos < 45) return;
+  if (intervaloTotal / quadrosMedidos > 28) {
+    // A câmera e os comandos continuam no mesmo espaço lógico de 720 × 480.
+    escalaRaster -= 0.5;
+    ctx.canvas.width = VW * escalaRaster;
+    ctx.canvas.height = VH * escalaRaster;
+  }
+  quadrosMedidos = 0;
+  intervaloTotal = 0;
+}
 function barra(x, y, w, f, c) {
   ctx.fillStyle = "#000c";
   ctx.fillRect(x - 1, y - 1, w + 2, 6);
@@ -45,12 +67,12 @@ function inimigo(o) {
 
 function desenhar(t) {
   const C = cam();
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.setTransform(escalaRaster, 0, 0, escalaRaster, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.save();
   ctx.scale(C.zoom, C.zoom);
   ctx.translate(-Math.round(C.x), -Math.round(C.y));
-  if (runtime.tremor > 0 && s.cfg.tremor)
+  if (runtime.tremor > 0 && s.cfg.tremor && !movimentoReduzido.matches)
     ctx.translate(Math.random() * 6 - 3, Math.random() * 6 - 3);
   const arte = pintarAmbiente();
   if (!arte) {
@@ -65,7 +87,14 @@ function desenhar(t) {
   if (arte) {
     for (const [x, y, raio = 45, cor = "#f4a35429"] of luzesDoMapa())
       brilho(ctx, x, y, raio + Math.sin(t / 240 + x) * 3, cor);
-    if (runtime.local === "cidade") pintarPortal(600, 248, 1.42, meuRank(), t);
+    if (runtime.local === "cidade") {
+      const sinal = eventoAtual();
+      const fase = sinal?.fase;
+      const tipo = ["detectada", "avaliacao"].includes(fase) ? "desconhecida"
+        : fase === "instavel" ? "instavel" : fase === "ruptura" ? "ruptura" : "cidade";
+      pintarPortal(600, 248, 1.42, tipo === "cidade" ? meuRank() : sinal.indice, t, tipo);
+    }
+    if (runtime.defesaRuptura) pintarPortal(825, 568, 1.38, runtime.portalAtual?.rank, t, "ruptura");
     if (runtime.criptaNova && runtime.saidaCripta)
       pintarPortal(
         saidaAtual().x,
@@ -73,7 +102,7 @@ function desenhar(t) {
         0.75,
         fenda + 1,
         t,
-        Boolean(runtime.provaAtiva),
+        runtime.portalAtual?.tipo === "comum" ? "retorno" : runtime.portalAtual?.tipo ?? "retorno",
       );
   }
   if (runtime.local === "cidade") {
@@ -87,6 +116,7 @@ function desenhar(t) {
     ctx.fillText("ASSOCIAÇÃO", 275, 250);
   }
   if (runtime.exploracao) pintarExploracao(t);
+  pintarTravessia(t, VW, VH, true);
   if (runtime.criptaNova && runtime.onda >= 3 && !runtime.bauCripta)
     pintarBau(bauAtual().x, bauAtual().y, t);
   for (const ponto of pontosCripta())
@@ -122,6 +152,7 @@ function desenhar(t) {
     }
   }
   if (!areaCivil()) for (const d of runtime.drops) desenharDrop(d, t);
+  if (runtime.ativo) pintarPreparacao(ctx, runtime.h, true);
   const heroi = camadas(),
     companhia = aliados.map((a) => Object.assign(a, { aliado: 1 })),
     lista = areaCivil()
@@ -213,32 +244,8 @@ function desenhar(t) {
         brilho(ctx, o.x, o.y - 8, 26 * o.esc, "#bff4ffaa");
       }
     }
-    if (runtime.barreira > 0) {
-      ctx.strokeStyle = "#7fe8ff";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(runtime.h.x, runtime.h.y - 12, 30 + Math.sin(t / 120) * 2, 0, 7);
-      ctx.stroke();
-    }
-    if (runtime.h.golpe > 0.1)
-      for (const [w, c, r] of [
-        [9, corClasse() + "66", 34],
-        [3, "#fff", 36],
-        [1, corClasse(), 43],
-      ]) {
-        ctx.strokeStyle = c;
-        ctx.lineWidth = w;
-        const q = (0.42 - runtime.h.golpe) * 5;
-        ctx.beginPath();
-        ctx.arc(
-          runtime.h.x,
-          runtime.h.y - 10,
-          r,
-          runtime.h.ang - 1.3 + q * 0.4,
-          runtime.h.ang - 0.3 + q,
-        );
-        ctx.stroke();
-      }
+    pintarProtecao(ctx, runtime.h, t, runtime.barreira, runtime.furia, s.classe);
+    pintarPreparacao(ctx, runtime.h);
   }
   pintarArteCombate(
     ctx,
@@ -306,6 +313,8 @@ function desenhar(t) {
       2,
     );
   }
+  pintarTravessia(t, VW, VH);
+  pintarClimax(ctx, runtime.h, VW, VH);
   const janela = (x, y, w, a) => {
     ctx.fillStyle = "#080e21ed";
     ctx.fillRect(x, y, w, a);

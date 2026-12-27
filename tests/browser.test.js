@@ -1621,3 +1621,94 @@ test("costas e diagonais traseiras encobrem armas e escudos com o corpo", async 
   }
   for (const { sobreCorpo } of vistas[3]) assert.ok(sobreCorpo > 0);
 });
+
+test("Fenda dupla anima entrada e fechamento sem bloquear comandos", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Íria", classe: "mago", criado: 1, lv: 20 },
+  });
+  const passagem = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { entrar, fim } = await import("/src/dungeons.js");
+    const { naturezaPortal } = await import("/src/portal-art.js");
+    await entrar(0, "dupla");
+    window.avancarFrames(3);
+    const ativa = runtime.passagemVisual;
+    const antes = runtime.h.x;
+    runtime.teclas.d = true;
+    window.avancarFrames(5);
+    delete runtime.teclas.d;
+    const moveu = runtime.h.x > antes;
+    window.avancarFrames(35);
+    const concluiu = runtime.passagemVisual === null;
+    fim("Fim da prova de passagem");
+    const fechando = runtime.passagemVisual;
+    window.avancarFrames(40);
+    return {
+      abriu: Boolean(ativa?.entrando && ativa.inicio),
+      moveu,
+      concluiu,
+      fechamento: [fechando.entrando, fechando.tipo],
+      terminou: runtime.passagemVisual === null,
+      distintos: naturezaPortal(0, "dupla").borda !== naturezaPortal(0).borda,
+    };
+  });
+  assert.deepEqual(passagem, {
+    abriu: true,
+    moveu: true,
+    concluiu: true,
+    fechamento: [false, "dupla"],
+    terminou: true,
+    distintos: true,
+  });
+});
+
+test("o meteoro tem voo antes do impacto e a suprema reaproveita o relógio de contato", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Aren", classe: "mago", criado: 1, lv: 20, energia: 20 },
+  });
+  const etapas = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { entrar, criatura } = await import("/src/dungeons.js");
+    const { habilidade, suprema } = await import("/src/skills.js");
+    await entrar(0);
+    const alvo = criatura(630, 699, 1800, 0);
+    alvo.nasce = 0;
+    alvo.gelo = 90;
+    runtime.ms = [alvo];
+    habilidade(5);
+    const preparo = alvo.vida === 1800;
+    window.avancarFrames(12);
+    const voo = runtime.h.projeteis[0]?.tipo;
+    const vidaEmVoo = alvo.vida;
+    window.avancarFrames(22);
+    const impacto = runtime.h.arteCombate.some((a) => a.tipo === "meteoro");
+    const vidaAposQueda = alvo.vida;
+    suprema();
+    const abertura = runtime.h.cinemaCombate?.tipo;
+    const antesDaDescarga = alvo.vida;
+    window.avancarFrames(14);
+    const descarga = runtime.h.arteCombate.some((a) => a.tipo === "supMago");
+    return {
+      preparo,
+      voo,
+      vidaEmVoo,
+      impacto,
+      vidaAposQueda,
+      abertura,
+      antesDaDescarga,
+      descarga,
+      acabou: alvo.vida,
+    };
+  });
+  assert.equal(etapas.preparo, true);
+  assert.equal(etapas.voo, "meteoro");
+  assert.equal(etapas.vidaEmVoo, 1800);
+  assert.equal(etapas.impacto, true);
+  assert.ok(etapas.vidaAposQueda < etapas.vidaEmVoo);
+  assert.equal(etapas.abertura, "supMago");
+  assert.equal(etapas.antesDaDescarga, etapas.vidaAposQueda);
+  assert.equal(etapas.descarga, true);
+  assert.ok(etapas.acabou < etapas.antesDaDescarga);
+});

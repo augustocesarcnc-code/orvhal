@@ -883,49 +883,6 @@ progress::-moz-progress-bar {
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 4px;
 }
-#jogo.atravessa-fenda::before,
-#jogo.fecha-fenda::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at center,
-    #c9e6ff 0,
-    #524bac 35%,
-    #0a0b24 70%
-  );
-  animation: atravessar 0.65s ease-out both;
-  mix-blend-mode: screen;
-}
-#jogo.fecha-fenda::before {
-  animation-name: fechar-fenda;
-}
-@keyframes atravessar {
-  0% {
-    opacity: 0.25;
-    clip-path: inset(0 44%);
-  }
-  25% {
-    opacity: 0.88;
-    clip-path: inset(0);
-  }
-  100% {
-    opacity: 0;
-    clip-path: inset(0);
-  }
-}
-@keyframes fechar-fenda {
-  from {
-    opacity: 0.65;
-    clip-path: inset(0);
-  }
-  to {
-    opacity: 0;
-    clip-path: inset(0 50%);
-  }
-}
 #interagir {
   position: absolute;
   z-index: 2;

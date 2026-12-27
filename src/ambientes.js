@@ -194,11 +194,16 @@ export function moverNoPiso(entidade, dx, dy) {
   }
 }
 
-export function pintarAmbiente() {
+export function arteAmbienteAtual() {
   const chave = runtime.local === "cidade" ? "cidade" : runtime.arteCampo;
-  if (!imagemAtual || chave !== ambienteChave || !malha()) return false;
+  return imagemAtual && chave === ambienteChave && malha() ? imagemAtual : null;
+}
+
+export function pintarAmbiente() {
+  const imagem = arteAmbienteAtual();
+  if (!imagem) return false;
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(imagemAtual, 0, 0, W, H);
+  ctx.drawImage(imagem, 0, 0, W, H);
   ctx.imageSmoothingEnabled = false;
   return true;
 }

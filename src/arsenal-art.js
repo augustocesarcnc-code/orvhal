@@ -829,6 +829,29 @@ const desenhoNoCorpo = (id) =>
 export const camadaNaMao = (camada) =>
   camada.startsWith("@") && !desenhoNoCorpo(camada.slice(1));
 
+export function giroArsenal(lin, col, pose, arco) {
+  if (arco) return lin === 1 ? Math.PI : 0;
+  if (pose === "estocada") return [0, -Math.PI / 2, Math.PI, Math.PI / 2][lin];
+  if (pose === "conjuro")
+    return [0, -0.15, 0.15, 0.2][lin] + [0, 0.1, 0.23, 0.38, 0.22, 0][col];
+  return GIROS[lin][col];
+}
+
+export function pontaArsenal(lin, col, pose, id) {
+  const [x, y] = MAOS[lin][col];
+  const arco = id === "arco" || id === "silvestre";
+  const ponta = id
+    ? -(arco ? 20 : Math.min(...(PERFIS[id] ?? PERFIS.espada).map((p) => p[1])))
+    : 6;
+  const giro = giroArsenal(lin, col, pose, arco);
+  return {
+    x,
+    y,
+    pontaX: x + Math.sin(giro) * ponta,
+    pontaY: y - Math.cos(giro) * ponta,
+  };
+}
+
 export function folhaArsenal(camada, pose) {
   const chave = camada + ":" + pose;
   if (atlas.has(chave)) return atlas.get(chave);
@@ -908,13 +931,7 @@ export function folhaArsenal(camada, pose) {
           : MAOS_PASSO[lin][col][apoio ? 1 : 0];
         const eArco = id === "arco" || id === "silvestre";
         const puxada = pose === "disparo" ? [0, 0.35, 1, 1, 0.18, 0][col] : 0;
-        let giro = ataque ? GIROS[lin][col] : GIROS[lin][0];
-        if (pose === "estocada")
-          giro = [0, -Math.PI / 2, Math.PI, Math.PI / 2][lin];
-        if (pose === "conjuro")
-          giro =
-            [0, -0.15, 0.15, 0.2][lin] + [0, 0.1, 0.23, 0.38, 0.22, 0][col];
-        if (eArco) giro = lin === 1 ? Math.PI : 0;
+        let giro = giroArsenal(lin, ataque ? col : 0, pose, eArco);
         if (id === "escudo") giro = ataque ? (col < 4 ? -0.18 : 0.3) : -0.08;
         if (!ataque) giro += BALANCO_PASSO[col];
         x.translate(a, b);

@@ -11,3 +11,7 @@ O anexo não informa o mapeamento entre os PNGs exportados, seus arquivos de ori
 ## Amostra do Arsenal 0.4.2
 
 As novas formas de armas, escudo, vestimentas, ícones e efeitos foram desenhadas no código do Orvhal. Esta etapa reaproveita os PNGs LPC já creditados acima como base corporal e não adiciona arquivos de bibliotecas externas. A [auditoria do arsenal](../docs/ARSENAL-0.4.2.md) registra as referências públicas consultadas, o formato das folhas e as verificações pendentes de atribuição e compatibilidade.
+
+## Reconstrução dos efeitos 0.4.2
+
+As texturas procedurais, folhas de animação, silhuetas dos portais e efeitos sonoros são criações do Orvhal. O arquivo `efeitos/horizontes.webp` reúne recortes em miniatura dos dez mapas de Fenda, de Veyr, do Bosque Sombrio e do Salão de Treinamento. As imagens de origem já integram `mundo/` e estão descritas no [registro de arte ambiental](mundo/README.md). Os personagens permanecem sobre as folhas LPC creditadas acima. [Direção e implementação dos efeitos](../docs/EFEITOS-0.4.2.md)

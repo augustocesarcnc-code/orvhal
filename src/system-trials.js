@@ -85,7 +85,7 @@ export async function iniciarProva(tipo, alvo = "") {
   } else if (!sistema.chaves[tipo]) return false;
   if (tipo === "vigilia" && sistema.ecos < 15) return false;
 
-  if (!(await entrar(0))) return false;
+  if (!(await entrar(0, tipo))) return false;
   if (tipo !== "classe") sistema.chaves[tipo]--;
   sistema.prova = {
     tipo,
@@ -122,7 +122,7 @@ export function atravessarProva() {
   if (prova.tipo === "dupla" && prova.etapa === 1) {
     prova.trocando = true;
     const { vida, energia } = runtime.h;
-    void entrar(1).then((entrou) => {
+    void entrar(1, "dupla").then((entrou) => {
       prova.trocando = false;
       if (!entrou || runtime.provaAtiva !== prova) return;
       prova.etapa = 2;

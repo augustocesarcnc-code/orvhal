@@ -259,7 +259,8 @@ async function responder() {
       ]),
     ),
   });
-  transicaoPortal(true);
+  runtime.portalAtual = { rank: e.indice, tipo: "ruptura" };
+  transicaoPortal(true, e.indice, "ruptura");
   avisar("mundo", "Emergência · proteja o pátio de Veyr");
   menu();
 }

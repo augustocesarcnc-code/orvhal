@@ -282,7 +282,7 @@ function telaMandato(pai) {
       : "Iniciar incursão de guilda",
     async () => {
       if (!liberado() || runtime.carregando) return;
-      await entrar(5);
+      await entrar(5, "guilda");
       if (runtime.ativo) {
         runtime.mandatoGuilda = true;
         avisar("mundo", "Mandato de guilda ativo · Selo do Reino Perdido");

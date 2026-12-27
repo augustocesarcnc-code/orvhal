@@ -112,3 +112,40 @@ export function somNotificacao(cor, nivel) {
   if (nivel === "cinema")
     som(inicio * 0.5, 1.1, "triangle", v * 0.55, fim * 0.7);
 }
+
+// Camadas curtas de ruído filtrado, além do tom. A mesma envolvente serve
+// ao palco de testes e ao impacto real, respeitando o volume de efeitos.
+let amostraVFX;
+export function somVFX(tipo, nota, fase) {
+  if (!AC || !s.cfg.sfx) return;
+  if (!amostraVFX) {
+    amostraVFX = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const dados = amostraVFX.getChannelData(0);
+    let ruido = 74201;
+    for (let i = 0; i < dados.length; i++) {
+      ruido = (Math.imul(ruido, 1664525) + 1013904223) >>> 0;
+      dados[i] = ruido / 2147483648 - 1;
+    }
+  }
+  const portal = tipo === "travessia" || tipo === "fechamento";
+  const metal = ["corte", "eclipse", "estocada", "flecha", "ventania", "gelo"].includes(tipo);
+  const acerto = fase === "impacto";
+  const duracao = portal ? 0.62 : acerto ? 0.34 : 0.24;
+  const a = AC.currentTime;
+  const fonte = AC.createBufferSource(), faixa = AC.createBiquadFilter(), volume = AC.createGain();
+  fonte.buffer = amostraVFX;
+  faixa.type = "bandpass";
+  faixa.Q.value = metal ? 2.2 : 1.25;
+  faixa.frequency.setValueAtTime(acerto ? (metal ? 2400 : 750) : 125, a);
+  faixa.frequency.exponentialRampToValueAtTime(acerto ? 92 : 1800 + nota, a + duracao * 0.8);
+  volume.gain.setValueAtTime(0.001, a);
+  volume.gain.exponentialRampToValueAtTime(s.cfg.sfx * (portal ? 0.37 : acerto ? 0.33 : 0.14) + 0.001, a + (acerto ? 0.016 : 0.12));
+  volume.gain.exponentialRampToValueAtTime(0.001, a + duracao);
+  fonte.connect(faixa).connect(volume).connect(AC.destination);
+  fonte.start(a);
+  fonte.stop(a + duracao);
+  const desce = acerto && tipo !== "travessia";
+  som(nota * (desce ? 0.72 : 0.66), duracao, metal ? "triangle" : "sine", s.cfg.sfx * 0.68, nota * (desce ? 0.23 : 1.85));
+  if (portal || (acerto && !metal))
+    som(nota * 0.41, duracao * 0.94, "sine", s.cfg.sfx * 0.69, nota * 0.17);
+}

@@ -1,4 +1,5 @@
 import { camadaNaMao, folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
+import { direcaoSprite, gestoCombate } from "./combat-motion.js";
 import { ctx } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -84,19 +85,19 @@ function boneco(o, partes, utensilio) {
   ctx.restore();
   ctx.globalAlpha =
     alpha * (o.nasce > 0 ? 1 - o.nasce / 0.8 : o.dor > 0 ? 0.5 : 1);
-  const oito =
-      ((Math.round((o.ang ?? Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8,
-    lado = oito % 2 ? (oito === 1 || oito === 7 ? 1 : -1) : 0,
-    lin = [3, 2, 2, 2, 1, 0, 0, 0][oito];
+  const { lado, lin } = direcaoSprite(o.ang);
+  const gesto = bate && acao ? gestoCombate(o) : null;
   const resp =
     o.anda || bate ? 0 : Math.sin(performance.now() / 350 + o.x) * 0.8;
-  const etapa = bate && acao ? (acao.perfil.quadros?.[col] ?? col) : col;
+  const etapa = gesto?.col ?? col;
   const pose = bate ? (acao?.perfil.pose ?? "slash") : "walk";
   ctx.save();
-  if (bate && acao) {
-    const empuxo =
-      Math.sin((Math.PI * acao.decorrido) / dur) * (acao.perfil.empuxo ?? 2);
-    ctx.translate(Math.cos(o.ang) * empuxo, Math.sin(o.ang) * empuxo * 0.6);
+  if (gesto) {
+    const pe = o.y + 11 * e;
+    ctx.translate(o.x + gesto.dx, pe + gesto.dy);
+    ctx.rotate(gesto.rotacao);
+    ctx.scale(1, gesto.escalaY);
+    ctx.translate(-o.x, -pe);
   }
   // De costas, o corpo encobre o que está nas mãos, inclusive nas diagonais.
   const camadas =

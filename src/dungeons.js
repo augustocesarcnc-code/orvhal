@@ -84,7 +84,7 @@ const RK = ["E", "D", "C", "B", "A", "S", "SS", "SSS", "X", "Z"],
 
 let fenda = 0;
 
-async function entrar(r) {
+async function entrar(r, tipo = "comum") {
   if (runtime.carregando) return false;
   runtime.carregando = true;
   try {
@@ -134,12 +134,14 @@ async function entrar(r) {
     a.y = runtime.h.y + 30;
   });
   chat("sis", "Sistema", `Você entrou: ${TEMAS[r][0]} ${RK[r]}.`);
-  transicaoPortal(true);
+  runtime.portalAtual = { rank: r, tipo };
+  transicaoPortal(true, r, tipo);
   menu();
   return true;
 }
 
 function fim(t) {
+  const portal = runtime.portalAtual;
   perderOcorrencia();
   if (runtime.provaAtiva) resolverProva(false);
   runtime.mandatoGuilda = false;
@@ -153,7 +155,8 @@ function fim(t) {
   runtime.treino = null;
   runtime.aba = "";
   void ativarAmbiente("cidade").catch(console.error);
-  transicaoPortal(false);
+  runtime.portalAtual = null;
+  transicaoPortal(false, portal?.rank, portal?.tipo);
   runtime.ms = [];
   runtime.aviso = t;
   runtime.faixa = { txt: t, t: 3 };

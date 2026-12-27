@@ -1,3 +1,5 @@
+import { desenhoItem } from "./arsenal-art.js";
+import { somVFX } from "./audio.js";
 import { avisar } from "./sistema.js";
 import { menu } from "./interface.js";
 import { grauPratica, registrarPratica } from "./system-journey.js";
@@ -16,7 +18,7 @@ import {
 import { runtime } from "./runtime.js";
 import { grau } from "./progression.js";
 import { ferir } from "./combat.js";
-import { passivoArma } from "./equipment.js";
+import { passivoArma, usa } from "./equipment.js";
 import {
   MOVIMENTOS,
   animarCombate,
@@ -121,6 +123,12 @@ function gastarEnergia(n, silencioso = false) {
   return true;
 }
 
+const contexto = () => ({
+  classe: s.classe,
+  arma: desenhoItem(usa("arma")),
+  habilidade: true,
+});
+
 const vivos = () => runtime.ms.filter((m) => m.nasce <= 0 && m.vida > 0);
 const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aoRedor = (o, raio) => vivos().filter((m) => distancia(o, m) < raio);
@@ -147,10 +155,10 @@ function executar(n, h, v, alvo) {
       const dx = h.x - x,
         dy = h.y - y;
       efeitoCombate(
-        cls("assassino") ? "eclipse" : "estocada",
-        x,
-        y - 9,
-        Math.max(28, Math.hypot(dx, dy)),
+        cls("assassino") ? "avancoSombra" : "avanco",
+        x + dx * 0.5,
+        y + dy * 0.5 - 9,
+        Math.max(28, Math.hypot(dx, dy) * 0.68),
         h.ang,
         0.38,
       );
@@ -178,7 +186,7 @@ function executar(n, h, v, alvo) {
       break;
     case 3:
       runtime.furia = 8;
-      efeitoCombate("brasa", h.x, h.y - 11, 47, 0, 0.63);
+      efeitoCombate("furia", h.x, h.y - 11, 61, 0, 0.74);
       break;
     case 4:
       efeitoCombate("gelo", h.x, h.y - 7, 140, 0, 0.68);
@@ -195,7 +203,8 @@ function executar(n, h, v, alvo) {
         ponto,
         620,
         () => {
-          efeitoCombate("meteoro", ponto.x, ponto.y, 100, 0, 0.65);
+          efeitoCombate("meteoro", ponto.x, ponto.y, 100, 0, 0.81);
+          somVFX("meteoro", 118, "impacto");
           runtime.tremor = 0.35;
           for (const m of aoRedor(ponto, 100)) ferir(m, v);
         },
@@ -235,14 +244,17 @@ function habilidade(n, silencioso = false) {
   }
   runtime.rec[n] = recargaHabilidade(n);
   const dano = danoHabilidade(n);
-  animarCombate(h, MOVIMENTOS[CHAVES_HABILIDADES[n]], () =>
-    executar(n, h, dano, alvo),
+  animarCombate(
+    h,
+    MOVIMENTOS[CHAVES_HABILIDADES[n]],
+    () => executar(n, h, dano, alvo),
+    contexto(),
   );
 }
 
 const contatoSupremo = {
   guerreiro(h, v) {
-    efeitoCombate("impacto", h.x, h.y, 105, h.ang, 0.67);
+    efeitoCombate("supGuerreiro", h.x, h.y, 143, h.ang, 0.9);
     for (const m of vivos()) {
       efeitoCombate("impacto", m.x, m.y, 30, 0, 0.48);
       ferir(m, v);
@@ -250,12 +262,21 @@ const contatoSupremo = {
     }
   },
   assassino(h, v) {
+    efeitoCombate("supAssassino", h.x, h.y - 14, 113, h.ang, 0.71);
     for (const m of vivos()) {
-      efeitoCombate("eclipse", m.x, m.y - 9, 45, h.ang, 0.58);
+      efeitoCombate(
+        "supAssassino",
+        m.x,
+        m.y - 9,
+        51,
+        Math.atan2(m.y - h.y, m.x - h.x),
+        0.66,
+      );
       for (let i = 0; i < 4; i++) ferir(m, v);
     }
   },
   mago(h, v) {
+    efeitoCombate("supMago", h.x, h.y - 24, 121, 0, 0.87);
     for (const m of vivos()) {
       efeitoCombate("raio", m.x, m.y - 14, 51, 0, 0.67);
       ferir(m, v);
@@ -264,13 +285,15 @@ const contatoSupremo = {
   guardiao(h) {
     runtime.barreira = 10;
     h.vida = vidaMax();
-    efeitoCombate("escudo", h.x, h.y - 9, 56, 0, 0.79);
+    efeitoCombate("supGuardiao", h.x, h.y - 16, 103, 0, 1.02);
   },
   arqueiro(h, v) {
     runtime.furia = 0;
+    efeitoCombate("supArqueiro", h.x, h.y - 11, 143, h.ang, 0.75);
     for (const m of aoRedor(h, 240)) {
       lancar("flecha", maoCombate(h), { x: m.x, y: m.y - 9 }, 495, (p) => {
-        efeitoCombate("estocada", p.x, p.y, 29, p.ang, 0.37);
+        efeitoCombate("flecha", p.x, p.y, 37, p.ang, 0.37);
+        somVFX("flecha", 360, "impacto");
         if (
           runtime.ms.includes(m) &&
           Math.hypot(m.x - p.x, m.y - 9 - p.y) < 30 * m.esc
@@ -280,7 +303,8 @@ const contatoSupremo = {
     }
   },
   clerigo(h, v) {
-    restaurar(1, "purifica");
+    restaurar(1, "supClerigo");
+    efeitoCombate("supClerigo", h.x, h.y - 9, 113, 0, 0.96);
     for (const m of vivos()) {
       efeitoCombate("purifica", m.x, m.y - 5, 33, 0, 0.61);
       ferir(m, v);
@@ -303,10 +327,15 @@ function suprema() {
   runtime.rec[7] = recargaHabilidade(7);
   runtime.faixa = { txt: CLASSES[c][3] + "!", t: 1.6 };
   const v = danoHabilidade(7);
-  animarCombate(h, MOVIMENTOS[c], () => {
-    runtime.tremor = 0.5;
-    contatoSupremo[c](h, v);
-  });
+  animarCombate(
+    h,
+    MOVIMENTOS[c],
+    () => {
+      runtime.tremor = 0.5;
+      contatoSupremo[c](h, v);
+    },
+    contexto(),
+  );
 }
 
 export function pulsoIntervalar() {
@@ -320,12 +349,17 @@ export function pulsoIntervalar() {
     return;
   if (!gastarEnergia(8)) return;
   runtime.rec[8] = recargaHabilidade(8);
-  animarCombate(h, MOVIMENTOS.pulso, () => {
-    efeitoCombate("pulso", h.x, h.y - 7, 115, 0, 0.62);
-    for (const m of aoRedor(h, 115)) {
-      m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : 1.8);
-      ferir(m, danoHabilidade(8));
-    }
-  });
+  animarCombate(
+    h,
+    MOVIMENTOS.pulso,
+    () => {
+      efeitoCombate("pulso", h.x, h.y - 7, 115, 0, 0.62);
+      for (const m of aoRedor(h, 115)) {
+        m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : 1.8);
+        ferir(m, danoHabilidade(8));
+      }
+    },
+    contexto(),
+  );
 }
 export { HAB, habilidade, suprema };

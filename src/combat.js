@@ -1,3 +1,5 @@
+import { desenhoItem } from "./arsenal-art.js";
+import { somVFX } from "./audio.js";
 import {
   GOLPES,
   animarCombate,
@@ -159,6 +161,7 @@ function contatoBasico(h, tipo) {
           Math.hypot(m.x - p.x, m.y - 7 - p.y) > 24 * m.esc
         )
           return;
+        somVFX(GOLPES[tipo].efeito, tipo === "arco" ? 382 : 510, "impacto");
         ferir(m, dano);
         if (!runtime.treino) registrarUsoArma();
       },
@@ -201,6 +204,7 @@ function atacar() {
     h,
     { ...pose, total: total / ritmo, impacto: impacto / ritmo },
     () => contatoBasico(h, tipo),
+    { classe: s.classe, arma: desenhoItem(usa("arma")) },
   );
 }
 

@@ -15,10 +15,10 @@ import { el } from "./dom.js";
 import { retrato } from "./inventory.js";
 
 const efeitos = [
-  "estocada",
+  "avanco",
   "ventania",
   "cura",
-  "brasa",
+  "furia",
   "gelo",
   "meteoro",
   "escudo",

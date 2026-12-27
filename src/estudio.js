@@ -16,9 +16,21 @@ import {
   lancar,
   maoCombate,
 } from "./combat-motion.js";
-import { pintarArteCombate, prepararArteCombate } from "./combat-art.js";
+import {
+  pintarArteCombate,
+  pintarClimax,
+  pintarPreparacao,
+  prepararArteCombate,
+} from "./combat-art.js";
+import { pintarPortal } from "./portais.js";
+import { naturezaPortal, portalNaTela } from "./portal-art.js";
+import { RK } from "./dungeons.js";
+import { limitar } from "./vfx-textures.js";
 
 const campos = [
+  "modo",
+  "rank",
+  "tipo",
   "classe",
   "arma",
   "torso",
@@ -46,6 +58,28 @@ const acoes = {
 function opcoes(campo, itens) {
   campo.replaceChildren(...itens.map(([id, nome]) => new Option(nome, id)));
 }
+opcoes(
+  valores.rank,
+  RK.map((nome, rank) => [rank, nome]),
+);
+opcoes(
+  valores.tipo,
+  Object.entries({
+    comum: "Fenda de rank",
+    cidade: "Portal de Veyr",
+    retorno: "Retorno",
+    oculta: "Fenda oculta",
+    dupla: "Fenda dupla",
+    classe: "Prova individual",
+    vigilia: "Sobrevivência",
+    guilda: "Incursão de guilda",
+    instavel: "Instável",
+    ruptura: "Ruptura",
+    desconhecida: "Assinatura desconhecida",
+    expedicao: "Expedição",
+    treino: "Treinamento",
+  }),
+);
 opcoes(
   valores.classe,
   Object.entries(CLASSES).map(([id, [nome]]) => [id, nome]),
@@ -140,6 +174,37 @@ function desenhar() {
     ctx.fillStyle = "#09111d6e";
     ctx.fillRect(0, 0, 960, 560);
   }
+  if (valores.modo.value === "portais") {
+    const t = frame / 60;
+    const rank = Number(valores.rank.value),
+      tipo = valores.tipo.value;
+    const abertura =
+      t < 0.72 ? t / 0.72 : t < 2.12 ? 1 : 1 - limitar((t - 2.12) / 0.66);
+    pintarPortal(480, 437, 2.27, rank, t * 1000, tipo, abertura, palco);
+    if (t > 1.28 && t < 2.12)
+      portalNaTela(
+        ctx,
+        naturezaPortal(rank, tipo),
+        960,
+        560,
+        (t - 1.28) / 0.84,
+        true,
+        true,
+      );
+    if (t > 2.12)
+      portalNaTela(
+        ctx,
+        naturezaPortal(rank, tipo),
+        960,
+        560,
+        limitar((t - 2.12) / 0.66),
+        false,
+        true,
+      );
+    $("estado").textContent =
+      `${t < 0.72 ? "Abertura" : t < 1.28 ? "Estável" : t < 2.12 ? "Travessia" : "Fechamento"} · ${t.toFixed(2)} s`;
+    return;
+  }
   ctx.save();
   ctx.scale(2, 2);
   ctx.imageSmoothingEnabled = false;
@@ -197,8 +262,11 @@ function desenhar() {
       },
       ["orc", "calca", "peito0", "caveira2"],
     );
+    pintarPreparacao(ctx, heroi, true);
     boneco(heroi, partes);
+    pintarPreparacao(ctx, heroi);
     pintarArteCombate(ctx, heroi);
+    pintarClimax(ctx, heroi, 480, 280);
   }
   ctx.restore();
   const tempo = frame / 60;
@@ -213,6 +281,16 @@ function desenhar() {
 }
 
 function preparar() {
+  const portal = valores.modo.value === "portais";
+  $("controles-portal").hidden = !portal;
+  $("controles-combate").hidden = portal;
+  if (portal) {
+    $("dados").textContent = "";
+    frame = 0;
+    limite = 170;
+    return;
+  }
+
   const item = (modelo) =>
     PECAS[modelo] ? { ...PECAS[modelo], modelo } : null;
   equipado = {
@@ -248,49 +326,66 @@ function preparar() {
       : MOVIMENTOS[pose === "suprema" ? valores.classe.value : pose];
   limite = Math.ceil((perfil.total + 0.82) * 60);
   frame = 0;
-  animarCombate(heroi, perfil, () => {
-    const e = perfil.efeito;
-    if (["flecha", "arcano", "meteoro"].includes(e)) {
-      const origem =
-        e === "meteoro"
-          ? { x: meta.x - 50, y: meta.y - 115 }
-          : maoCombate(heroi);
-      lancar(
-        e,
-        origem,
-        { x: meta.x, y: meta.y - 9 },
-        e === "meteoro" ? 460 : 330,
-        () =>
-          efeitoCombate(
-            e === "flecha" ? "estocada" : e,
-            meta.x,
-            meta.y - 9,
-            36,
-            ang,
-            0.48,
-          ),
-      );
-    } else {
-      const emSi = [
-        "escudo",
-        "cura",
-        "purifica",
-        "pulso",
-        "brasa",
-        "gelo",
-        "ventania",
-        "impacto",
-      ].includes(e);
-      efeitoCombate(
-        e,
-        emSi ? heroi.x : meta.x,
-        emSi ? heroi.y - 10 : meta.y - 9,
-        emSi ? 61 : 52,
-        ang,
-        0.67,
-      );
-    }
-  });
+  animarCombate(
+    heroi,
+    perfil,
+    () => {
+      const e = perfil.efeito;
+      if (["flecha", "arcano", "meteoro", "supArqueiro"].includes(e)) {
+        if (e === "supArqueiro")
+          efeitoCombate(e, heroi.x, heroi.y - 11, 106, ang, 0.75);
+        const projetil = e === "supArqueiro" ? "flecha" : e;
+        const origem =
+          e === "meteoro"
+            ? { x: meta.x - 50, y: meta.y - 115 }
+            : maoCombate(heroi);
+        lancar(
+          projetil,
+          origem,
+          { x: meta.x, y: meta.y - 9 },
+          e === "meteoro" ? 460 : 330,
+          () =>
+            efeitoCombate(
+              projetil === "flecha" ? "estocada" : projetil,
+              meta.x,
+              meta.y - 9,
+              36,
+              ang,
+              0.48,
+            ),
+        );
+      } else {
+        const emSi = [
+          "escudo",
+          "cura",
+          "purifica",
+          "pulso",
+          "brasa",
+          "furia",
+          "supGuardiao",
+          "supClerigo",
+          "supGuerreiro",
+          "supMago",
+          "gelo",
+          "ventania",
+          "impacto",
+        ].includes(e);
+        efeitoCombate(
+          e,
+          emSi ? heroi.x : meta.x,
+          emSi ? heroi.y - 10 : meta.y - 9,
+          e.startsWith("sup") ? 106 : emSi ? 61 : 52,
+          ang,
+          0.67,
+        );
+      }
+    },
+    {
+      classe: valores.classe.value,
+      arma: desenhoItem(equipado.arma),
+      habilidade: pose !== "basico",
+    },
+  );
 }
 
 function avancar() {
@@ -299,6 +394,7 @@ function avancar() {
     return;
   }
   frame++;
+  if (valores.modo.value === "portais") return;
   heroi.golpe -= 1 / 60;
   avancarArte(heroi, 1 / 60, false);
   avancarMovimento(heroi);
@@ -346,7 +442,7 @@ function ciclo(t) {
   if (tocando || valores.carga.checked) {
     const inicio = performance.now();
     desenhar();
-    if (valores.carga.checked) {
+    if (valores.modo.value === "combate" && valores.carga.checked) {
       amostras.push(performance.now() - inicio);
       if (amostras.length === 120) {
         amostras.sort((a, b) => a - b);

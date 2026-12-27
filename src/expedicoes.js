@@ -318,7 +318,8 @@ async function iniciarExpedicao() {
     a.x = 600 + [-36, 36, -56, 56][i];
     a.y = 730;
   });
-  transicaoPortal(true);
+  runtime.portalAtual = { rank: indice, tipo: "expedicao" };
+  transicaoPortal(true, indice, "expedicao");
   menu();
 }
 
@@ -405,7 +406,7 @@ export function acaoExpedicao() {
         dados.fendaOculta = true;
         descobrirPassagem();
         salvar();
-        void entrar(0);
+        void entrar(0, "oculta");
       },
     };
   for (const marco of e.marcos) {
@@ -458,7 +459,7 @@ export function pintarExploracao(t) {
     if (o.bau) pintarBau(o.x, o.y, t);
     brilho(ctx, o.x, o.y, o.bau ? 28 : 19, o.bau ? "#ffc57980" : "#a5dfbe64");
   }
-  if (e.segura) pintarPortal(portal.x, portal.y, 0.52, 1, t);
+  if (e.segura) pintarPortal(portal.x, portal.y, 0.74, 1, t, "oculta");
 }
 
 let nevoa;

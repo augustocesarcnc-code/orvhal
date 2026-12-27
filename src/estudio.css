@@ -17,3 +17,7 @@ button,select { min-height: 35px; border: 1px solid #65759a; color: #ebedff; bac
 button:hover, select:hover { border-color: #f2c281; cursor: pointer; }
 p { color: #b5c2dd; margin: 3px 0; overflow-wrap: anywhere; }
 @media(max-width:800px){.estudio-layout{grid-template-columns:1fr;} aside{grid-template-columns:repeat(2,minmax(0,1fr));} }
+
+.controles { display: grid; gap: 9px; }
+.controles[hidden] { display: none; }
+@media(max-width:800px){.controles{grid-column:1/-1; grid-template-columns:repeat(2,minmax(0,1fr));}}

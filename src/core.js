@@ -17,11 +17,12 @@ import { runtime } from "./runtime.js";
 import { menu, barraViva } from "./interface.js";
 import { chat } from "./party.js";
 import { passo } from "./combat.js";
-import { desenhar } from "./renderer.js";
+import { ajustarResolucao, desenhar } from "./renderer.js";
 import { novo } from "./player.js";
 
 function loop(t) {
-  const dt = runtime.ant ? Math.min(0.05, (t - runtime.ant) / 1000) : 0;
+  const intervalo = runtime.ant ? t - runtime.ant : 0;
+  const dt = Math.min(0.05, intervalo / 1000);
   runtime.ant = t;
   atualizarTutorial();
   passo(dt);
@@ -41,6 +42,7 @@ function loop(t) {
   }
   runtime.efeitos = runtime.efeitos.filter((e) => e.t > 0);
   atualizarHUD();
+  ajustarResolucao(intervalo);
   desenhar(t);
   atualizarRotulos();
   requestAnimationFrame(loop);

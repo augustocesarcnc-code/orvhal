@@ -4,7 +4,9 @@
 
 - 26 modelos originais de equipamentos com amostras das seis classes, pares com bônus e itens exclusivos.
 - Animações de preparação, contato e recuperação, flechas e efeitos elementais sincronizados, além de novos ícones das habilidades.
-- Estúdio de combate com câmera lenta, avanço por quadro, direções e amostra de carga.
+- Estúdio de efeitos com câmera lenta, avanço por quadro, modos de combate e portais e amostra de carga.
+- Portais com abertura, travessia e fechamento, refração a partir do cenário e identidades por rank e tipo.
+- Assinaturas de combate para as seis classes, projéteis, rastros de arma e direção de tela específica para cada suprema.
 
 ## 0.4.1 — Manifestação do Sistema
 
