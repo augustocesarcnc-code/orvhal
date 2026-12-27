@@ -1,6 +1,11 @@
 import { iconeCombate } from "./combat-art.js";
 import { GOLPES, MOVIMENTOS } from "./combat-motion.js";
-import { tipoGolpe } from "./combat.js";
+import {
+  tipoGolpe,
+  danoBasico,
+  alcanceGolpe,
+  golpesPorSegundo,
+} from "./combat.js";
 import { telaSistema } from "./system-panel.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
 import { telaLicenca, telaInteligencia } from "./association.js";
@@ -17,7 +22,21 @@ import { config, trocarPersonagem } from "./configuration.js";
 import { $ } from "./canvas.js";
 import { s, salvar, avisoSave } from "./save.js";
 import { CLASSES, CORES, PELES, cabelo, pele } from "./characters.js";
-import { vidaMax } from "./player.js";
+import {
+  vidaMax,
+  ataque,
+  defesa,
+  veloc,
+  energiaMax,
+  regeneracaoEnergia,
+  chanceCritica,
+  perfilClasse,
+  bonusArco,
+  bonusArcano,
+  bonusCura,
+} from "./player.js";
+import { usa } from "./equipment.js";
+import { nomeComForja, val } from "./items.js";
 import { runtime } from "./runtime.js";
 import { mochila } from "./inventory.js";
 import { RK, TEMAS, entrar, fim, pocao } from "./dungeons.js";
@@ -37,12 +56,24 @@ import {
 import { abaExp, abaQuests } from "./quests.js";
 import { abaGuilda } from "./guilds.js";
 import { telaForja } from "./forja.js";
-import { HAB, habilidade, suprema, pulsoIntervalar } from "./skills.js";
+import {
+  HAB,
+  habilidade,
+  suprema,
+  pulsoIntervalar,
+  custoHabilidade,
+  recargaHabilidade,
+  descreverHabilidade,
+  energiaSuficiente,
+} from "./skills.js";
 import { aliados, ALIADOS, convidar } from "./party.js";
 import { atacar } from "./combat.js";
 import { tinta } from "./assets.js";
 const feito = () => {
   runtime.h.vida = Math.min(runtime.h.vida, vidaMax());
+  runtime.h.energia = runtime.ativo
+    ? Math.min(runtime.h.energia, energiaMax())
+    : energiaMax();
   salvar();
   menu();
 };
@@ -140,7 +171,11 @@ function seletorClasse(pai, finalizandoLegado = false) {
   confirmar.className = "primario";
   campo.onchange = () => {
     classeInicial = campo.value;
-    detalhes.textContent = CLASSES[campo.value]?.[1] ?? "";
+    const classe = CLASSES[campo.value];
+    const base = perfilClasse(campo.value);
+    detalhes.textContent = classe
+      ? `Ataque inicial ${Math.round(base.ataque * base.multiplicadorAtaque)} · Energia inicial ${base.reserva}. ${classe[1]}.`
+      : "";
     confirmar.disabled = !Object.hasOwn(CLASSES, campo.value);
   };
   campo.value = classeInicial || s.classe || "";
@@ -292,7 +327,10 @@ function menu() {
     el("small", avisoSave, barra).setAttribute("role", "status");
   const slot = (ic, n, fn, tipo, num) => {
     const b = bt("", fn, dock);
-    b.title = n;
+    b.title =
+      typeof tipo === "number"
+        ? `${n} · ${custoHabilidade(tipo)} EN · ${formato(recargaHabilidade(tipo))} s de recarga`
+        : n;
     b.classList.add("acao");
     el("i", num, b);
     el("b", "", b).innerHTML = ic;
@@ -506,16 +544,79 @@ function editarHabilidades(pai) {
 }
 
 function barraViva() {
+  atualizarRecursosStatus();
   for (const o of runtime.botoes)
     if (typeof o.tipo === "number") {
       const r = runtime.rec[o.tipo];
       const label = r > 0 ? Math.ceil(r) + "s" : o.n;
       if (o.l.textContent !== label) o.l.textContent = label;
       o.b.classList.toggle("recarregando", r > 0);
+      o.b.classList.toggle("sem-energia", !energiaSuficiente(o.tipo));
     }
 }
 
+const formato = (valor) =>
+  valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
 export function abaStatus(d) {
+  const arma = usa("arma");
+  const classe = CLASSES[s.classe];
+  if (classe) {
+    el("h3", classe[0], d);
+    el("p", classe[1], d).className = "status-nota";
+  }
+  const valores = el("dl", "", d);
+  valores.className = "status-valores";
+  const selos = [
+    ["Ataque", `${ataque()}`, "Valor de ataque com o conjunto atual"],
+    [
+      "Dano básico",
+      formato(danoBasico()),
+      "Por golpe, antes de crítico e efeitos temporários",
+    ],
+    [
+      "Velocidade de ataque",
+      `${formato(golpesPorSegundo())} golpes/s`,
+      "Cadência teórica do ataque básico",
+    ],
+    ["Defesa", `${defesa()}`, "Redução de dano por acerto"],
+    ["Vida", "", `${formato(vidaMax())} de vida máxima`, "vida"],
+    [
+      "Energia para habilidades",
+      "",
+      `${formato(regeneracaoEnergia())} recuperada por segundo em combate`,
+      "energia",
+    ],
+    ["Movimento", `${veloc()} un./s`, "Sem correr"],
+    [
+      "Chance de crítico",
+      `${formato(chanceCritica() * 100)}%`,
+      "Golpes críticos causam o dobro de dano",
+    ],
+  ];
+  for (const [rotulo, valor, detalhe, id] of selos) {
+    const linha = el("div", "", valores);
+    el("dt", rotulo, linha);
+    const numero = el("dd", valor, linha);
+    if (id) numero.dataset.recursoStatus = id;
+    el("small", detalhe, linha);
+  }
+  atualizarRecursosStatus();
+  el(
+    "p",
+    `${arma ? `${nomeComForja(arma)} · +${val(arma)} de ataque da arma` : "Sem arma equipada"} · alcance básico de ${formato(alcanceGolpe())} unidades`,
+    d,
+  ).className = "status-nota";
+  if (s.classe === "mago")
+    el("p", `Energia: +${formato(bonusArcano() * 100)}% de dano arcano`, d);
+  if (s.classe === "arqueiro")
+    el("p", `Agilidade: +${formato(bonusArco() * 100)}% de dano com arco`, d);
+  if (s.classe === "clerigo")
+    el(
+      "p",
+      `Energia: +${formato(bonusCura() * 100)}% de cura das habilidades`,
+      d,
+    );
   el(
     "h3",
     `${s.pts} ${s.pts === 1 ? "ponto disponível" : "pontos disponíveis"}`,
@@ -524,13 +625,21 @@ export function abaStatus(d) {
   const atributos = el("div", "", d);
   atributos.className = "atributos";
   for (const [campo, nome, efeito] of [
-    ["forca", "Força", "Aumenta o ataque"],
-    ["agil", "Agilidade", "Aumenta a velocidade de movimento"],
-    ["vigor", "Vitalidade", "Aumenta a vida máxima"],
+    ["forca", "Força", "+3 de ataque antes dos bônus"],
+    [
+      "agil",
+      "Agilidade",
+      "+4 de movimento. Também aumenta a cadência do ataque básico.",
+    ],
+    [
+      "vigor",
+      "Vitalidade",
+      "+15 de vida máxima antes dos bônus. Para o Tanque, cada 3 pontos também dão +1 de defesa.",
+    ],
     [
       "energia",
       "Energia",
-      "Reduz a recarga das habilidades em 1% por ponto, até 20%",
+      "+4 de reserva, +0,06 de regeneração por segundo e −1% de recarga por ponto, até −20%",
     ],
   ]) {
     const linha = el("div", "", atributos);
@@ -545,6 +654,19 @@ export function abaStatus(d) {
       linha,
       s.pts <= 0,
     ).title = efeito;
+  }
+}
+
+function atualizarRecursosStatus() {
+  if (!["status", "sistema"].includes(runtime.aba)) return;
+  for (const item of $("painel").querySelectorAll("[data-recurso-status]")) {
+    const vida = item.dataset.recursoStatus === "vida";
+    const maximo = vida ? vidaMax() : energiaMax();
+    const atual = vida
+      ? Math.ceil(runtime.h.vida)
+      : Math.floor(runtime.h.energia);
+    const texto = `${Math.max(0, Math.min(maximo, atual))} / ${maximo}`;
+    if (item.textContent !== texto) item.textContent = texto;
   }
 }
 
@@ -611,7 +733,7 @@ export function abaPoderes(d) {
   ).className = "pontos";
   const grade = el("div", "", d);
   grade.className = "habilidades";
-  HAB.forEach(([n, , rec, nv], i) => {
+  HAB.forEach(([n, , , nv], i) => {
     const card = bt(
       "",
       () => {
@@ -632,12 +754,34 @@ export function abaPoderes(d) {
     el("strong", n, texto);
     el(
       "small",
-      s.lv < nv
-        ? `Desbloqueia no nível ${nv}`
-        : `Grau ${grau(i)}/5 · ${rec}s de recarga base`,
+      s.lv < nv ? `Desbloqueia no nível ${nv}` : `Grau ${grau(i)}/5`,
       texto,
     );
+    el(
+      "small",
+      `${custoHabilidade(i)} EN · ${formato(recargaHabilidade(i))} s de recarga`,
+      texto,
+    );
+    el("small", descreverHabilidade(i), texto);
   });
+  for (const [id, nome] of [
+    [7, CLASSES[s.classe]?.[3]],
+    [8, s.sistema.marcas.ressonancia && "Pulso Intervalar"],
+  ]) {
+    if (!nome) continue;
+    const linha = el("div", "", d);
+    el("strong", nome, linha);
+    el(
+      "p",
+      `${custoHabilidade(id)} EN · ${formato(recargaHabilidade(id))} s de recarga · ${descreverHabilidade(id)}`,
+      linha,
+    );
+  }
+  el(
+    "p",
+    "O dano base não inclui críticos nem bônus temporários.",
+    d,
+  ).className = "status-nota";
   el("h3", "Poderes passivos", d);
   const lista = el("div", "", d);
   lista.className = "passivas";

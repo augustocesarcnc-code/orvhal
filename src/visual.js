@@ -9,7 +9,7 @@ import { s } from "./save.js";
 import { runtime } from "./runtime.js";
 import { RK, TEMAS, fenda } from "./dungeons.js";
 import { meuRank } from "./progression.js";
-import { vidaMax } from "./player.js";
+import { vidaMax, energiaMax } from "./player.js";
 import { perto } from "./npcs.js";
 import { el } from "./dom.js";
 import { retrato } from "./inventory.js";
@@ -56,7 +56,7 @@ export function medidor(rotulo, valor, max, pai, tipo = "") {
   return atualizar;
 }
 
-let hp, xp, objetivo, vidaChefe;
+let hp, xp, energia, objetivo, vidaChefe;
 let vidaCalculada = 100;
 export function montarHUD() {
   const painel = $("hud-personagem");
@@ -75,6 +75,13 @@ export function montarHUD() {
   medalha(RK[meuRank()], titulo);
   vidaCalculada = vidaMax();
   hp = medidor("Vida", runtime.h.vida, vidaCalculada, dados, "vida");
+  energia = medidor(
+    "Energia",
+    Math.floor(runtime.h.energia),
+    energiaMax(),
+    dados,
+    "energia",
+  );
   xp = medidor("XP", s.xp, s.lv * 60, dados);
   objetivo = $("hud-objetivo");
 }
@@ -83,6 +90,7 @@ export function atualizarHUD() {
   if (!s.criado || !hp) return;
   hp(runtime.h.vida, vidaCalculada);
   xp(s.xp, s.lv * 60);
+  energia(Math.floor(runtime.h.energia), energiaMax());
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
   const prova = runtime.provaAtiva;

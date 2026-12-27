@@ -3,7 +3,7 @@ import { s } from "./save.js";
 import { vidaMax, direcao } from "./player.js";
 import { runtime } from "./runtime.js";
 import { pocao } from "./dungeons.js";
-import { HAB, habilidade } from "./skills.js";
+import { HAB, habilidade, energiaSuficiente } from "./skills.js";
 import { atacar, alcanceGolpe, tipoGolpe } from "./combat.js";
 function piloto() {
   let alvoB = null,
@@ -42,11 +42,11 @@ function piloto() {
     runtime.h.ang = Math.atan2(dy, dx);
     runtime.h.dir = direcao(dx, dy);
     const q = [5, 3, 1, 4, 0].find(
-      (i) => runtime.rec[i] <= 0 && s.lv >= HAB[i][3],
+      (i) => runtime.rec[i] <= 0 && s.lv >= HAB[i][3] && energiaSuficiente(i),
     );
     if (runtime.h.vida < vidaMax() * 0.6 && runtime.rec[2] <= 0 && s.lv >= 3)
-      habilidade(2);
-    if (q !== undefined && q !== 0) habilidade(q);
+      habilidade(2, true);
+    if (q !== undefined && q !== 0) habilidade(q, true);
     atacar();
     return [0, 0];
   }

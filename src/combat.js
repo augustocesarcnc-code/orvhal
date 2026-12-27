@@ -22,7 +22,18 @@ import { avancarCripta } from "./roteiro.js";
 import { avancarExpedicao, derrotaExpedicao } from "./expedicoes.js";
 import { moverNoPiso, pisoLivre } from "./ambientes.js";
 import { s, salvar } from "./save.js";
-import { cls, corClasse, vidaMax, ataque, veloc, direcao } from "./player.js";
+import {
+  cls,
+  corClasse,
+  vidaMax,
+  ataque,
+  veloc,
+  direcao,
+  chanceCritica,
+  fatorCadencia,
+  bonusArco,
+  recuperarEnergia,
+} from "./player.js";
 import { bonusG } from "./guilds.js";
 import { runtime } from "./runtime.js";
 import { chamar, MULT, TEMAS, fenda, fim, concluirFenda } from "./dungeons.js";
@@ -48,8 +59,7 @@ function ferir(m, v) {
   if (m.vida <= 0 || m.nasce > 0) return;
   if (runtime.furia > 0) v *= 1.5;
   sfx(160 + Math.random() * 60, 0.08, "square", 60);
-  const crit =
-    Math.random() < (cls("assassino") ? 0.25 : 0) + (poder(1) ? 0.15 : 0);
+  const crit = Math.random() < chanceCritica();
   if (poder(2) && runtime.h.vida > 0)
     runtime.h.vida = Math.min(vidaMax(), runtime.h.vida + vidaMax() * 0.006);
   const roubo = Math.min(3, imbuicoes("sede"));
@@ -97,9 +107,16 @@ function pisoAte(a, b) {
   return true;
 }
 
+export const golpesPorSegundo = (tipo = tipoGolpe()) =>
+  fatorCadencia(tipo) / GOLPES[tipo].total;
+export const danoBasico = (tipo = tipoGolpe()) =>
+  ataque() *
+  (1 + nivelArma() * 0.008) *
+  (tipo === "arco" ? 1 + bonusArco() : 1);
+
 function contatoBasico(h, tipo) {
   const raio = alcanceGolpe(tipo);
-  const dano = ataque() * (1 + nivelArma() * 0.008);
+  const dano = danoBasico(tipo);
   const alvos = runtime.ms.filter((m) => {
     const dx = m.x - h.x,
       dy = m.y - h.y,
@@ -178,7 +195,13 @@ function atacar() {
   if (!runtime.ativo || runtime.h.golpe > 0) return;
   const h = runtime.h,
     tipo = tipoGolpe();
-  animarCombate(h, GOLPES[tipo], () => contatoBasico(h, tipo));
+  const { total, impacto, ...pose } = GOLPES[tipo];
+  const ritmo = fatorCadencia(tipo);
+  animarCombate(
+    h,
+    { ...pose, total: total / ritmo, impacto: impacto / ritmo },
+    () => contatoBasico(h, tipo),
+  );
 }
 
 function passo(dt) {
@@ -195,6 +218,7 @@ function passo(dt) {
     dx = runtime.alvo.x - runtime.h.x;
     dy = runtime.alvo.y - runtime.h.y;
   }
+  recuperarEnergia(dt);
   runtime.h.golpe -= dt;
   runtime.h.dor -= dt;
   for (let i = 0; i < runtime.rec.length; i++)

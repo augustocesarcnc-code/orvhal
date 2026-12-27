@@ -1342,3 +1342,19 @@ body #topo [data-mensagens-sistema][hidden] { display: none; }
 .classe-detalhes:empty {
   display: none;
 }
+
+.status-valores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.status-valores > div {
+  padding: 10px;
+  border: 1px solid var(--linha);
+  background: #0d1730;
+}
+.status-valores dt, .status-valores small, .status-nota { color: var(--suave); }
+.status-valores dd { margin: 0.35rem 0; color: #e8eaff; font-weight: 700; }
+.energia progress { accent-color: #a990ff; }
+.dock .sem-energia { opacity: .55; }

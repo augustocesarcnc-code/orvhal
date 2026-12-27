@@ -596,3 +596,5 @@ A [amostra do arsenal](ARSENAL-0.4.2.md) documenta a auditoria dos sprites LPC, 
 ### Criação e atributos
 
 A classe inicial é escolhida gratuitamente na criação do personagem. Personagens antigos sem classe podem completar essa etapa pelo menu do jogo. O Status contém apenas Força, Agilidade, Vitalidade, Energia e os pontos disponíveis. Vitalidade conserva os pontos anteriormente salvos como Vigor. Energia inicia em zero nos saves anteriores e reduz a recarga das habilidades em 1% por ponto, até 20%. A prova de mudança de classe do Sistema continua disponível.
+
+O [balanceamento de Status e habilidades](BALANCEAMENTO-COMBATE.md) detalha a reserva de Energia, os custos, as recargas, as armas e os valores iniciais de cada classe. O Status passou a mostrar os resultados desses atributos ao lado da distribuição de pontos.

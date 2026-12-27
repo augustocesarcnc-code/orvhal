@@ -7,7 +7,7 @@ import { CLASSES } from "./catalogs.js";
 import { menu } from "./interface.js";
 import { notificar, vozDoSistema } from "./sistema.js";
 import { premiarProva, premiarSistema } from "./system-journey.js";
-import { vidaMax } from "./player.js";
+import { vidaMax, energiaMax } from "./player.js";
 
 export const PROVAS = {
   dupla: { nome: "Fenda dupla · Duas Margens", minutos: 12, penalidade: 0 },
@@ -121,12 +121,13 @@ export function atravessarProva() {
     return fim("O prazo da prova terminou.");
   if (prova.tipo === "dupla" && prova.etapa === 1) {
     prova.trocando = true;
-    const vida = runtime.h.vida;
+    const { vida, energia } = runtime.h;
     void entrar(1).then((entrou) => {
       prova.trocando = false;
       if (!entrou || runtime.provaAtiva !== prova) return;
       prova.etapa = 2;
       runtime.h.vida = Math.min(vida, vidaMax());
+      runtime.h.energia = Math.min(energia, energiaMax());
       vozDoSistema(
         "A segunda margem recebeu você. A vitalidade atravessou com o mesmo pulso.",
         true,

@@ -1393,3 +1393,108 @@ test("um personagem antigo sem classe completa a criação e distribui energia",
   );
   assert.equal(recarga, 7.92);
 });
+
+test("Status e habilidades refletem a arma, a energia gasta e a recarga do Mago", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Líria",
+      classe: "mago",
+      criado: 1,
+      lv: 12,
+      energia: 10,
+      bag: [
+        {
+          id: "foco",
+          slot: "arma",
+          t: 1,
+          up: 0,
+          modelo: "prisma",
+          armaTipo: "cajado",
+        },
+      ],
+      eq: { arma: "foco" },
+    },
+  });
+  await botao(page, "Status").click();
+  const status = page.locator("#painel");
+  await status.getByText("160 / 160", { exact: true }).waitFor();
+  await status
+    .getByText("Energia: +15% de dano arcano", { exact: true })
+    .waitFor();
+  await status.getByText("Velocidade de ataque", { exact: true }).waitFor();
+  assert.equal(await status.getByLabel("Classe inicial").count(), 0);
+  await page.keyboard.press("Escape");
+  await botao(page, "Poderes").click();
+  const onda = status.getByRole("button", { name: /^Onda/ });
+  assert.match(await onda.innerText(), /16 EN.*7,2 s.*105 de dano base/s);
+  await page.keyboard.press("Escape");
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+  const resultado = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { habilidade } = await import("/src/skills.js");
+    habilidade(1);
+    const paga = [runtime.h.energia, runtime.rec[1]];
+    window.avancarFrames(20);
+    const regenerou = runtime.h.energia > paga[0];
+    runtime.h.energia = 11;
+    habilidade(0, true);
+    return {
+      paga,
+      regenerou,
+      insuficiente: [runtime.h.energia, runtime.rec[0], runtime.h.golpe <= 0],
+    };
+  });
+  assert.deepEqual(resultado.paga, [144, 7.2]);
+  assert.equal(resultado.regenerou, true);
+  assert.deepEqual(resultado.insuficiente, [11, 0, true]);
+});
+
+test("recarga, reserva e cadência partem das regras das seis classes", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Íria", classe: "guerreiro", lv: 1 },
+  });
+  const resultados = await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { ataque, defesa, vidaMax, energiaMax, bonusArco } =
+      await import("/src/player.js");
+    const { golpesPorSegundo, danoBasico } = await import("/src/combat.js");
+    const iniciais = {};
+    for (const classe of [
+      "guerreiro",
+      "assassino",
+      "guardiao",
+      "mago",
+      "arqueiro",
+      "clerigo",
+    ]) {
+      s.classe = classe;
+      iniciais[classe] = [ataque(), vidaMax(), energiaMax()];
+    }
+    s.classe = "arqueiro";
+    const base = golpesPorSegundo();
+    s.agil = 20;
+    return {
+      iniciais,
+      ritmo: golpesPorSegundo() / base,
+      dano: danoBasico(),
+      arco: bonusArco(),
+      defesa: defesa(),
+    };
+  });
+  assert.deepEqual(resultados.iniciais, {
+    guerreiro: [14, 100, 75],
+    assassino: [13, 100, 70],
+    guardiao: [12, 130, 80],
+    mago: [10, 100, 110],
+    arqueiro: [13, 100, 75],
+    clerigo: [10, 110, 95],
+  });
+  assert.ok(Math.abs(resultados.ritmo - 1.2) < 1e-10);
+  assert.equal(resultados.arco, 0.24);
+  assert.ok(Math.abs(resultados.dano - 16.12) < 1e-10);
+  assert.equal(resultados.defesa, 0);
+});
