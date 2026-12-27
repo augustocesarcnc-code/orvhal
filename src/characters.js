@@ -1,3 +1,4 @@
+import { notificar } from "./sistema.js";
 import { CLASSES, CAB, CORES, PELES } from "./catalogs.js";
 import { s } from "./save.js";
 import { el, bt } from "./dom.js";
@@ -15,6 +16,9 @@ function abaClasse(d) {
       () => {
         s.ouro -= p;
         s.classe = k;
+        notificar("classe", `Classe definida · ${n}.`, {
+          nivel: p ? "cinema" : "comum",
+        });
         feito();
       },
       el("div", "", d),

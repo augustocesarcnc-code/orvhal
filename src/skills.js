@@ -22,8 +22,16 @@ const HAB = [
 function habilidade(n) {
   if (!HAB[n] || !runtime.ativo || runtime.rec[n] > 0 || s.lv < HAB[n][3])
     return;
-  if (n === 5 && !runtime.ms.some((m) => m.nasce <= 0 && m.vida > 0)) return;
-  const praticou = n !== 2 || runtime.h.vida < vidaMax();
+  const ameaca = runtime.ms.some(
+    (m) =>
+      m.nasce <= 0 &&
+      m.vida > 0 &&
+      (n === 5 ||
+        Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) <
+          [170, 110, 200, 170, 140, 0, 200][n]),
+  );
+  if (n === 5 && !ameaca) return;
+  const praticou = ameaca && (n !== 2 || runtime.h.vida < vidaMax());
   if (praticou) {
     const aprendido = s.sistema.marcas.ressonancia;
     registrarPratica(n);

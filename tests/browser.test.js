@@ -1075,6 +1075,13 @@ test("0.4 pratica uma habilidade, compra uma chave e aplica a penalidade uma vez
   await botao(page, "Fendas").click();
   await botao(page, "E · Cripta").click();
   await botao(page, "Fugir").waitFor();
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { criatura } = await import("/src/dungeons.js");
+    const alvo = criatura(runtime.h.x + 20, runtime.h.y - 24, 90, 1);
+    alvo.nasce = 0;
+    runtime.ms = [alvo];
+  });
   await page.keyboard.press("x");
   await page.getByRole("button", { name: /Pulso do Intervalo/ }).waitFor();
   assert.equal((await ficha(page)).sistema.usos[1], 10);
@@ -1182,4 +1189,119 @@ test("saída da Cripta abre após o guardião e recolhe o saque restante ao atra
   await botao(page, "E · Atravessar portal de saída").click();
   assert.equal((await ficha(page)).ouro, 42);
   assert.equal((await ficha(page)).tot.f, 1);
+});
+
+test("0.4.1 manifesta uma ameaça em combate, arquiva e resgata a recompensa uma vez", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Iris",
+      classe: "mago",
+      lv: 18,
+      rankOficial: 0,
+      tutorial: 5,
+      bag: [{ id: "ferro", slot: "arma", t: 0, up: 7 }],
+      sistema: { manifesto: true, capitulo: 3, ecos: 15, sigilos: 4 },
+    },
+  });
+  await page.evaluate(async () => {
+    const { entrar, criatura } = await import("/src/dungeons.js");
+    const { runtime } = await import("/src/runtime.js");
+    await entrar(1);
+    const chefe = criatura(runtime.h.x + 32, runtime.h.y - 30, 120, 8, true);
+    chefe.nasce = 0;
+    runtime.ms = [chefe];
+    runtime.onda = 4;
+    window.avancarFrames(2);
+  });
+  const painel = page.locator("#manifestacao");
+  await painel.getByText("Protocolo de Contenção ativado.").waitFor();
+  assert.equal(
+    await painel.locator(".sistema-toast").getAttribute("data-cor"),
+    "vermelho",
+  );
+  const antes = await page.evaluate(
+    async () => (await import("/src/runtime.js")).runtime.h.y,
+  );
+  await page.keyboard.down("w");
+  await frames(page, 7);
+  await page.keyboard.up("w");
+  assert.ok(
+    (await page.evaluate(
+      async () => (await import("/src/runtime.js")).runtime.h.y,
+    )) < antes,
+  );
+  await painel.getByRole("button", { name: "Ver missão" }).click();
+  await page.getByText(/Prazo restante:/).waitFor();
+  await frames(page, 1);
+  assert.equal(await painel.isVisible(), false);
+  await page.keyboard.press("Escape");
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { ferir } = await import("/src/combat.js");
+    ferir(runtime.ms[0], 1000);
+    window.avancarFrames(3);
+  });
+  assert.equal((await ficha(page)).sistema.ocorrencia.fase, "pronta");
+  await page.locator("#topo [data-operacao=sistema]").click();
+  await botao(page, "Recompensas").click();
+  await botao(page, "Resgatar 4 ecos e 2 sigilos").click();
+  const salvo = await ficha(page);
+  assert.equal(salvo.sistema.ocorrencia.fase, "recebida");
+  assert.equal(salvo.sistema.sigilos, 11);
+  assert.equal(await botao(page, "Resgatar 4 ecos e 2 sigilos").count(), 0);
+  assert.ok(salvo.sistema.historico.some((n) => n.categoria === "chefe"));
+  assert.ok(
+    salvo.sistema.historico.some(
+      (n) => n.categoria === "emergencia" && !n.lida,
+    ),
+  );
+  await botao(page, "Histórico").click();
+  assert.ok((await ficha(page)).sistema.historico.every((n) => n.lida));
+  await page.reload();
+  await entrar(page);
+  assert.equal((await ficha(page)).sistema.ocorrencia.fase, "recebida");
+  assert.equal((await ficha(page)).bag[0].up, 7);
+});
+
+test("0.4.1 agrupa eventos, persiste o histórico e respeita o modo silencioso", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Vale",
+      classe: "mago",
+      lv: 6,
+      tutorial: 5,
+      sistema: { manifesto: true, capitulo: 3 },
+    },
+  });
+  await botao(page, "Ajustes").click();
+  await page.getByLabel("Manifestações do Sistema").selectOption("silenciosas");
+  await page.getByLabel("Voz do Sistema").fill("0.2");
+  await page.keyboard.press("Escape");
+  await page.evaluate(async () => {
+    const { notificar } = await import("/src/sistema.js");
+    for (let i = 0; i < 3; i++)
+      notificar("atributo", "Pontos de teste agrupados.");
+    notificar("emergencia", "Uma emergência de teste.", {
+      nivel: "importante",
+    });
+    window.avancarFrames(2);
+  });
+  assert.equal(await page.locator("#manifestacao").isVisible(), false);
+  assert.equal(await page.locator("#notificacao").isVisible(), false);
+  const salvo = await ficha(page);
+  assert.equal(salvo.cfg.somSistema, 0.2);
+  assert.equal(salvo.cfg.notificacoes, "silenciosas");
+  assert.equal(
+    salvo.sistema.historico.find((n) => n.categoria === "atributo").quantidade,
+    3,
+  );
+  assert.ok(await page.locator("[data-mensagens-sistema]").isVisible());
+  await page.locator("#topo [data-operacao=sistema]").click();
+  await botao(page, "Histórico").click();
+  await page.getByText("Pontos de teste agrupados. · ×3").waitFor();
+  await page.reload();
+  await entrar(page);
+  assert.ok((await ficha(page)).sistema.historico.every((n) => n.lida));
 });

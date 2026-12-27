@@ -2,7 +2,7 @@ import { telaSistema } from "./system-panel.js";
 import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
 import { telaLicenca, telaInteligencia } from "./association.js";
-import { avisar } from "./sistema.js";
+import { avisar, notificar, contarNaoLidas } from "./sistema.js";
 import { contratosOficiais } from "./missoes.js";
 import { quadroIncursao } from "./incursoes.js";
 import { telaTreino, guardarTreino } from "./treinamento.js";
@@ -234,6 +234,13 @@ function menu() {
     );
     b.innerHTML = svg(MI[k][1]) + "<span>" + MI[k][0] + "</span>";
     b.dataset.operacao = k;
+    if (k === "sistema") {
+      const mensagens = contarNaoLidas();
+      const selo = el("small", String(mensagens), b);
+      selo.dataset.mensagensSistema = "";
+      selo.setAttribute("aria-hidden", "true");
+      selo.hidden = !mensagens;
+    }
     b.classList.toggle("nav-ativa", runtime.aba === k);
     if (k === "portal") b.classList.add("nav-fenda");
   }
@@ -354,9 +361,11 @@ function menu() {
     "small",
     runtime.aba === "perso"
       ? "NOVO CAÇADOR"
-      : runtime.local === "associacao"
-        ? "ASSOCIAÇÃO DOS CAÇADORES"
-        : "SISTEMA / VEYR",
+      : runtime.aba === "sistema" && s.sistema.manifesto
+        ? "SISTEMA · INTERVALO"
+        : runtime.local === "associacao"
+          ? "ASSOCIAÇÃO DOS CAÇADORES"
+          : "SISTEMA / VEYR",
     texto,
   );
   el(
@@ -472,7 +481,7 @@ function barraViva() {
     }
 }
 
-function abaStatus(d) {
+export function abaStatus(d, mostrarClasse = true) {
   d.classList.add("status-layout");
   const vitrine = el("section", "", d);
   vitrine.className = "vitrine";
@@ -530,7 +539,7 @@ function abaStatus(d) {
       .join(" · "),
     detalhe,
   );
-  abaClasse(detalhe);
+  if (mostrarClasse) abaClasse(detalhe);
 }
 
 function abaDespertar(d) {
@@ -588,7 +597,7 @@ function abaDespertar(d) {
   });
 }
 
-function abaPoderes(d) {
+export function abaPoderes(d) {
   el(
     "p",
     `${pontosH()} pontos disponíveis · +15% de dano e −6% de recarga por grau`,
@@ -601,6 +610,9 @@ function abaPoderes(d) {
       "",
       () => {
         s.hab = { ...s.hab, [i]: grau(i) + 1 };
+        notificar("pratica", `${n} aprimorada · grau ${grau(i)}.`, {
+          agrupar: "hab-" + i,
+        });
         somInterface("equipar");
         feito();
       },

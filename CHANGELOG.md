@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — Manifestação do Sistema
+
+- Manifestações comuns, importantes e cinematográficas ligadas a eventos de combate, missões, atributos, forja, domínio e campanha.
+- Histórico persistente, prioridade, agrupamento, leitura e volume exclusivo da voz.
+- Protocolo emergencial durante encontros elegíveis, com prazo, recompensa resgatável e condições ocultas de uso único.
+- Arquivo do Intervalo integra as telas de atributos, habilidades e recompensas sem alterar os sistemas da Associação.
+
 ## 0.4.0 — O Despertar do Sistema · abertura jogável
 
 - Campanha em Veyr com quatro capítulos de abertura, a manifestação do Intervalo e o arquivo privado persistente.

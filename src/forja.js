@@ -1,3 +1,4 @@
+import { notificar } from "./sistema.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
 import { SLOTS, GEMAS } from "./catalogs.js";
@@ -67,8 +68,9 @@ export function aprimorar(item, aleatorio = Math.random) {
   return false;
 }
 
-function notificar(texto, sucesso = true) {
-  runtime.faixa = { txt: texto, t: 2.8 };
+function feedbackForja(texto, sucesso = true) {
+  runtime.faixa = { txt: texto, t: 2.8, registrada: true };
+  notificar(sucesso ? "forja" : "geral", texto);
   sfx(sucesso ? 450 : 250, 0.29, "triangle", sucesso ? 920 : 95);
   feito();
 }
@@ -143,7 +145,7 @@ export function telaForja(d) {
       () => {
         const r = aprimorar(item);
         if (r !== null)
-          notificar(
+          feedbackForja(
             r
               ? `${nome(item)} aprimorado`
               : "A forja falhou · proteção aumentada",
@@ -177,7 +179,7 @@ export function telaForja(d) {
           debitar({ mana: 1, essencia: 1 });
           s.ouro -= 45;
           item.imbuido = k;
-          notificar(`${rotulo} imbuída em ${nome(item)}`);
+          feedbackForja(`${rotulo} imbuída em ${nome(item)}`);
         },
         ficha,
         item.imbuido === k ||
@@ -201,7 +203,7 @@ export function telaForja(d) {
           )
             return;
           (item.g ??= []).push(k);
-          notificar(`${rotulo} engastada`);
+          feedbackForja(`${rotulo} engastada`);
         },
         ficha,
         !quantidade(k) || (item.g?.length ?? 0) >= 2,
@@ -224,7 +226,7 @@ export function telaForja(d) {
           s.bag = s.bag.filter((x) => x !== item);
           confirmar = false;
           selecionado = null;
-          notificar(`Reciclagem · ${q} fragmentos recuperados`);
+          feedbackForja(`Reciclagem · ${q} fragmentos recuperados`);
         },
         ficha,
       ).className = "primario";

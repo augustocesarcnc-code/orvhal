@@ -1,15 +1,16 @@
+import { receberContencao, atualizarDiariaSistema } from "./system-missions.js";
 import { eventoAtual } from "./incursoes.js";
 import { s } from "./save.js";
 import { el, bt } from "./dom.js";
 import { runtime } from "./runtime.js";
-import { abrir, feito, menu } from "./interface.js";
+import { abrir, feito, menu, abaStatus, abaPoderes } from "./interface.js";
 import { CLASSES } from "./catalogs.js";
 import { CAPITULOS, grauPratica, premiarSistema } from "./system-journey.js";
 import { iniciarProva, PROVAS } from "./system-trials.js";
 import { TITULOS_SISTEMA } from "./system-state.js";
 import { HAB } from "./skills.js";
 import { dia } from "./quests.js";
-import { historicoSistema, vozDoSistema } from "./sistema.js";
+import { historicoSistema, notificar, marcarHistoricoLido } from "./sistema.js";
 import { tarefasDoSistema } from "./missoes.js";
 import { vidaMax } from "./player.js";
 
@@ -17,6 +18,9 @@ let aba = "Jornada";
 const abas = [
   "Jornada",
   "Missões",
+  "Status e atributos",
+  "Habilidades",
+  "Recompensas",
   "Arquivo dimensional",
   "Provas",
   "Histórico",
@@ -64,7 +68,8 @@ function jornada(pai) {
   }
 }
 
-function missoes(pai) {
+function diario(pai) {
+  atualizarDiariaSistema();
   const sistema = s.sistema;
   const hoje = dia();
   const entregue = sistema.diario?.dia === hoje.dia && sistema.diario.concluido;
@@ -83,16 +88,72 @@ function missoes(pai) {
         (sistema.diario?.dia === hoje.dia && sistema.diario.concluido)
       )
         return;
-      sistema.diario = { dia: hoje.dia, concluido: true };
+      sistema.diario = { dia: hoje.dia, concluido: true, pronta: true };
       premiarSistema({ ecos: 5, sigilos: 3, pontos: 1, cura: 0.5 });
-      vozDoSistema(
-        "Registro diário concluído. A vitalidade respondeu ao selo.",
+      notificar("concluida", "Registro diário concluído.");
+      notificar(
+        "recompensa",
+        "5 ecos, 3 sigilos, 1 ponto e recuperação de vitalidade.",
       );
       feito();
     },
     area,
     entregue || hoje.mortes < 8,
   );
+}
+
+function ocorrencia(pai) {
+  const r = s.sistema.ocorrencia;
+  if (!r) return;
+  const painel = secao(
+    pai,
+    "PROTOCOLO DE CONTENÇÃO",
+    r.nome,
+    "Derrote a ameaça dentro do prazo. Sem penalidade por falha.",
+  );
+  painel.classList.add("intervalo-emergencia");
+  if (r.fase === "ativa")
+    el(
+      "p",
+      `Prazo restante: ${Math.ceil(runtime.ameacaSistema?.restante ?? 0)} s`,
+      painel,
+    ).dataset.prazoSistema = "";
+  if (r.fase === "encerrada") el("p", "Protocolo encerrado.", painel);
+  if (r.fase === "recebida") el("p", "Recompensa recebida.", painel);
+  if (r.fase === "pronta")
+    bt(
+      "Resgatar 4 ecos e 2 sigilos",
+      () => {
+        if (receberContencao()) feito();
+      },
+      painel,
+    ).className = "primario";
+}
+
+function missoes(pai) {
+  diario(pai);
+  ocorrencia(pai);
+  const sistema = s.sistema;
+  if (sistema.prova) {
+    secao(
+      pai,
+      "PROVA EM CURSO",
+      PROVAS[sistema.prova.tipo].nome,
+      "Conclua o objetivo e atravesse o portal. O prazo e as penalidades constam na aba Provas.",
+    );
+  }
+  for (const [id, texto] of [
+    ["limiar", "Sobreviveu no limiar da vitalidade"],
+    ["superior", "Derrotou um guardião de rank superior"],
+    ["passagem", "Descobriu uma passagem secreta"],
+    [
+      "ressonancia",
+      "Desbloqueou o Pulso do Intervalo pelo domínio de habilidade",
+    ],
+    ["pulsoInteiro", "Fechou uma Fenda sem usar poções"],
+  ]) {
+    if (sistema.marcas[id]) secao(pai, "CONDIÇÃO OCULTA ATENDIDA", texto, "");
+  }
   if (sistema.emergencia && eventoAtual()?.id === sistema.emergencia)
     secao(
       pai,
@@ -154,7 +215,7 @@ function arquivo(pai) {
         if (!disponivel() || sistema.sigilos < custo) return;
         sistema.sigilos -= custo;
         comprar();
-        vozDoSistema(`Permuta concluída · ${nome}.`);
+        notificar("recompensa", `Permuta concluída · ${nome}.`);
         feito();
       },
       loja,
@@ -182,6 +243,11 @@ function arquivo(pai) {
       runtime.ativo,
     );
   }
+}
+
+function habilidades(pai) {
+  const sistema = s.sistema;
+  abaPoderes(pai);
   const pratica = secao(
     pai,
     "PRÁTICA",
@@ -266,6 +332,14 @@ function provas(pai) {
   );
 }
 
+export function abrirSecaoSistema(nome) {
+  if (!abas.includes(nome)) return;
+  aba = nome;
+  if (aba === "Histórico") marcarHistoricoLido();
+  if (runtime.aba === "sistema") menu();
+  else abrir("sistema");
+}
+
 export function telaSistema(pai) {
   pai.classList.add("intervalo");
   const sistema = s.sistema;
@@ -285,8 +359,7 @@ export function telaSistema(pai) {
     const botao = bt(
       nome,
       () => {
-        aba = nome;
-        menu();
+        abrirSecaoSistema(nome);
         document
           .querySelector('.intervalo nav button[aria-current="true"]')
           ?.focus();
@@ -298,7 +371,21 @@ export function telaSistema(pai) {
   }
   if (aba === "Jornada") jornada(pai);
   if (aba === "Missões") missoes(pai);
+  if (aba === "Status e atributos") abaStatus(el("section", "", pai), false);
+  if (aba === "Habilidades") habilidades(pai);
+  if (aba === "Recompensas") {
+    diario(pai);
+    ocorrencia(pai);
+    bt(
+      "Consultar contratos do Sistema",
+      () => abrirSecaoSistema("Missões"),
+      pai,
+    );
+  }
   if (aba === "Arquivo dimensional") arquivo(pai);
   if (aba === "Provas") provas(pai);
-  if (aba === "Histórico") historicoSistema(pai);
+  if (aba === "Histórico") {
+    marcarHistoricoLido();
+    historicoSistema(pai);
+  }
 }

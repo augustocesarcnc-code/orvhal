@@ -92,3 +92,23 @@ function ambiente() {
     som(180, 0.04, "triangle", s.cfg.sfx * 0.15, 97);
 }
 setInterval(ambiente, 950);
+
+const SONS_SISTEMA = {
+  azul: [380, 620],
+  violeta: [260, 790],
+  dourado: [470, 990],
+  vermelho: [320, 112],
+};
+export function somNotificacao(cor, nivel) {
+  const [inicio, fim] = SONS_SISTEMA[cor];
+  const v = s.cfg.somSistema;
+  som(
+    inicio,
+    nivel === "comum" ? 0.16 : 0.48,
+    cor === "vermelho" ? "triangle" : "sine",
+    v,
+    fim,
+  );
+  if (nivel === "cinema")
+    som(inicio * 0.5, 1.1, "triangle", v * 0.55, fim * 0.7);
+}

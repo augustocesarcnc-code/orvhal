@@ -1,7 +1,7 @@
 import { menu } from "./interface.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
-import { vozDoSistema, avisar } from "./sistema.js";
+import { vozDoSistema, avisar, notificar } from "./sistema.js";
 import { TITULOS_SISTEMA } from "./system-state.js";
 import { faiscas } from "./effects.js";
 import { vidaMax } from "./player.js";
@@ -81,6 +81,7 @@ export function premiarSistema({
   cura = 0,
 } = {}) {
   const sistema = s.sistema;
+  const ressonancia = Math.floor(sistema.ecos / 20);
   sistema.ecos += ecos;
   sistema.sigilos += sigilos;
   s.pts += pontos;
@@ -89,23 +90,48 @@ export function premiarSistema({
       vidaMax(),
       runtime.h.vida + Math.ceil(vidaMax() * cura),
     );
+  if (pontos)
+    notificar(
+      "atributo",
+      `+${pontos} ponto(s) de atributos · ${s.pts} livres.`,
+    );
+  if (Math.floor(sistema.ecos / 20) > ressonancia)
+    notificar(
+      "evolucao",
+      `Ressonância ${1 + Math.floor(sistema.ecos / 20)} · sua assinatura mudou.`,
+      { nivel: "importante" },
+    );
 }
 
-function marcar(id, texto, premio, titulo) {
+function marcar(
+  id,
+  texto,
+  premio,
+  titulo,
+  categoria = titulo ? "titulo" : "condicao",
+) {
   const sistema = s.sistema;
   if (!sistema.manifesto || sistema.marcas[id]) return false;
   sistema.marcas[id] = true;
   if (titulo) sistema.titulos.push(titulo);
   premiarSistema(premio);
-  vozDoSistema(texto, true);
+  notificar(categoria, texto, {
+    nivel: id === "ressonancia" ? "cinema" : "importante",
+  });
   salvar();
   return true;
 }
 
-export function observarDerrota(monstro, rankFenda, rankOficial) {
+export function observarDerrota(monstro, rankFenda, rankOficial, nome) {
+  if (monstro.chefe)
+    notificar("chefe", `${nome} foi derrotado. O selo se enfraqueceu.`);
   if (monstro.chefe) manifestar();
   if (!s.sistema.manifesto) return;
-  if (runtime.h.vida > 0 && runtime.h.vida <= vidaMax() * 0.22) {
+  if (
+    monstro.vida <= 0 &&
+    runtime.h.vida > 0 &&
+    runtime.h.vida <= vidaMax() * 0.22
+  ) {
     marcar(
       "limiar",
       "Você manteve o pulso. Título recebido: Sobrevivente do Limiar (+3 defesa).",
@@ -133,6 +159,8 @@ export function descobrirPassagem() {
       "passagem",
       "A passagem que você encontrou estava fora do registro. Fragmento de memória armazenado.",
       { ecos: 12, sigilos: 4 },
+      undefined,
+      "descoberta",
     )
   ) {
     s.sistema.memoria++;
@@ -145,13 +173,16 @@ export function registrarPratica(id) {
   if (runtime.treino || !sistema.manifesto || sistema.usos[id] >= 50) return;
   sistema.usos[id]++;
   if (sistema.usos[id] % 10 === 0) {
-    vozDoSistema(
+    notificar(
+      "pratica",
       `O gesto se tornou memória. Nível de prática ${grauPratica(id)} desbloqueado.`,
     );
     marcar(
       "ressonancia",
       "Ressonância recuperada · Pulso do Intervalo disponível na barra (Y).",
       { ecos: 8, pontos: 1 },
+      undefined,
+      "habilidade",
     );
   }
   salvar();
@@ -197,15 +228,27 @@ export function alertarEmergencia(incursao) {
   const sistema = s.sistema;
   if (!sistema.manifesto || sistema.emergencia === incursao.id) return;
   sistema.emergencia = incursao.id;
-  vozDoSistema(
-    "Emergência · A rua de Veyr perdeu a própria assinatura. Responda à ruptura pela Central de Incursões.",
-    true,
-  );
+  notificar("emergencia", "A rua de Veyr perdeu a própria assinatura.", {
+    nivel: "importante",
+    detalhe:
+      "Contenha a ruptura pela Central de Incursões. Recompensa: 8 ecos, 4 sigilos e vitalidade. Sem penalidade por recusa.",
+  });
 }
 
 export function resolverEmergencia(incursao) {
   if (!incursao || s.sistema.emergencia !== incursao.id) return;
   s.sistema.emergencia = 0;
   premiarSistema({ ecos: 8, sigilos: 4, cura: 1 });
-  vozDoSistema("Emergência encerrada. A rua voltou ao registro.");
+  notificar("concluida", "Emergência encerrada. A rua voltou ao registro.");
+  notificar("recompensa", "Ruptura contida · 8 ecos, 4 sigilos e vitalidade.");
+}
+
+export function observarRetorno() {
+  if (!runtime.guardiaoDerrotado || runtime.pocoesFenda || runtime.provaAtiva)
+    return;
+  marcar(
+    "pulsoInteiro",
+    "Condição oculta · você fechou uma Fenda sem beber poções.",
+    { ecos: 7, sigilos: 2 },
+  );
 }

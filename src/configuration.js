@@ -18,6 +18,7 @@ function config(d) {
   for (const [k, n] of [
     ["mus", "Música"],
     ["sfx", "Efeitos"],
+    ["somSistema", "Voz do Sistema"],
   ]) {
     const l = el("label", n + " ", el("div", "", audio)),
       r = el("input", "", l);
@@ -71,6 +72,18 @@ function config(d) {
   modo.onchange = () => {
     c.lootTab = modo.value;
     runtime.lootVisivel = false;
+    salvar();
+  };
+  const canal = el("select", "", el("label", "Manifestações do Sistema ", d));
+  for (const [id, nome] of [
+    ["todas", "Todas"],
+    ["essenciais", "Apenas centrais"],
+    ["silenciosas", "Somente no histórico"],
+  ])
+    el("option", nome, canal).value = id;
+  canal.value = c.notificacoes;
+  canal.onchange = () => {
+    c.notificacoes = canal.value;
     salvar();
   };
   bt("Voltar à seleção de personagens", trocarPersonagem, d);

@@ -578,3 +578,13 @@ A abertura jogável se passa em Veyr. O registro com Seren leva à primeira Fend
 ### Auditoria da primeira implementação
 
 A [auditoria de Orvhal 0.4](AUDITORIA-0.4.md) registra a jornada de uma personagem criada do zero até o epílogo, as correções de entrada, saque e patrulhas, e as prioridades para as próximas versões.
+
+## 0.4.1 — Manifestação do Sistema
+
+O Intervalo reage aos eventos reais da jornada. Os registros comuns aparecem acima da barra de habilidades, os importantes abrem uma projeção central com ação opcional e as transmissões narrativas, o despertar de poderes e a mudança de classe usam a manifestação cinematográfica. A Associação conserva seus comunicados públicos no alto. O registro do caçador pode sinalizar progressão antes da revelação. As seções privadas são reveladas com a história.
+
+A fila central ordena registros por prioridade. Um alerta urgente pode suspender a mensagem em curso. A fila agrupa registros da mesma categoria e origem de evento em uma janela curta, conserva as últimas 60 entradas no save do personagem e sinaliza mensagens não lidas. Janelas abertas suspendem a exibição privada. O jogador pode escolher os níveis visíveis e regular o volume da voz em Ajustes. O modo silencioso conserva o histórico.
+
+O Protocolo de Contenção surge durante o encontro com um guardião de rank superior até duas faixas acima do rank oficial ou com um guardião de expedição. Há um protocolo por dia, com prazo de combate e sem punição por falha. Derrotar a ameaça libera o resgate de ecos e sigilos pela aba Recompensas. A ruptura de Veyr continua usando a operação da Associação, com uma manifestação privada adicional. Vigília, mudança de classe, treinamento e as missões anteriores conservam suas regras. Prática exige uma ameaça próxima ou um alvo válido para a habilidade.
+
+O Arquivo do Intervalo reaproveita os controles de atributos e habilidades e reúne os contratos, títulos, provas, permutas, inventário dimensional e histórico. A trilha de campanha preserva Veyr, a Associação, as Fendas existentes, os sprites LPC e os cenários 2.5D semirrealistas.

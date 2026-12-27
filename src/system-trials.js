@@ -5,7 +5,7 @@ import { entrar, criatura, fim } from "./dungeons.js";
 import { podeEquipar } from "./items.js";
 import { CLASSES } from "./catalogs.js";
 import { menu } from "./interface.js";
-import { vozDoSistema } from "./sistema.js";
+import { notificar, vozDoSistema } from "./sistema.js";
 import { premiarProva, premiarSistema } from "./system-journey.js";
 import { vidaMax } from "./player.js";
 
@@ -32,10 +32,14 @@ export function resolverProva(sucesso) {
         if (item && !podeEquipar(item)) delete s.eq[slot];
       }
       premiarSistema({ ecos: 12, pontos: 1, cura: 1 });
-      vozDoSistema(`Mudança de classe concluída · ${CLASSES[alvo][0]}.`, true);
+      notificar(
+        "classe",
+        `Mudança de classe concluída · ${CLASSES[alvo][0]}.`,
+        { nivel: "cinema" },
+      );
     } else {
       premiarProva(tipo);
-      vozDoSistema(`${PROVAS[tipo].nome} concluída.`);
+      notificar("concluida", `${PROVAS[tipo].nome} concluída.`);
     }
   } else {
     const penalidade = Math.min(sistema.sigilos, PROVAS[tipo].penalidade);
@@ -43,7 +47,8 @@ export function resolverProva(sucesso) {
     // An interrupted campaign run refunds the story key until the chapter is complete.
     if (tipo === "dupla" && sistema.capitulo === 3)
       sistema.chaves.dupla = Math.min(99, sistema.chaves.dupla + 1);
-    vozDoSistema(
+    notificar(
+      penalidade ? "penalidade" : "geral",
       penalidade
         ? `Prova encerrada · ${penalidade} sigilos consumidos.`
         : "O Sistema registrou uma tentativa interrompida.",
@@ -93,9 +98,10 @@ export async function iniciarProva(tipo, alvo = "") {
     runtime.h.x = 600;
     runtime.h.y = 648;
   }
-  vozDoSistema(
+  notificar(
+    "missao",
     `${PROVAS[tipo].nome} aberta. Esta passagem reconhece uma única assinatura.`,
-    true,
+    { nivel: "importante" },
   );
   salvar();
   menu();

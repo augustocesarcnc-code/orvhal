@@ -1,3 +1,4 @@
+import { perderOcorrencia, atualizarDiariaSistema } from "./system-missions.js";
 import { sincronizarCampanha } from "./system-journey.js";
 import { resolverProva } from "./system-trials.js";
 import { atualizarRotulos } from "./loot-labels.js";
@@ -48,6 +49,8 @@ async function iniciar() {
   await Promise.all([spritesProntos, ativarAmbiente("cidade")]);
   novo();
   sincronizarCampanha();
+  perderOcorrencia();
+  atualizarDiariaSistema();
   if (s.sistema.prova) resolverProva(false);
   if (!s.criado) runtime.aba = "perso";
 

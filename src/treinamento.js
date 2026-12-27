@@ -1,3 +1,4 @@
+import { notificar } from "./sistema.js";
 import { registrarTreinoArma } from "./proficiencia.js";
 import { ctx } from "./canvas.js";
 import { s, salvar } from "./save.js";
@@ -96,7 +97,16 @@ function novaSessao() {
     nasce: 0,
     esc: 1.08,
   }));
-  runtime.faixa = { txt: "Treinamento · sessão de 30 segundos", t: 2.7 };
+  runtime.faixa = {
+    txt: "Treinamento · sessão de 30 segundos",
+    t: 2.7,
+    registrada: s.sistema.manifesto,
+  };
+  if (s.sistema.manifesto)
+    notificar(
+      "missao",
+      "Exercício recebido · oito acertos e duas defesas ou esquivas.",
+    );
 }
 
 async function entrarTreino() {
@@ -184,6 +194,8 @@ export function avancarTreino(dt) {
     dados.premio = hoje();
     registrarTreinoArma(t);
     s.ouro += 25;
+    if (s.sistema.manifesto)
+      notificar("recompensa", "Exercício registrado · 25 ouro e proficiência.");
     const k = s.classe ?? "inicial";
     dados.proficiencia[k] = Math.min(100, (dados.proficiencia[k] ?? 0) + 1);
   }

@@ -6,7 +6,7 @@ import { meuRank } from "./progression.js";
 import { el, bt } from "./dom.js";
 import { feito } from "./interface.js";
 import { alterarMaterial } from "./materiais.js";
-import { avisar } from "./sistema.js";
+import { avisar, notificar } from "./sistema.js";
 
 const hoje = () => new Date().toLocaleDateString("sv-SE");
 const TITULOS = {
@@ -40,7 +40,7 @@ function contrato(
       recompensas[id] = true;
       s.ouro += recompensa;
       if (material) alterarMaterial(material, 1);
-      avisar("pessoal", `Missão concluída · ${nome}`);
+      notificar("concluida", `Missão concluída · ${nome}`);
       feito();
     },
     item,

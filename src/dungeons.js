@@ -1,5 +1,6 @@
+import { perderOcorrencia } from "./system-missions.js";
 import { recolherSaqueFinal } from "./economy.js";
-import { concluirCapitulo } from "./system-journey.js";
+import { concluirCapitulo, observarRetorno } from "./system-journey.js";
 import { atravessarProva, resolverProva } from "./system-trials.js";
 import { avisar } from "./sistema.js";
 import { alterarMaterial } from "./materiais.js";
@@ -112,6 +113,8 @@ async function entrar(r) {
   runtime.treino = null;
   runtime.saidaCripta = false;
   runtime.bauCripta = false;
+  runtime.guardiaoDerrotado = false;
+  runtime.pocoesFenda = 0;
   runtime.h.y = runtime.campoFenda?.entrada.y ?? 733;
   runtime.ms = [];
   runtime.ativo = true;
@@ -137,6 +140,7 @@ async function entrar(r) {
 }
 
 function fim(t) {
+  perderOcorrencia();
   if (runtime.provaAtiva) resolverProva(false);
   runtime.mandatoGuilda = false;
   runtime.defesaRuptura = false;
@@ -164,6 +168,7 @@ export function concluirFenda() {
   if (runtime.carregando) return;
   recolherSaqueFinal();
   if (runtime.provaAtiva) return atravessarProva();
+  observarRetorno();
   concluirCapitulo();
   dia().fendas++;
   s.tot.f++;
@@ -185,6 +190,7 @@ export function concluirFenda() {
 function pocao() {
   if (runtime.ativo && s.pocoes && runtime.h.vida < vidaMax()) {
     s.pocoes--;
+    runtime.pocoesFenda = (runtime.pocoesFenda ?? 0) + 1;
     runtime.h.vida = Math.min(vidaMax(), runtime.h.vida + 60);
     salvar();
     menu();

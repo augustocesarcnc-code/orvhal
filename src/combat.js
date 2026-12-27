@@ -1,3 +1,8 @@
+import {
+  atualizarOcorrencia,
+  registrarContencao,
+  atualizarDiariaSistema,
+} from "./system-missions.js";
 import { observarDerrota } from "./system-journey.js";
 import { passoProva } from "./system-trials.js";
 import { registrarUsoArma, nivelArma } from "./proficiencia.js";
@@ -11,7 +16,7 @@ import { s, salvar } from "./save.js";
 import { cls, corClasse, vidaMax, ataque, veloc, direcao } from "./player.js";
 import { bonusG } from "./guilds.js";
 import { runtime } from "./runtime.js";
-import { chamar, MULT, fenda, fim, concluirFenda } from "./dungeons.js";
+import { chamar, MULT, TEMAS, fenda, fim, concluirFenda } from "./dungeons.js";
 import { menu } from "./interface.js";
 import {
   meuRank,
@@ -151,6 +156,7 @@ function passo(dt) {
     avancarTreino(dt);
     return;
   }
+  atualizarOcorrencia(dt);
   atualizarInimigos(dt);
   atualizarChefes(dt);
   if (runtime.h.vida <= 0 && poder(4) && !runtime.h.usou) {
@@ -165,12 +171,14 @@ function passo(dt) {
   const nivelAnterior = s.lv;
   const rankAnterior = meuRank();
   for (const m of derrotados) {
+    registrarContencao(m);
     if (runtime.defesaRuptura) continue;
     if (runtime.exploracao) {
       derrotaExpedicao(m);
       continue;
     }
-    observarDerrota(m, fenda, meuRank());
+    if (m.chefe) runtime.guardiaoDerrotado = true;
+    observarDerrota(m, fenda, meuRank(), TEMAS[fenda][1]);
     dia().mortes++;
     s.tot.k++;
     soltar(m);
@@ -185,6 +193,7 @@ function passo(dt) {
       subiuNivel(rankAnterior);
       menu();
     }
+    atualizarDiariaSistema();
     checarRank();
     salvar();
   }

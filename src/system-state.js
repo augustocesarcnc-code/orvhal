@@ -1,3 +1,4 @@
+import { EVENTOS } from "./system-events.js";
 import { CLASSES } from "./catalogs.js";
 
 const numero = (valor, max = Number.MAX_SAFE_INTEGER) =>
@@ -32,9 +33,15 @@ export function migrarSistema(fonte = {}) {
     titulos,
     titulo: titulos.includes(fonte.titulo) ? fonte.titulo : null,
     marcas: Object.fromEntries(
-      ["limiar", "superior", "passagem", "ressonancia", "vigilia", "dupla"].map(
-        (id) => [id, fonte.marcas?.[id] === true],
-      ),
+      [
+        "limiar",
+        "superior",
+        "passagem",
+        "ressonancia",
+        "vigilia",
+        "dupla",
+        "pulsoInteiro",
+      ].map((id) => [id, fonte.marcas?.[id] === true]),
     ),
     usos: Array.from({ length: 7 }, (_, i) => numero(fonte.usos?.[i], 50)),
     ramos: Array.isArray(fonte.ramos)
@@ -45,9 +52,23 @@ export function migrarSistema(fonte = {}) {
         ? {
             dia: diario.dia,
             concluido: diario.concluido === true,
+            pronta: diario.pronta === true,
           }
         : null,
     emergencia: numero(fonte.emergencia),
+    ocorrencia:
+      typeof fonte.ocorrencia?.dia === "string" &&
+      typeof fonte.ocorrencia.nome === "string" &&
+      ["ativa", "pronta", "encerrada", "recebida"].includes(
+        fonte.ocorrencia.fase,
+      )
+        ? {
+            nome: fonte.ocorrencia.nome.slice(0, 80),
+            dia: fonte.ocorrencia.dia,
+            fase: fonte.ocorrencia.fase,
+            limite: numero(fonte.ocorrencia.limite, 120),
+          }
+        : null,
     prova: ["dupla", "vigilia", "classe"].includes(fonte.prova?.tipo)
       ? {
           tipo: fonte.prova.tipo,
@@ -60,8 +81,20 @@ export function migrarSistema(fonte = {}) {
           .filter(
             (n) => typeof n?.texto === "string" && Number.isFinite(n.quando),
           )
-          .slice(0, 40)
-          .map((n) => ({ texto: n.texto.slice(0, 240), quando: n.quando }))
+          .slice(0, 60)
+          .map((n) => ({
+            texto: n.texto.slice(0, 240),
+            quando: n.quando,
+            categoria: Object.hasOwn(EVENTOS, n.categoria)
+              ? n.categoria
+              : "geral",
+            quantidade: numero(n.quantidade, 9999) || 1,
+            lida: n.lida !== false,
+            grupo:
+              typeof n.grupo === "string"
+                ? n.grupo.slice(0, 240)
+                : n.texto.slice(0, 240),
+          }))
       : [],
   };
 }

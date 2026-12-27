@@ -1,3 +1,4 @@
+import { notificar } from "./sistema.js";
 import { telaOperacoes } from "./operations.js";
 import { ganharXP } from "./progression.js";
 import { EXPS } from "./catalogs.js";
@@ -26,6 +27,8 @@ function abaQuests(d) {
         q.pego[k] = true;
         s.ouro += 50;
         s.pts++;
+        notificar("atributo", `+1 ponto de atributo · ${s.pts} livres.`);
+        notificar("concluida", `${n} · 50 ouro.`);
         feito();
       },
       el("div", "", d),

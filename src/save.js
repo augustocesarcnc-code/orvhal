@@ -74,7 +74,13 @@ export function migrar(dados) {
     hab: {},
   };
   s.cfg.lootTab = fonte.cfg?.lootTab === "alternar" ? "alternar" : "manter";
-  for (const chave of ["mus", "sfx"]) {
+  s.cfg.notificacoes = ["essenciais", "silenciosas"].includes(
+    fonte.cfg?.notificacoes,
+  )
+    ? fonte.cfg.notificacoes
+    : "todas";
+  s.cfg.somSistema = 0.6;
+  for (const chave of ["mus", "sfx", "somSistema"]) {
     const valor = fonte.cfg?.[chave];
     if (Number.isFinite(valor)) s.cfg[chave] = Math.max(0, Math.min(1, valor));
   }

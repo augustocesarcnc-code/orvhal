@@ -1,7 +1,8 @@
 import { REQ, REQN, feitosDoRegistro, rankElegivel } from "./rank.js";
 import { menu } from "./interface.js";
 import { perto } from "./npcs.js";
-import { avisar } from "./sistema.js";
+import { HAB } from "./skills.js";
+import { avisar, notificar } from "./sistema.js";
 import { vidaMax, ataque, defesa } from "./player.js";
 import { GEMAS } from "./catalogs.js";
 import { s, salvar } from "./save.js";
@@ -96,18 +97,17 @@ function subiuNivel(antes) {
       ? `Rank ${RK[meuRank()]} alcançado.`
       : `Você chegou ao nível ${s.lv}.`,
   );
-  [523, 659, 784, 1047].forEach((f, i) =>
-    setTimeout(() => sfx(f, 0.25, "triangle"), i * 90),
-  );
   runtime.efeitos.push({ aura: 1, t: 1 });
   faiscas(runtime.h.x, runtime.h.y - 10, "#ffe08a", 30, 90);
   runtime.faixa = {
     txt:
       meuRank() > antes ? `Rank ${RK[meuRank()]} alcançado!` : `Nível ${s.lv}!`,
     t: 2.2,
+    registrada: true,
   };
 }
 function ganharXP(v) {
+  const anterior = s.lv;
   s.xp += v;
   while (s.xp >= s.lv * 60) {
     s.xp -= s.lv * 60;
@@ -115,6 +115,17 @@ function ganharXP(v) {
     s.pts += 3;
     runtime.h.vida = vidaMax();
   }
+  if (s.lv === anterior) return;
+  notificar("nivel", `Nível ${s.lv} alcançado.`, { agrupar: "nivel" });
+  notificar(
+    "atributo",
+    `${(s.lv - anterior) * 3} pontos de atributos recebidos. Você tem ${s.pts} pontos livres.`,
+    { agrupar: "atributos-livres" },
+  );
+  const novas = [...HAB.map(([nome, , , nv]) => [nome, nv]), ...PODERES].filter(
+    ([, nv]) => nv > anterior && nv <= s.lv,
+  );
+  for (const [nome] of novas) notificar("habilidade", `${nome} disponível.`);
 }
 
 export {
