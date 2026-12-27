@@ -1498,3 +1498,73 @@ test("recarga, reserva e cadência partem das regras das seis classes", async (t
   assert.ok(Math.abs(resultados.dano - 16.12) < 1e-10);
   assert.equal(resultados.defesa, 0);
 });
+
+test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      nome: "Íria",
+      classe: "guerreiro",
+      criado: 1,
+      bag: [{ id: "lamina", slot: "arma", t: 0, up: 0, armaTipo: "espada" }],
+      eq: { arma: "lamina" },
+    },
+  });
+  const encaixes = await page.evaluate(async () => {
+    const { folhaArsenal, MEDIDA_PECA } = await import("/src/arsenal-art.js");
+    const t = MEDIDA_PECA;
+    const margem = (t - 64) / 2;
+    return [
+      "@espada",
+      "@prisma",
+      "@arco",
+      "@silvestre",
+      "@adaga:esq",
+      "@escudo",
+    ].map((camada) => {
+      const apoio = camada === "@adaga:esq" || camada === "@escudo";
+      const imagem = folhaArsenal(camada, "walk").getContext("2d");
+      const punhos = apoio
+        ? [
+            [30, 46],
+            [23, 47],
+          ]
+        : [
+            [35, 48],
+            [45, 49],
+          ];
+      return [1, 5].every((coluna, i) => {
+        const [x, y] = punhos[i];
+        return (
+          imagem.getImageData(coluna * t + margem + x, t + margem + y, 1, 1)
+            .data[3] > 200
+        );
+      });
+    });
+  });
+  assert.ok(encaixes.every(Boolean), JSON.stringify(encaixes));
+
+  await page.evaluate(async () => {
+    const { ctx } = await import("/src/canvas.js");
+    const { folhaArsenal, MEDIDA_PECA } = await import("/src/arsenal-art.js");
+    const espada = folhaArsenal("@espada", "walk");
+    const desenhar = ctx.drawImage;
+    ctx.drawImage = function (imagem, ...args) {
+      if (imagem === espada) window.quadroEspada = args[0] / MEDIDA_PECA;
+      return desenhar.call(this, imagem, ...args);
+    };
+  });
+  await page.keyboard.down("a");
+  await frames(page, 8);
+  const andando = await page.evaluate(() => window.quadroEspada);
+  await page.keyboard.up("a");
+  await frames(page, 1);
+  assert.equal(await page.evaluate(() => window.quadroEspada), 0);
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("a");
+  await frames(page, 8);
+  const correndo = await page.evaluate(() => window.quadroEspada);
+  await page.keyboard.up("a");
+  await page.keyboard.up("Shift");
+  assert.deepEqual([andando, correndo], [3, 5]);
+});

@@ -227,7 +227,7 @@ function arma(x, id, puxada = 0) {
     linha(x, pontos, galho ? "#6f9c80" : "#ad754b", 3);
     linha(x, pontos, "#e1c496");
     linha(x, [pontos[0], [-7 - puxada * 8, 0], pontos.at(-1)], "#efe0c2");
-    caixa(x, 6, -3, 5, 6, "#492e26");
+    caixa(x, galho ? 2 : 6, -3, 5, 6, "#492e26");
     if (puxada) {
       linha(
         x,
@@ -582,6 +582,127 @@ function veste(x, id, direcao) {
 
 const atlas = new Map();
 export const MEDIDA_PECA = 88;
+// Punhos medidos no corpo_walk.png de 64 px: repouso + oito quadros de passada.
+// Cada quadro contém a mão principal e a mão de apoio.
+const MAOS_PASSO_OESTE = [
+  [
+    [39, 48],
+    [24.5, 46],
+  ],
+  [
+    [35, 48],
+    [30, 46],
+  ],
+  [
+    [37, 48],
+    [28, 46],
+  ],
+  [
+    [41.5, 49],
+    [26, 46],
+  ],
+  [
+    [43, 49],
+    [24.5, 47],
+  ],
+  [
+    [45, 49],
+    [23.5, 47],
+  ],
+  [
+    [43, 49],
+    [25.5, 47],
+  ],
+  [
+    [40, 49],
+    [27, 46],
+  ],
+  [
+    [38, 48],
+    [29, 46],
+  ],
+];
+const MAOS_PASSO = [
+  [
+    [
+      [43.5, 47],
+      [20.5, 47],
+    ],
+    [
+      [43.5, 47],
+      [20.5, 47],
+    ],
+    [
+      [43.5, 45],
+      [20.5, 48],
+    ],
+    [
+      [42.5, 44],
+      [20.5, 49],
+    ],
+    [
+      [43.5, 45],
+      [20.5, 48],
+    ],
+    [
+      [43.5, 47],
+      [20.5, 47],
+    ],
+    [
+      [43.5, 48],
+      [20.5, 45],
+    ],
+    [
+      [43.5, 49],
+      [21.5, 44],
+    ],
+    [
+      [43.5, 48],
+      [20.5, 45],
+    ],
+  ],
+  MAOS_PASSO_OESTE,
+  [
+    [
+      [43.5, 48],
+      [20.5, 48],
+    ],
+    [
+      [43.5, 48],
+      [20.5, 48],
+    ],
+    [
+      [43.5, 46],
+      [20.5, 49],
+    ],
+    [
+      [43.5, 46],
+      [21.5, 50],
+    ],
+    [
+      [43.5, 46],
+      [20.5, 49],
+    ],
+    [
+      [43.5, 48],
+      [20.5, 48],
+    ],
+    [
+      [43.5, 49],
+      [20.5, 46],
+    ],
+    [
+      [42.5, 50],
+      [20.5, 46],
+    ],
+    [
+      [43.5, 49],
+      [20.5, 46],
+    ],
+  ],
+  MAOS_PASSO_OESTE.map((quadro) => quadro.map(([x, y]) => [64 - x, y])),
+];
+const BALANCO_PASSO = [0, 0, -0.13, -0.22, -0.13, 0, 0.13, 0.22, 0.13];
 const MAOS = [
   [
     [42, 46],
@@ -776,9 +897,12 @@ export function folhaArsenal(camada, pose) {
         } else veste(x, id, lin);
       } else {
         const ataque = pose !== "walk";
-        const principal = MAOS[lin][ataque ? col : 0];
-        const outra = OUTRA[lin];
-        const [a, b] = lado === "esq" || id === "escudo" ? outra : principal;
+        const apoio = lado === "esq" || id === "escudo";
+        const [a, b] = ataque
+          ? apoio
+            ? OUTRA[lin]
+            : MAOS[lin][col]
+          : MAOS_PASSO[lin][col][apoio ? 1 : 0];
         const eArco = id === "arco" || id === "silvestre";
         const puxada = pose === "disparo" ? [0, 0.35, 1, 1, 0.18, 0][col] : 0;
         let giro = ataque ? GIROS[lin][col] : GIROS[lin][0];
@@ -789,9 +913,15 @@ export function folhaArsenal(camada, pose) {
             [0, -0.15, 0.15, 0.2][lin] + [0, 0.1, 0.23, 0.38, 0.22, 0][col];
         if (eArco) giro = lin === 1 ? Math.PI : 0;
         if (id === "escudo") giro = ataque ? (col < 4 ? -0.18 : 0.3) : -0.08;
-        x.translate(a, b + (pose === "walk" && col % 4 === 2 ? -1 : 0));
+        if (!ataque) giro += BALANCO_PASSO[col];
+        x.translate(a, b);
         x.rotate(giro * (lado === "esq" && id !== "escudo" ? -0.94 : 1));
         if (id === "escudo") x.scale(lin % 2 ? 0.68 : 0.88, 0.88);
+        if (!ataque && id !== "escudo") {
+          // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.
+          if (eArco) x.translate(id === "silvestre" ? -4.5 : -8.5, 0);
+          else x.translate(0, -4);
+        }
         arma(x, id, puxada);
       }
       x.restore();
