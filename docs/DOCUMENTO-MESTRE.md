@@ -588,3 +588,7 @@ A fila central ordena registros por prioridade. Um alerta urgente pode suspender
 O Protocolo de Contenção surge durante o encontro com um guardião de rank superior até duas faixas acima do rank oficial ou com um guardião de expedição. Há um protocolo por dia, com prazo de combate e sem punição por falha. Derrotar a ameaça libera o resgate de ecos e sigilos pela aba Recompensas. A ruptura de Veyr continua usando a operação da Associação, com uma manifestação privada adicional. Vigília, mudança de classe, treinamento e as missões anteriores conservam suas regras. Prática exige uma ameaça próxima ou um alvo válido para a habilidade.
 
 O Arquivo do Intervalo reaproveita os controles de atributos e habilidades e reúne os contratos, títulos, provas, permutas, inventário dimensional e histórico. A trilha de campanha preserva Veyr, a Associação, as Fendas existentes, os sprites LPC e os cenários 2.5D semirrealistas.
+
+## 0.4.2 — Amostra do Arsenal
+
+A [amostra do arsenal](ARSENAL-0.4.2.md) documenta a auditoria dos sprites LPC, os 26 equipamentos iniciais, o estúdio e as evidências de combate. O padrão segue para avaliação visual antes da expansão progressiva em direção aos 300 modelos.

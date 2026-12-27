@@ -207,7 +207,23 @@ function quadroEfeito(x, tipo, f) {
         1.4,
       );
     }
-  } else if (tipo === "raio" || tipo === "arcano") {
+  } else if (tipo === "arcano") {
+    const fase = f * Math.PI * 1.8;
+    for (let i = 0; i < 3; i++) {
+      x.save();
+      x.rotate(fase + (i * Math.PI * 2) / 3);
+      const haste = [
+        [-4, 0],
+        [0, -r],
+        [7, -r * 0.75],
+        [3, -1],
+      ];
+      poligono(x, haste, cor);
+      segmento(x, [haste[0], haste[1], haste[2]], miolo, 1.2);
+      x.restore();
+    }
+    runas(x, r * 0.76, cor, miolo, f);
+  } else if (tipo === "raio") {
     const a = [
       [-8, 13],
       [2, -3],
@@ -238,7 +254,6 @@ function quadroEfeito(x, tipo, f) {
       cor,
       2.5,
     );
-    if (tipo === "arcano") runas(x, r * 0.65, cor, miolo, f);
   } else {
     for (let i = 0; i < 7; i++) {
       const a = i * 0.897;

@@ -7,3 +7,7 @@ Os 60 PNGs em `sprites/` foram extraídos do HTML fornecido. O backup original e
 O anexo não informa o mapeamento entre os PNGs exportados, seus arquivos de origem e a licença aplicável a cada combinação. Para distribuição pública, falta confirmar autorias e condições por componente a partir dos créditos originais do gerador. O texto agregado acima não seleciona uma licença para todos os PNGs.
 
 [Gerador Universal LPC](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator)
+
+## Amostra do Arsenal 0.4.2
+
+As novas formas de armas, escudo, vestimentas, ícones e efeitos foram desenhadas no código do Orvhal. Esta etapa reaproveita os PNGs LPC já creditados acima como base corporal e não adiciona arquivos de bibliotecas externas. A [auditoria do arsenal](../docs/ARSENAL-0.4.2.md) registra as referências públicas consultadas, o formato das folhas e as verificações pendentes de atribuição e compatibilidade.

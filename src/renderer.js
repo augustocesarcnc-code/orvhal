@@ -139,6 +139,15 @@ function desenhar(t) {
           runtime.h,
         ]
       : [...runtime.ms, ...(runtime.treino ? [] : companhia), runtime.h];
+  if (s.cfg.part)
+    for (const e of runtime.efeitos) {
+      if (!e.fantasma) continue;
+      const { x, y } = e.fantasma;
+      boneco(
+        { x, y, ang: runtime.h.ang, golpe: 0, opacidade: e.t * 1.15 },
+        heroi,
+      );
+    }
   if (arte) lista.push(...camadasFrente(lista));
   lista
     .sort((a, b) => a.y - b.y)
@@ -377,6 +386,7 @@ function pintarAura(o, rank, t) {
 
 function efeitosDesenhar() {
   for (const e of runtime.efeitos) {
+    if (e.fantasma) continue;
     if (e.p) {
       ctx.fillStyle = e.c;
       ctx.fillRect(e.x, e.y, 3, 3);

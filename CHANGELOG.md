@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — Amostra do Arsenal
+
+- 26 modelos originais de equipamentos com amostras das seis classes, pares com bônus e itens exclusivos.
+- Animações de preparação, contato e recuperação, flechas e efeitos elementais sincronizados, além de novos ícones das habilidades.
+- Estúdio de combate com câmera lenta, avanço por quadro, direções e amostra de carga.
+
 ## 0.4.1 — Manifestação do Sistema
 
 - Manifestações comuns, importantes e cinematográficas ligadas a eventos de combate, missões, atributos, forja, domínio e campanha.

@@ -8,7 +8,6 @@ import { runtime } from "./runtime.js";
 import { grau } from "./progression.js";
 import { ferir } from "./combat.js";
 import { passivoArma } from "./equipment.js";
-import { aliados } from "./party.js";
 import {
   MOVIMENTOS,
   animarCombate,
@@ -56,6 +55,13 @@ function executar(n, h, pm, alvo) {
       const x = h.x,
         y = h.y;
       moverNoPiso(h, Math.cos(h.ang) * 140, Math.sin(h.ang) * 140);
+      if (cls("assassino")) {
+        runtime.efeitos.push({ fantasma: { x, y }, t: 0.33 });
+        runtime.efeitos.push({
+          fantasma: { x: (x + h.x) / 2, y: (y + h.y) / 2 },
+          t: 0.26,
+        });
+      }
       const dx = h.x - x,
         dy = h.y - y;
       efeitoCombate(
@@ -179,9 +185,6 @@ const contatoSupremo = {
     runtime.barreira = 10;
     h.vida = vidaMax();
     efeitoCombate("escudo", h.x, h.y - 9, 56, 0, 0.79);
-    for (const a of aliados)
-      if (distancia(a, h) < 116)
-        efeitoCombate("escudo", a.x, a.y - 9, 29, 0, 0.68);
   },
   arqueiro(h, v) {
     runtime.furia = 0;

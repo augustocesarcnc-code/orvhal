@@ -68,7 +68,8 @@ function boneco(o, partes, utensilio) {
         ? 1 + (Math.floor(o.anda * 11) % 8)
         : 0,
     e = o.esc || 1;
-  const sombra = o.nasce > 0 ? 1 - o.nasce / 0.8 : 1;
+  const alpha = o.opacidade ?? 1;
+  const sombra = alpha * (o.nasce > 0 ? 1 - o.nasce / 0.8 : 1);
   ctx.save();
   ctx.globalAlpha = sombra;
   for (const [dx, dy, rx, ry, cor] of [
@@ -81,7 +82,8 @@ function boneco(o, partes, utensilio) {
     ctx.fill();
   }
   ctx.restore();
-  ctx.globalAlpha = o.nasce > 0 ? 1 - o.nasce / 0.8 : o.dor > 0 ? 0.5 : 1;
+  ctx.globalAlpha =
+    alpha * (o.nasce > 0 ? 1 - o.nasce / 0.8 : o.dor > 0 ? 0.5 : 1);
   const oito =
       ((Math.round((o.ang ?? Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8,
     lado = oito % 2 ? (oito === 1 || oito === 7 ? 1 : -1) : 0,

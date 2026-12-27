@@ -106,6 +106,31 @@ let heroi,
   limite,
   anterior;
 let amostras = [];
+const mostruario = Object.entries(AMOSTRAS).map(([classe, arma]) => {
+  const kit = {
+    arma,
+    peito: "peito-" + classe,
+    elmo: "elmo-" + classe,
+    escudo: classe === "guardiao" ? "parapeito" : null,
+  };
+  return {
+    partes: camadasCom((slot) =>
+      kit[slot] ? { ...PECAS[kit[slot]], modelo: kit[slot] } : null,
+    ),
+    perfil: MOVIMENTOS[classe],
+  };
+});
+const monstros = [
+  "orc",
+  "goblin",
+  "wolf",
+  "troll",
+  "zombie",
+  "minotaur",
+  "vampire",
+  "caveira",
+];
+
 function desenhar() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = "#121b28";
@@ -122,22 +147,43 @@ function desenhar() {
     for (let i = 0; i < 16; i++) {
       const x = 38 + (i % 8) * 57,
         y = 75 + Math.floor(i / 8) * 132;
-      const o = { ...heroi, x, y, ang: (i * Math.PI) / 4 };
-      boneco(o, partes);
-      if (frame / 60 >= perfil.impacto)
-        pintarArteCombate(ctx, {
-          arteCombate: [
-            {
-              tipo: perfil.efeito,
-              x,
-              y: y - 13,
-              raio: 35,
-              ang: o.ang,
-              dur: 0.85,
-              tempo: (frame / 60 - perfil.impacto) % 0.8,
-            },
-          ],
-        });
+      const modelo = mostruario[i % mostruario.length];
+      const o = { ...heroi, x, y, esc: 1.2, ang: (i * Math.PI) / 4 };
+      if (i >= 8) {
+        boneco({ ...o, movimento: null }, [monstros[i - 8], "calca"]);
+        continue;
+      }
+      const emCauda = ((anterior ?? 0) / 1000 + i * 0.14) % modelo.perfil.total;
+      const movimento = {
+        ...o,
+        golpe: modelo.perfil.total - emCauda,
+        movimento: { perfil: modelo.perfil, decorrido: emCauda },
+      };
+      boneco(movimento, modelo.partes);
+      pintarArteCombate(ctx, {
+        arteCombate: [
+          {
+            tipo: modelo.perfil.efeito,
+            x,
+            y: y - 12,
+            raio: 31,
+            ang: o.ang,
+            dur: 1,
+            tempo: emCauda,
+          },
+        ],
+        projeteis:
+          i % 3 === 0
+            ? [
+                {
+                  tipo: "flecha",
+                  x: x + 25 + emCauda * 32,
+                  y: y + 25,
+                  ang: 0.8,
+                },
+              ]
+            : [],
+      });
     }
   } else {
     boneco(
@@ -305,7 +351,7 @@ function ciclo(t) {
       if (amostras.length === 120) {
         amostras.sort((a, b) => a - b);
         $("dados").textContent =
-          `16 sprites · desenho p50 ${amostras[60].toFixed(2)} ms · p95 ${amostras[113].toFixed(2)} ms (120 amostras).`;
+          `8 caçadores e 8 monstros · desenho p50 ${amostras[60].toFixed(2)} ms · p95 ${amostras[113].toFixed(2)} ms (120 amostras).`;
         amostras = [];
       }
     }
