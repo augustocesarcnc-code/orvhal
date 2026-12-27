@@ -1357,3 +1357,4 @@ progress::-moz-progress-bar {
 .intervalo-emergencia small { color: #ffa5aa; }
 .intervalo .status-layout { align-items: start; }
 body #topo [data-mensagens-sistema][hidden] { display: none; }
+#jogo:has(#manifestacao:not([hidden])) #tutorial { visibility: hidden; }
