@@ -357,7 +357,7 @@ export function avancarMar() {
   const [x, y] = v.caverna ? [600, 370] : [mx, my];
   if (!pertoDo({ x, y }, 106)) return;
   const final = v.zona === ilha.zonas.length - 1;
-  const fator = v.formacao === "raid" ? 1.34 : 1;
+  const fator = v.formacao === "raid" ? (final ? 1.9 : 1.34) : 1;
   if (final) {
     const [nome, arte, tom, vida, dano] = ilha.chefe;
     const chefe = criatura(x, y, vida * fator, dano, true, [arte, tom]);

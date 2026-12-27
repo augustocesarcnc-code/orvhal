@@ -203,14 +203,15 @@ function grupo(dt) {
       if (alvoA && a.cd <= 0) {
         a.cd = 1;
         a.golpe = 0.42;
+        const dano = ataque() * (runtime.viagem?.formacao === "raid" ? 0.22 : 0.35);
         if (a.funcao === "Arqueiro" || a.funcao === "Mago")
           runtime.efeitos.push({
             linha: [a.x, a.y - 12, alvoA.x, alvoA.y - 12],
             t: 0.3,
           });
         if (runtime.viagem && a.funcao === "Assassino" && alvoA.vida < alvoA.max * 0.4) {
-          ferir(alvoA, ataque() * 0.58);
-        } else ferir(alvoA, ataque() * 0.35);
+          ferir(alvoA, dano * 1.66);
+        } else ferir(alvoA, dano);
       }
     }
     if (l > 2) {

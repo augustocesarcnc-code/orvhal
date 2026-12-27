@@ -17,7 +17,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
+if __package__:
+    from .campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
+else:
+    from campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
 
 DAY = 86400
 COOKIE = "orvhal_session"
