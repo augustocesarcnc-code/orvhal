@@ -104,14 +104,19 @@ const botao = (page, name) => page.getByRole("button", { name, exact: true });
 test("criação, Veyr, menus e persistência em desktop", async (t) => {
   const page = await abrir(t, { viewport: { width: 1440, height: 1000 } });
   await page.getByRole("textbox", { name: "Nome do caçador" }).fill("Selene");
+  assert.equal(await botao(page, "Começar aventura").isDisabled(), true);
+  await page.getByLabel("Classe inicial").selectOption("guerreiro");
   await botao(page, "Longo").click();
+  assert.equal(
+    await page.getByLabel("Classe inicial").inputValue(),
+    "guerreiro",
+  );
   await botao(page, "Começar aventura").click();
   await page.locator("#painel").waitFor({ state: "hidden" });
   assert.equal((await ficha(page)).criado, 1);
   await page.waitForTimeout(3100);
   await page.screenshot({ path: "artifacts/01-veyr.png" });
   await botao(page, "Status").click();
-  await page.getByRole("button", { name: /^Guerreiro:/ }).click();
   assert.equal((await ficha(page)).classe, "guerreiro");
   await botao(page, "✕").click();
   await page
@@ -124,10 +129,13 @@ test("criação, Veyr, menus e persistência em desktop", async (t) => {
   await entrar(page);
   await botao(page, "Status").click();
   assert.equal((await ficha(page)).nome, "Selene");
-  assert.equal(
-    await page.getByRole("button", { name: /^Guerreiro:/ }).isDisabled(),
-    true,
-  );
+  assert.equal(await page.getByLabel("Classe inicial").count(), 0);
+  assert.deepEqual(await page.locator(".atributos button").allTextContents(), [
+    "Força 0 +1",
+    "Agilidade 0 +1",
+    "Vitalidade 0 +1",
+    "Energia 0 +1",
+  ]);
 });
 
 test("equipamento e forja com save legado em tela móvel", async (t) => {
@@ -1351,4 +1359,37 @@ test("0.4.2 compra um arco de modelo próprio em +0 e aplica dano só após a ch
   });
   assert.deepEqual(tempos.slice(0, 3), [100, 100, "flecha"]);
   assert.ok(tempos[3] < 100);
+});
+
+test("um personagem antigo sem classe completa a criação e distribui energia", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Líria", criado: 1, lv: 7, pts: 2, vigor: 3, ouro: 80 },
+  });
+  await page.keyboard.press("Escape");
+  await botao(page, "Completar criação do personagem").click();
+  await page.getByLabel("Classe inicial").selectOption("mago");
+  await botao(page, "Confirmar classe").click();
+
+  await botao(page, "Status").click();
+  await botao(page, "Energia 0 +1").click();
+  await botao(page, "Vitalidade 3 +1").click();
+  await page.getByRole("heading", { name: "0 pontos disponíveis" }).waitFor();
+  assert.equal(await botao(page, "Energia 1 +1").isDisabled(), true);
+  const progresso = await ficha(page);
+  assert.equal(progresso.classe, "mago");
+  assert.equal(progresso.ouro, 80);
+  assert.equal(progresso.vigor, 4);
+  assert.equal(progresso.energia, 1);
+  await page.reload();
+  await entrar(page);
+  assert.equal((await ficha(page)).energia, 1);
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+  await page.keyboard.press("x");
+  const recarga = await page.evaluate(
+    async () => (await import("/src/runtime.js")).runtime.rec[1],
+  );
+  assert.equal(recarga, 7.92);
 });

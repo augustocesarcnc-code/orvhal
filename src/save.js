@@ -37,6 +37,7 @@ export function migrar(dados) {
     forca: inteiro(fonte.forca),
     vigor: inteiro(fonte.vigor),
     agil: inteiro(fonte.agil),
+    energia: inteiro(fonte.energia),
     ouro: inteiro(fonte.ouro, 30),
     pocoes: inteiro(fonte.pocoes, 2),
     nome: typeof fonte.nome === "string" ? fonte.nome.slice(0, 16) : "",

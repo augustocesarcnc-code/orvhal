@@ -546,7 +546,6 @@ progress::-moz-progress-bar {
   image-rendering: pixelated;
 }
 .criacao,
-.status-layout,
 .inventario {
   display: grid;
   grid-template-columns: minmax(180px, 0.75fr) minmax(0, 1.5fr);
@@ -566,34 +565,6 @@ progress::-moz-progress-bar {
 }
 .criacao-campos small {
   display: block;
-}
-.perfil {
-  text-align: center;
-}
-.perfil h3 {
-  font:
-    600 1.4rem Georgia,
-    serif;
-  margin: 6px 0;
-}
-.perfil > span:last-child {
-  color: var(--suave);
-  font-size: 0.8rem;
-}
-.stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.stats div {
-  display: grid;
-  gap: 4px;
-  padding: 8px;
-  border: 1px solid var(--linha);
-  background: #0d1730;
-}
-.stats strong {
-  font-size: 1.25rem;
 }
 .atributos {
   display: flex;
@@ -855,8 +826,7 @@ progress::-moz-progress-bar {
     top: 32%;
   }
   .criacao,
-  .inventario,
-  .status-layout {
+  .inventario {
     grid-template-columns: 1fr;
   }
   .vitrine canvas {
@@ -874,9 +844,6 @@ progress::-moz-progress-bar {
   }
   .acoes-item {
     grid-column: 1/-1;
-  }
-  .stats {
-    grid-template-columns: repeat(2, 1fr);
   }
   .rank-faixa {
     gap: 3px;
@@ -1355,8 +1322,23 @@ progress::-moz-progress-bar {
 }
 .intervalo-emergencia { border-color: #ff8e99; background: linear-gradient(120deg, #2b182ded, #351724bd); }
 .intervalo-emergencia small { color: #ffa5aa; }
-.intervalo .status-layout { align-items: start; }
 body #topo [data-mensagens-sistema][hidden] { display: none; }
 #jogo:has(#manifestacao:not([hidden])) #tutorial { visibility: hidden; }
 .icone-combate { display: inline-block; image-rendering: pixelated; width: 27px; height: 27px; vertical-align: middle; }
 .habilidade-icone .icone-combate { width: 39px; height: 39px; }
+
+.criacao-classe {
+  display: grid;
+  gap: 6px;
+}
+.criacao-classe select {
+  width: 100%;
+  min-height: 38px;
+}
+.classe-detalhes {
+  color: var(--suave);
+  margin: 0;
+}
+.classe-detalhes:empty {
+  display: none;
+}

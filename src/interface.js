@@ -2,7 +2,6 @@ import { iconeCombate } from "./combat-art.js";
 import { GOLPES, MOVIMENTOS } from "./combat-motion.js";
 import { tipoGolpe } from "./combat.js";
 import { telaSistema } from "./system-panel.js";
-import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
 import { telaLicenca, telaInteligencia } from "./association.js";
 import { avisar, notificar, contarNaoLidas } from "./sistema.js";
@@ -17,17 +16,10 @@ import { el, bt } from "./dom.js";
 import { config, trocarPersonagem } from "./configuration.js";
 import { $ } from "./canvas.js";
 import { s, salvar, avisoSave } from "./save.js";
-import {
-  CLASSES,
-  CORES,
-  PELES,
-  cabelo,
-  pele,
-  abaClasse,
-} from "./characters.js";
-import { vidaMax, ataque, defesa, veloc } from "./player.js";
+import { CLASSES, CORES, PELES, cabelo, pele } from "./characters.js";
+import { vidaMax } from "./player.js";
 import { runtime } from "./runtime.js";
-import { retrato, mochila } from "./inventory.js";
+import { mochila } from "./inventory.js";
 import { RK, TEMAS, entrar, fim, pocao } from "./dungeons.js";
 import {
   medirEnergia,
@@ -56,7 +48,7 @@ const feito = () => {
 };
 
 const TIT = {
-  perso: "Personagem",
+  perso: "Criação de personagem",
   editarBarra: "Editar barra de habilidades",
   menuJogo: "Menu do jogo",
   sistema: "Jornada do caçador",
@@ -109,7 +101,57 @@ function escolha(d, rot, campo, n, nomes) {
   }
 }
 
+let classeInicial = "";
+
+function seletorClasse(pai, finalizandoLegado = false) {
+  const label = el("label", "Classe inicial", pai);
+  label.className = "criacao-classe";
+  const campo = el("select", "", label);
+  el("option", "Selecione uma classe", campo).value = "";
+  for (const [id, [nome]] of Object.entries(CLASSES))
+    el("option", nome, campo).value = id;
+  const detalhes = el("p", "", pai);
+  detalhes.className = "classe-detalhes";
+  detalhes.id = "classe-detalhes";
+  campo.setAttribute("aria-describedby", detalhes.id);
+
+  const confirmar = bt(
+    finalizandoLegado ? "Confirmar classe" : "Começar aventura",
+    () => {
+      if (
+        (finalizandoLegado && s.classe) ||
+        !Object.hasOwn(CLASSES, campo.value)
+      )
+        return;
+      s.classe = campo.value;
+      if (!finalizandoLegado) {
+        s.nome = s.nome || "Caçador";
+        s.criado = 1;
+        runtime.h.vida = vidaMax();
+        runtime.faixa = { txt: "Bem-vindo, " + s.nome, t: 3 };
+      }
+      runtime.aba = "";
+      notificar("classe", `Classe definida · ${CLASSES[s.classe][0]}.`);
+      feito();
+    },
+    pai,
+    true,
+  );
+  confirmar.className = "primario";
+  campo.onchange = () => {
+    classeInicial = campo.value;
+    detalhes.textContent = CLASSES[campo.value]?.[1] ?? "";
+    confirmar.disabled = !Object.hasOwn(CLASSES, campo.value);
+  };
+  campo.value = classeInicial || s.classe || "";
+  campo.onchange();
+}
+
 function perso(d) {
+  if (s.criado) {
+    if (!s.classe) seletorClasse(d, true);
+    return;
+  }
   if (avisoSave) el("p", avisoSave, d).setAttribute("role", "status");
   d.classList.add("criacao");
   const vitrine = el("div", "", d);
@@ -153,20 +195,11 @@ function perso(d) {
   ]);
   escolha(campos, "Cor", "cor", 8);
   escolha(campos, "Pele", "pele", 4);
-  bt(
-    "Começar aventura",
-    () => {
-      s.nome = s.nome || "Caçador";
-      s.criado = 1;
-      runtime.aba = "";
-      runtime.faixa = { txt: "Bem-vindo, " + s.nome, t: 3 };
-      feito();
-    },
-    campos,
-  ).className = "primario";
+  seletorClasse(campos);
 }
 
 function menu() {
+  if (runtime.aba === "perso" && s.criado && s.classe) runtime.aba = "";
   const topo = $("topo"),
     barra = $("barra"),
     p = $("painel"),
@@ -357,7 +390,9 @@ function menu() {
   el(
     "small",
     runtime.aba === "perso"
-      ? "NOVO CAÇADOR"
+      ? s.criado
+        ? "COMPLETAR CRIAÇÃO"
+        : "NOVO CAÇADOR"
       : runtime.aba === "sistema" && s.sistema.manifesto
         ? "SISTEMA · INTERVALO"
         : runtime.local === "associacao"
@@ -372,7 +407,7 @@ function menu() {
       : TIT[runtime.aba],
     texto,
   ).id = "titulo-painel";
-  if (runtime.aba !== "perso") {
+  if (runtime.aba !== "perso" || s.criado) {
     const fechar = bt("✕", () => abrir(runtime.aba), cab);
     fechar.className = "fechar";
     fechar.title = "Fechar janela";
@@ -386,6 +421,8 @@ function menu() {
   if (runtime.aba === "menuJogo") {
     d.classList.add("menu-jogo-acoes");
     bt("Trocar personagem", trocarPersonagem, d);
+    if (!s.classe)
+      bt("Completar criação do personagem", () => abrir("perso"), d);
     bt("Áudio e vídeo", () => abrir("config"), d);
   }
   if (runtime.aba === "config") config(d);
@@ -478,65 +515,37 @@ function barraViva() {
     }
 }
 
-export function abaStatus(d, mostrarClasse = true) {
-  d.classList.add("status-layout");
-  const vitrine = el("section", "", d);
-  vitrine.className = "vitrine";
-  retrato(vitrine);
-  const perfil = el("div", "", vitrine);
-  perfil.className = "perfil";
-  medalha(RK[meuRank()], perfil);
-  el("h3", s.nome, perfil);
+export function abaStatus(d) {
   el(
-    "span",
-    `Nível ${s.lv} · ${CLASSES[s.classe]?.[0] ?? "Sem classe"}`,
-    perfil,
+    "h3",
+    `${s.pts} ${s.pts === 1 ? "ponto disponível" : "pontos disponíveis"}`,
+    d,
   );
-  const detalhe = el("section", "", d);
-  const stats = el("div", "", detalhe);
-  stats.className = "stats";
-  for (const [n, v] of [
-    ["Ataque", ataque()],
-    ["Defesa", defesa()],
-    ["Velocidade", veloc()],
-    ["Vida", vidaMax()],
-  ]) {
-    const card = el("div", "", stats);
-    el("small", n, card);
-    el("strong", v, card);
-  }
-  medidor("Experiência", s.xp, s.lv * 60, detalhe);
-  el("h3", `Atributos · ${s.pts} pontos livres`, detalhe);
-  const atributos = el("div", "", detalhe);
+  const atributos = el("div", "", d);
   atributos.className = "atributos";
-  for (const [k, n] of [
-    ["forca", "Força"],
-    ["vigor", "Vigor"],
-    ["agil", "Agilidade"],
-  ])
+  for (const [campo, nome, efeito] of [
+    ["forca", "Força", "Aumenta o ataque"],
+    ["agil", "Agilidade", "Aumenta a velocidade de movimento"],
+    ["vigor", "Vitalidade", "Aumenta a vida máxima"],
+    [
+      "energia",
+      "Energia",
+      "Reduz a recarga das habilidades em 1% por ponto, até 20%",
+    ],
+  ]) {
+    const linha = el("div", "", atributos);
     bt(
-      `${n} ${s[k]} +1`,
+      `${nome} ${s[campo]} +1`,
       () => {
-        s[k]++;
+        if (s.pts <= 0) return;
+        s[campo]++;
         s.pts--;
         feito();
       },
-      atributos,
-      !s.pts,
-    );
-  el(
-    "p",
-    "Proficiência atual · " + armaAtual() + " " + nivelArma() + "/10",
-    detalhe,
-  );
-  el(
-    "small",
-    TIPOS.filter((t) => nivelArma(t))
-      .map((t) => t + " " + nivelArma(t))
-      .join(" · "),
-    detalhe,
-  );
-  if (mostrarClasse) abaClasse(detalhe);
+      linha,
+      s.pts <= 0,
+    ).title = efeito;
+  }
 }
 
 function abaDespertar(d) {

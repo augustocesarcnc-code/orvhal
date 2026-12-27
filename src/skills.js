@@ -35,6 +35,8 @@ export const CHAVES_HABILIDADES = [
   "barreira",
 ];
 
+const recargaEnergia = () => 1 - Math.min(20, s.energia) / 100;
+
 const vivos = () => runtime.ms.filter((m) => m.nasce <= 0 && m.vida > 0);
 const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const aoRedor = (o, raio) => vivos().filter((m) => distancia(o, m) < raio);
@@ -150,7 +152,10 @@ function habilidade(n) {
     registrarPratica(n);
     if (!aprendido && s.sistema.marcas.ressonancia) menu();
   }
-  runtime.rec[n] = HAB[n][2] * (1 - 0.06 * grau(n) - 0.025 * grauPratica(n));
+  runtime.rec[n] =
+    HAB[n][2] *
+    (1 - 0.06 * grau(n) - 0.025 * grauPratica(n)) *
+    recargaEnergia();
   const pm =
     (cls("mago") ? 1.6 : 1) *
     (1 + 0.15 * grau(n) + 0.04 * grauPratica(n)) *
@@ -219,7 +224,7 @@ function suprema() {
     h.golpe > 0
   )
     return;
-  runtime.rec[7] = 30;
+  runtime.rec[7] = 30 * recargaEnergia();
   runtime.faixa = { txt: CLASSES[c][3] + "!", t: 1.6 };
   const v = ataque();
   animarCombate(h, MOVIMENTOS[c], () => {
@@ -237,7 +242,7 @@ export function pulsoIntervalar() {
     h.golpe > 0
   )
     return;
-  runtime.rec[8] = 22;
+  runtime.rec[8] = 22 * recargaEnergia();
   animarCombate(h, MOVIMENTOS.pulso, () => {
     efeitoCombate("pulso", h.x, h.y - 7, 115, 0, 0.62);
     for (const m of aoRedor(h, 115)) {

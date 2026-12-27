@@ -7,10 +7,7 @@ const PASSOS = [
     "Ande com WASD, as setas ou arrastando o dedo. Segure Shift para correr.",
     () => runtime.h.anda > 0.6,
   ],
-  [
-    "Abra a Mochila (M) para ver seus itens. Escolha sua classe inicial grátis em Status.",
-    () => runtime.aba === "inv",
-  ],
+  ["Abra a Mochila (M) para ver seus itens.", () => runtime.aba === "inv"],
   [
     "Abra Fendas ou siga a Campanha para se registrar com Seren antes da Cripta.",
     () => runtime.aba === "portal",

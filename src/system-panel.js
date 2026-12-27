@@ -46,7 +46,8 @@ function jornada(pai) {
       "Em Veyr, procure Maelis junto à placa da Associação, a oeste do portal. Entre e fale com Seren no balcão à esquerda.",
       area,
     );
-    if (!s.classe) bt("Escolher classe inicial", () => abrir("status"), area);
+    if (!s.classe)
+      bt("Completar criação do personagem", () => abrir("perso"), area);
   }
   if (progresso === 3)
     bt(
@@ -371,7 +372,7 @@ export function telaSistema(pai) {
   }
   if (aba === "Jornada") jornada(pai);
   if (aba === "Missões") missoes(pai);
-  if (aba === "Status e atributos") abaStatus(el("section", "", pai), false);
+  if (aba === "Status e atributos") abaStatus(el("section", "", pai));
   if (aba === "Habilidades") habilidades(pai);
   if (aba === "Recompensas") {
     diario(pai);
