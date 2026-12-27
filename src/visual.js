@@ -1,3 +1,4 @@
+import { iconeCombate } from "./combat-art.js";
 import { PROVAS } from "./system-trials.js";
 import { acaoCripta, salasAtuais } from "./roteiro.js";
 import { acaoExpedicao, objetivoExpedicao } from "./expedicoes.js";
@@ -13,17 +14,16 @@ import { perto } from "./npcs.js";
 import { el } from "./dom.js";
 import { retrato } from "./inventory.js";
 
-const icons = [
-  '<path d="M3 17h6L20 4l-3 11H9l-6 5m1-8h6m8-9 3 1-1 4"/>',
-  '<circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3m0-14-3 3m-8 8-3 3"/>',
-  '<path d="M12 3 4 8v8l8 5 8-5V8ZM12 7v10M7 12h10"/>',
-  '<path d="M12 2 7 11h4l-2 10 10-13h-6l2-6ZM4 7l1 3m14 7 2-2"/>',
-  '<path d="m12 2 7 5v10l-7 5-7-5V7Zm0 0v20M5 7l14 10m0-10L5 17"/>',
-  '<path d="m3 21 3-7 5-2 2-5 8-4-3 8-5 2-2 5-8 3Zm10-10 2 2M9 7l3-4M17 17l4-3"/>',
-  '<path d="m12 2 8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6Zm0 5 4 5-4 5-4-5Z"/>',
+const efeitos = [
+  "estocada",
+  "ventania",
+  "cura",
+  "brasa",
+  "gelo",
+  "meteoro",
+  "escudo",
 ];
-
-export const skillIcon = (i) => svg(icons[i]);
+export const skillIcon = (i) => iconeCombate(efeitos[i]);
 export const svg = (path) =>
   `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
 

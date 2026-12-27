@@ -1,3 +1,4 @@
+import { prepararArteCombate } from "./combat-art.js";
 import { perderOcorrencia, atualizarDiariaSistema } from "./system-missions.js";
 import { sincronizarCampanha } from "./system-journey.js";
 import { resolverProva } from "./system-trials.js";
@@ -47,6 +48,7 @@ function loop(t) {
 
 async function iniciar() {
   await Promise.all([spritesProntos, ativarAmbiente("cidade")]);
+  prepararArteCombate();
   novo();
   sincronizarCampanha();
   perderOcorrencia();

@@ -2,7 +2,7 @@ import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
 import { aliados } from "./party.js";
 import { entrar, criatura, fim } from "./dungeons.js";
-import { podeEquipar } from "./items.js";
+import { podeEquipar, ganharExclusivo, nome } from "./items.js";
 import { CLASSES } from "./catalogs.js";
 import { menu } from "./interface.js";
 import { notificar, vozDoSistema } from "./sistema.js";
@@ -39,6 +39,12 @@ export function resolverProva(sucesso) {
       );
     } else {
       premiarProva(tipo);
+      const exclusivo =
+        tipo === "dupla"
+          ? ganharExclusivo("fratura")
+          : ganharExclusivo("farol");
+      if (exclusivo)
+        notificar("recompensa", `${nome(exclusivo)} encontrado · +0.`);
       notificar("concluida", `${PROVAS[tipo].nome} concluída.`);
     }
   } else {

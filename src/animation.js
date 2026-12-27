@@ -1,3 +1,4 @@
+import { folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
 import { ctx } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -58,8 +59,9 @@ function quadro(nome, col, lin, x, y, esc, lado) {
 }
 
 function boneco(o, partes, utensilio) {
+  const acao = o.movimento;
   const bate = o.golpe > 0,
-    dur = o === runtime.h ? 0.42 : 0.6,
+    dur = acao?.perfil.total ?? (o === runtime.h ? 0.42 : 0.6),
     col = bate
       ? Math.max(0, Math.min(5, Math.floor((1 - o.golpe / dur) * 6)))
       : o.anda
@@ -86,14 +88,56 @@ function boneco(o, partes, utensilio) {
     lin = [3, 2, 2, 2, 1, 0, 0, 0][oito];
   const resp =
     o.anda || bate ? 0 : Math.sin(performance.now() / 350 + o.x) * 0.8;
+  const etapa = bate && acao ? (acao.perfil.quadros?.[col] ?? col) : col;
+  const pose = bate ? (acao?.perfil.pose ?? "slash") : "walk";
+  ctx.save();
+  if (bate && acao) {
+    const empuxo =
+      Math.sin((Math.PI * acao.decorrido) / dur) * (acao.perfil.empuxo ?? 2);
+    ctx.translate(Math.cos(o.ang) * empuxo, Math.sin(o.ang) * empuxo * 0.6);
+  }
   for (const p of partes) {
     const u = o === runtime.h && runtime.brilhos[p];
     ctx.shadowColor = u && s.cfg.brilho ? u[0] : "transparent";
     ctx.shadowBlur = u
       ? u[1] * (1 + 0.35 * Math.sin(performance.now() / 200))
       : 0;
-    quadro(p + (bate ? "_slash" : "_walk"), col, lin, o.x, o.y + resp, e, lado);
-    if (u?.[2] === 15 && s.cfg.part && /fg/.test(p)) {
+    if (p.startsWith("@")) {
+      const atlas = folhaArsenal(p, pose);
+      const t = MEDIDA_PECA,
+        d = t * e;
+      if (lado) {
+        ctx.drawImage(
+          diagonal(p + pose, atlas, etapa, lin, lado),
+          o.x - d / 2,
+          o.y - d / 2 - 18 * e + resp,
+          d,
+          d,
+        );
+      } else {
+        ctx.drawImage(
+          atlas,
+          etapa * t,
+          lin * t,
+          t,
+          t,
+          o.x - d / 2,
+          o.y - d / 2 - 18 * e + resp,
+          d,
+          d,
+        );
+      }
+    } else
+      quadro(
+        p + (bate ? "_slash" : "_walk"),
+        etapa,
+        lin,
+        o.x,
+        o.y + resp,
+        e,
+        lado,
+      );
+    if (u?.[2] === 15 && s.cfg.part && (/fg/.test(p) || p.startsWith("@"))) {
       ctx.save();
       ctx.shadowBlur = 3;
       ctx.shadowColor = "#ff4450";
@@ -113,6 +157,7 @@ function boneco(o, partes, utensilio) {
       ctx.restore();
     }
   }
+  ctx.restore();
   if (utensilio) {
     ctx.save();
     const mao = [-8, 9, 9, 11][lin];

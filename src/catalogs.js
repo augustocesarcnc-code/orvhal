@@ -76,6 +76,21 @@ const EXPS = [
 export { SLOTS, MAT, CLASSES, CAB, CORES, PELES, GUILDAS, GEMAS, EXPS };
 
 export const ARMAS = {
+  machado: {
+    nome: "Machado",
+    classes: ["guerreiro", "guardiao"],
+    detalhe: "Corte pesado.",
+  },
+  lança: {
+    nome: "Lança",
+    classes: ["guerreiro"],
+    detalhe: "Estocada de longo alcance.",
+  },
+  montante: {
+    nome: "Montante",
+    classes: ["guerreiro", "guardiao"],
+    detalhe: "Corte em arco largo.",
+  },
   adaga: {
     nome: "Adaga",
     classes: ["assassino"],

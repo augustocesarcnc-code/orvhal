@@ -1358,3 +1358,5 @@ progress::-moz-progress-bar {
 .intervalo .status-layout { align-items: start; }
 body #topo [data-mensagens-sistema][hidden] { display: none; }
 #jogo:has(#manifestacao:not([hidden])) #tutorial { visibility: hidden; }
+.icone-combate { display: inline-block; image-rendering: pixelated; width: 27px; height: 27px; vertical-align: middle; }
+.habilidade-icone .icone-combate { width: 39px; height: 39px; }

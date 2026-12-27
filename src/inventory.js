@@ -1,3 +1,5 @@
+import { folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
+import { PECAS, CONJUNTOS } from "./arsenal.js";
 import {
   val,
   nome,
@@ -23,6 +25,21 @@ function retrato(d) {
   c.className = "retrato";
   const x = c.getContext("2d");
   for (const n of camadas()) {
+    if (n.startsWith("@")) {
+      const q = MEDIDA_PECA;
+      x.drawImage(
+        folhaArsenal(n, "walk"),
+        0,
+        q * 2,
+        q,
+        q,
+        (64 - q) / 2,
+        (64 - q) / 2,
+        q,
+        q,
+      );
+      continue;
+    }
     const g = tinta(n + "_walk");
     if (g && g.width) {
       const q = g.height / 4;
@@ -155,6 +172,30 @@ function mochila(d) {
   detalhe.append(icone(i));
   const info = el("div", "", detalhe);
   el("h3", nomeComForja(i), info).style.color = raridade(i)[1];
+  const p = PECAS[i.modelo];
+  if (p) {
+    el("p", p.historia, info);
+    el("small", "Origem · " + p.origem, info);
+    if (p.passivo)
+      el(
+        "small",
+        {
+          alcance: "Passivo · +12% de alcance",
+          magia: "Passivo · +8% de potência mágica",
+          cura: "Passivo · +12% de cura",
+          vigor: "Passivo · +18 de vida máxima",
+        }[p.passivo],
+        info,
+      );
+    if (p.conjunto) {
+      const c = CONJUNTOS[p.conjunto];
+      el(
+        "p",
+        `Conjunto ${c.nome} · elmo e torso · +${c.ataque} ataque, +${c.defesa} defesa quando completo`,
+        info,
+      );
+    }
+  }
   el("p", `+${val(i)} ${atributo}`, info);
   el(
     "small",

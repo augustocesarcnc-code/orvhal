@@ -6,9 +6,17 @@ import { CLASSES } from "./characters.js";
 import { cls, vidaMax, ataque } from "./player.js";
 import { runtime } from "./runtime.js";
 import { grau } from "./progression.js";
-import { sfx } from "./audio.js";
-import { faiscas } from "./effects.js";
 import { ferir } from "./combat.js";
+import { passivoArma } from "./equipment.js";
+import { aliados } from "./party.js";
+import {
+  MOVIMENTOS,
+  animarCombate,
+  efeitoCombate,
+  lancar,
+  maoCombate,
+} from "./combat-motion.js";
+
 const HAB = [
   ["Avanço", "z", 4, 1],
   ["Onda", "x", 8, 1],
@@ -18,181 +26,221 @@ const HAB = [
   ["Meteoro", "t", 10, 12],
   ["Barreira", "g", 18, 16],
 ];
+export const CHAVES_HABILIDADES = [
+  "avanco",
+  "onda",
+  "cura",
+  "furia",
+  "gelo",
+  "meteoro",
+  "barreira",
+];
 
-function habilidade(n) {
-  if (!HAB[n] || !runtime.ativo || runtime.rec[n] > 0 || s.lv < HAB[n][3])
-    return;
-  const ameaca = runtime.ms.some(
-    (m) =>
-      m.nasce <= 0 &&
-      m.vida > 0 &&
-      (n === 5 ||
-        Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) <
-          [170, 110, 200, 170, 140, 0, 200][n]),
+const vivos = () => runtime.ms.filter((m) => m.nasce <= 0 && m.vida > 0);
+const distancia = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const aoRedor = (o, raio) => vivos().filter((m) => distancia(o, m) < raio);
+
+function restaurar(fracao, visual = "cura") {
+  const h = runtime.h;
+  h.vida = Math.min(
+    vidaMax(),
+    h.vida + vidaMax() * fracao * (passivoArma("cura") ? 1.12 : 1),
   );
-  if (n === 5 && !ameaca) return;
-  const praticou = ameaca && (n !== 2 || runtime.h.vida < vidaMax());
-  if (praticou) {
-    const aprendido = s.sistema.marcas.ressonancia;
-    registrarPratica(n);
-    if (!aprendido && s.sistema.marcas.ressonancia) menu();
-  }
-  runtime.rec[n] = HAB[n][2] * (1 - 0.06 * grau(n) - 0.025 * grauPratica(n));
-  const pm =
-    (cls("mago") ? 1.6 : 1) * (1 + 0.15 * grau(n) + 0.04 * grauPratica(n));
-  if (n === 4) {
-    sfx(1200, 0.4, "triangle", 300);
-    runtime.efeitos.push({
-      onda: [runtime.h.x, runtime.h.y],
-      t: 0.45,
-      c: "#bff4ff",
-    });
-    for (const m of runtime.ms)
-      if (
-        m.nasce <= 0 &&
-        Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) < 140
-      ) {
-        m.gelo = m.chefe ? 1 : 3;
-        ferir(m, ataque() * 1.2 * pm);
-      }
-    return;
-  }
-  if (n === 5) {
-    const a = runtime.ms
-      .filter((m) => m.nasce <= 0)
-      .sort(
-        (p, q) =>
-          Math.hypot(p.x - runtime.h.x, p.y - runtime.h.y) -
-          Math.hypot(q.x - runtime.h.x, q.y - runtime.h.y),
-      )[0];
-    if (!a) {
-      runtime.rec[n] = 0;
-      return;
-    }
-    runtime.meteoros.push({ x: a.x, y: a.y, t: 0.6, pm });
-    sfx(900, 0.6, "sawtooth", 60);
-    return;
-  }
-  if (n === 6) {
-    runtime.barreira = cls("guardiao") ? 7 : 5;
-    sfx(400, 0.4, "sine", 800);
-    return;
-  }
-  sfx(300 + n * 120, 0.3, "sawtooth", 900);
-  if (n === 2) {
-    runtime.h.vida = Math.min(
-      vidaMax(),
-      runtime.h.vida + vidaMax() * (cls("clerigo") ? 0.5 : 0.35),
-    );
-    runtime.efeitos.push({ aura: 1, t: 1 });
-    return;
-  }
-  if (n === 3) {
-    runtime.furia = 8;
-    faiscas(runtime.h.x, runtime.h.y - 10, "#ff6a3c", 40, 100);
-    return;
-  }
-  if (n === 0) {
-    const x = runtime.h.x,
-      y = runtime.h.y;
-    moverNoPiso(
-      runtime.h,
-      Math.cos(runtime.h.ang) * 140,
-      Math.sin(runtime.h.ang) * 140,
-    );
-    runtime.efeitos.push({
-      linha: [x, y - 10, runtime.h.x, runtime.h.y - 10],
-      t: 0.3,
-    });
-    for (const m of runtime.ms) {
-      const dx = runtime.h.x - x,
-        dy = runtime.h.y - y,
-        k = Math.max(
+  efeitoCombate(visual, h.x, h.y - 12, 39, 0, 0.73);
+}
+
+function executar(n, h, pm, alvo) {
+  const v = ataque() * pm;
+  switch (n) {
+    case 0: {
+      const x = h.x,
+        y = h.y;
+      moverNoPiso(h, Math.cos(h.ang) * 140, Math.sin(h.ang) * 140);
+      const dx = h.x - x,
+        dy = h.y - y;
+      efeitoCombate(
+        cls("assassino") ? "eclipse" : "estocada",
+        x,
+        y - 9,
+        Math.max(28, Math.hypot(dx, dy)),
+        h.ang,
+        0.38,
+      );
+      for (const m of vivos()) {
+        const k = Math.max(
           0,
           Math.min(
             1,
             ((m.x - x) * dx + (m.y - y) * dy) / (dx * dx + dy * dy || 1),
           ),
         );
-      if (
-        m.nasce <= 0 &&
-        Math.hypot(m.x - x - dx * k, m.y - y - dy * k) < 28 * m.esc
-      )
-        ferir(m, ataque() * 2 * pm);
+        if (Math.hypot(m.x - x - dx * k, m.y - y - dy * k) < 28 * m.esc)
+          ferir(m, v * 2);
+      }
+      break;
     }
-  } else {
-    runtime.efeitos.push({ onda: [runtime.h.x, runtime.h.y], t: 0.45 });
-    runtime.tremor = 0.25;
-    for (const m of runtime.ms)
-      if (
-        m.nasce <= 0 &&
-        Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) < 110
-      )
-        ferir(m, ataque() * 2.6 * pm);
+    case 1:
+      efeitoCombate("ventania", h.x, h.y - 9, 110, h.ang, 0.51);
+      efeitoCombate("ventania", h.x, h.y - 9, 110, h.ang + Math.PI, 0.47);
+      runtime.tremor = 0.25;
+      for (const m of aoRedor(h, 110)) ferir(m, v * 2.6);
+      break;
+    case 2:
+      restaurar(cls("clerigo") ? 0.5 : 0.35);
+      break;
+    case 3:
+      runtime.furia = 8;
+      efeitoCombate("brasa", h.x, h.y - 11, 47, 0, 0.63);
+      break;
+    case 4:
+      efeitoCombate("gelo", h.x, h.y - 7, 140, 0, 0.68);
+      for (const m of aoRedor(h, 140)) {
+        m.gelo = m.chefe ? 1 : 3;
+        ferir(m, v * 1.2);
+      }
+      break;
+    case 5: {
+      const ponto = { x: alvo.x, y: alvo.y };
+      lancar(
+        "meteoro",
+        { x: ponto.x - 135, y: ponto.y - 305 },
+        ponto,
+        620,
+        () => {
+          efeitoCombate("meteoro", ponto.x, ponto.y, 100, 0, 0.65);
+          runtime.tremor = 0.35;
+          for (const m of aoRedor(ponto, 100)) ferir(m, v * 4);
+        },
+      );
+      break;
+    }
+    case 6:
+      runtime.barreira = cls("guardiao") ? 7 : 5;
+      efeitoCombate("escudo", h.x, h.y - 10, 44, 0, 0.67);
+      break;
   }
 }
 
-function suprema() {
-  if (!runtime.ativo || !s.classe || runtime.rec[7] > 0) return;
-  runtime.rec[7] = 30;
-  const c = s.classe,
-    v = ataque(),
-    todos = (f, cor) => {
-      for (const m of runtime.ms)
-        if (m.nasce <= 0) {
-          f(m);
-          runtime.efeitos.push({ onda: [m.x, m.y], t: 0.45, c: cor });
-        }
-    };
-  runtime.tremor = 0.5;
-  runtime.faixa = { txt: CLASSES[c][3] + "!", t: 1.6 };
-  sfx(120, 0.8, "sawtooth", 900);
-  if (c === "guerreiro")
-    todos((m) => {
+function habilidade(n) {
+  const h = runtime.h;
+  if (
+    !HAB[n] ||
+    !runtime.ativo ||
+    runtime.rec[n] > 0 ||
+    s.lv < HAB[n][3] ||
+    h.golpe > 0
+  )
+    return;
+  const alvo =
+    n === 5
+      ? vivos().sort((a, b) => distancia(a, h) - distancia(b, h))[0]
+      : null;
+  if (n === 5 && !alvo) return;
+  const praticou =
+    Boolean(alvo) ||
+    aoRedor(h, [170, 110, 200, 170, 140, 0, 200][n]).length > 0;
+  if (praticou && (n !== 2 || h.vida < vidaMax())) {
+    const aprendido = s.sistema.marcas.ressonancia;
+    registrarPratica(n);
+    if (!aprendido && s.sistema.marcas.ressonancia) menu();
+  }
+  runtime.rec[n] = HAB[n][2] * (1 - 0.06 * grau(n) - 0.025 * grauPratica(n));
+  const pm =
+    (cls("mago") ? 1.6 : 1) *
+    (1 + 0.15 * grau(n) + 0.04 * grauPratica(n)) *
+    (passivoArma("magia") ? 1.08 : 1);
+  animarCombate(h, MOVIMENTOS[CHAVES_HABILIDADES[n]], () =>
+    executar(n, h, pm, alvo),
+  );
+}
+
+const contatoSupremo = {
+  guerreiro(h, v) {
+    efeitoCombate("impacto", h.x, h.y, 105, h.ang, 0.67);
+    for (const m of vivos()) {
+      efeitoCombate("impacto", m.x, m.y, 30, 0, 0.48);
       ferir(m, v * 4);
       m.gelo = 1;
-    }, "#ffb060");
-  else if (c === "assassino")
-    todos((m) => {
+    }
+  },
+  assassino(h, v) {
+    for (const m of vivos()) {
+      efeitoCombate("eclipse", m.x, m.y - 9, 45, h.ang, 0.58);
       for (let i = 0; i < 4; i++) ferir(m, v * 1.4);
-    }, "#d27bff");
-  else if (c === "mago") todos((m) => ferir(m, v * 5.5), "#6fd8ff");
-  else if (c === "guardiao") {
+    }
+  },
+  mago(h, v) {
+    for (const m of vivos()) {
+      efeitoCombate("raio", m.x, m.y - 14, 51, 0, 0.67);
+      ferir(m, v * 5.5 * (passivoArma("magia") ? 1.08 : 1));
+    }
+  },
+  guardiao(h) {
     runtime.barreira = 10;
-    runtime.h.vida = vidaMax();
-  } else if (c === "arqueiro") {
+    h.vida = vidaMax();
+    efeitoCombate("escudo", h.x, h.y - 9, 56, 0, 0.79);
+    for (const a of aliados)
+      if (distancia(a, h) < 116)
+        efeitoCombate("escudo", a.x, a.y - 9, 29, 0, 0.68);
+  },
+  arqueiro(h, v) {
     runtime.furia = 0;
-    todos((m) => {
-      if (Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) > 240) return;
-      runtime.efeitos.push({
-        linha: [runtime.h.x, runtime.h.y - 14, m.x, m.y - 14],
-        t: 0.3,
+    for (const m of aoRedor(h, 240)) {
+      lancar("flecha", maoCombate(h), { x: m.x, y: m.y - 9 }, 495, (p) => {
+        efeitoCombate("estocada", p.x, p.y, 29, p.ang, 0.37);
+        if (
+          runtime.ms.includes(m) &&
+          Math.hypot(m.x - p.x, m.y - 9 - p.y) < 30 * m.esc
+        )
+          ferir(m, v * 3.1);
       });
-      ferir(m, v * 3.1);
-    }, "#64dbc5");
-  } else {
-    runtime.h.vida = vidaMax();
-    todos((m) => {
+    }
+  },
+  clerigo(h, v) {
+    restaurar(1, "purifica");
+    for (const m of vivos()) {
+      efeitoCombate("purifica", m.x, m.y - 5, 33, 0, 0.61);
       ferir(m, v * 3);
       m.gelo = 2;
-    }, "#fff2a8");
-  }
+    }
+  },
+};
+
+function suprema() {
+  const h = runtime.h,
+    c = s.classe;
+  if (
+    !runtime.ativo ||
+    !Object.hasOwn(contatoSupremo, c) ||
+    runtime.rec[7] > 0 ||
+    h.golpe > 0
+  )
+    return;
+  runtime.rec[7] = 30;
+  runtime.faixa = { txt: CLASSES[c][3] + "!", t: 1.6 };
+  const v = ataque();
+  animarCombate(h, MOVIMENTOS[c], () => {
+    runtime.tremor = 0.5;
+    contatoSupremo[c](h, v);
+  });
 }
+
 export function pulsoIntervalar() {
-  if (!s.sistema.marcas.ressonancia || !runtime.ativo || runtime.rec[8] > 0)
+  const h = runtime.h;
+  if (
+    !s.sistema.marcas.ressonancia ||
+    !runtime.ativo ||
+    runtime.rec[8] > 0 ||
+    h.golpe > 0
+  )
     return;
   runtime.rec[8] = 22;
-  runtime.efeitos.push({
-    onda: [runtime.h.x, runtime.h.y],
-    t: 0.62,
-    c: "#b998ff",
+  animarCombate(h, MOVIMENTOS.pulso, () => {
+    efeitoCombate("pulso", h.x, h.y - 7, 115, 0, 0.62);
+    for (const m of aoRedor(h, 115)) {
+      m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : 1.8);
+      ferir(m, ataque() * 1.4);
+    }
   });
-  sfx(265, 0.44, "triangle", 990);
-  for (const m of runtime.ms) {
-    if (m.nasce > 0 || Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) > 115)
-      continue;
-    m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : 1.8);
-    ferir(m, ataque() * 1.4);
-  }
 }
 export { HAB, habilidade, suprema };

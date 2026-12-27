@@ -1,3 +1,5 @@
+import { pintarArteCombate } from "./combat-art.js";
+import { desenhoItem, camadaArsenal } from "./arsenal-art.js";
 import { desenharDrop } from "./drops.js";
 import { pintarAlvo } from "./treinamento.js";
 import {
@@ -20,7 +22,6 @@ import { RK, TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
 import { aliados } from "./party.js";
 import { VW, VH, W, H, fundo, cam, MATIZ } from "./maps.js";
-import { esp } from "./assets.js";
 import { boneco } from "./animation.js";
 function barra(x, y, w, f, c) {
   ctx.fillStyle = "#000c";
@@ -111,12 +112,13 @@ function desenhar(t) {
     const i = usa(k);
     if (s.cfg.brilho && i?.up >= 7) {
       const u = [corBrilho(i.up), 5 + (i.up - 7) * 1.2, i.up];
-      if (k === "arma")
-        for (const g of ["bg", "fg"]) runtime.brilhos[esp(i.t, g)] = u;
-      else {
-        runtime.brilhos[k + i.t] = u;
-        if (k === "escudo") runtime.brilhos["escudobg" + i.t] = u;
-      }
+      const desenho =
+        i.modelo || k === "arma" || k === "escudo" ? desenhoItem(i) : null;
+      if (desenho) {
+        runtime.brilhos[camadaArsenal(desenho)] = u;
+        if (desenho === "adaga")
+          runtime.brilhos[camadaArsenal(desenho, "esq")] = u;
+      } else runtime.brilhos[k + i.t] = u;
     }
   }
   if (!areaCivil()) for (const d of runtime.drops) desenharDrop(d, t);
@@ -155,9 +157,7 @@ function desenhar(t) {
         o,
         o === runtime.h ? heroi : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
         o === runtime.h
-          ? { maça: "martelo", arco: "arco", cajado: "cajado" }[
-              usa("arma")?.armaTipo
-            ]
+          ? null
           : (o.utensilio ?? (o.aliado ? perfilNpc(o.n)?.utensilio : null)),
       );
     });
@@ -231,6 +231,15 @@ function desenhar(t) {
         ctx.stroke();
       }
   }
+  pintarArteCombate(
+    ctx,
+    runtime.h,
+    (x, y, r) =>
+      x + r >= C.x &&
+      y + r >= C.y &&
+      x - r <= C.x + VW / C.zoom &&
+      y - r <= C.y + VH / C.zoom,
+  );
   efeitosDesenhar();
   if (runtime.exploracao) pintarNevoa();
   ctx.restore();

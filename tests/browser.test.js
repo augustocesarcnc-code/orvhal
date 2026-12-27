@@ -1305,3 +1305,50 @@ test("0.4.1 agrupa eventos, persiste o histórico e respeita o modo silencioso",
   await entrar(page);
   assert.ok((await ficha(page)).sistema.historico.every((n) => n.lida));
 });
+
+test("0.4.2 compra um arco de modelo próprio em +0 e aplica dano só após a chegada da flecha", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Vigia", classe: "arqueiro", lv: 6, ouro: 100, tutorial: 5 },
+  });
+  const topo = page.locator("#topo");
+  await topo.getByRole("button", { name: "Mercado", exact: true }).click();
+  const janela = page.locator("#painel");
+  await janela
+    .getByRole("searchbox", { name: "Buscar no catálogo" })
+    .fill("Arco de Freixo Curvo");
+  await janela.getByRole("button", { name: /^Arco de Freixo Curvo/ }).click();
+  await janela.getByRole("button", { name: /^Comprar/ }).click();
+  await botao(page, "Confirmar compra").click();
+  await page.keyboard.press("Escape");
+  await topo.getByRole("button", { name: "Mochila", exact: true }).click();
+  await janela.getByTitle("Arco de Freixo Curvo").click();
+  await botao(page, "Equipar").click();
+  const i = (await ficha(page)).bag.find((p) => p.modelo === "freixo");
+  assert.equal(i.armaTipo, "arco");
+  assert.equal(i.up, 0);
+  await page.keyboard.press("Escape");
+  await botao(page, "Fendas").click();
+  await botao(page, "E · Cripta").click();
+  await botao(page, "Fugir").waitFor();
+  const tempos = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { criatura } = await import("/src/dungeons.js");
+    const { atacar } = await import("/src/combat.js");
+    Object.assign(runtime.h, { x: 600, y: 650, ang: -Math.PI / 2 });
+    const alvo = criatura(600, 522, 100, 1);
+    alvo.nasce = 0;
+    alvo.gelo = 30;
+    runtime.ms = [alvo];
+    atacar();
+    window.avancarFrames(8);
+    const antes = alvo.vida;
+    window.avancarFrames(4);
+    const emVoo = alvo.vida;
+    const projetil = runtime.h.projeteis?.[0]?.tipo;
+    window.avancarFrames(12);
+    return [antes, emVoo, projetil, alvo.vida];
+  });
+  assert.deepEqual(tempos.slice(0, 3), [100, 100, "flecha"]);
+  assert.ok(tempos[3] < 100);
+});

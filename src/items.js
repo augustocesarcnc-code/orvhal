@@ -1,3 +1,4 @@
+import { PECAS } from "./arsenal.js";
 import { SLOTS, MAT, ARMAS } from "./catalogs.js";
 import { s } from "./save.js";
 
@@ -11,14 +12,14 @@ const val = (i) =>
   );
 
 const nome = (i) =>
-  (ARMAS[i.armaTipo]?.nome ?? SLOTS[i.slot][0]) +
-  " " +
-  MAT[i.t] +
+  (PECAS[i.modelo]?.nome ??
+    (ARMAS[i.armaTipo]?.nome ?? SLOTS[i.slot][0]) + " " + MAT[i.t]) +
   (i.up ? " +" + i.up : "");
 
-export const podeEquipar = (i, classe = s.classe) =>
-  !Object.hasOwn(ARMAS, i.armaTipo) ||
-  ARMAS[i.armaTipo].classes.includes(classe);
+export const podeEquipar = (i, classe = s.classe) => {
+  const classes = PECAS[i.modelo]?.classes ?? ARMAS[i.armaTipo]?.classes;
+  return !classes || classes.includes(classe);
+};
 
 export const RARIDADES = [
   ["Comum", "#c9d2e0"],
@@ -32,26 +33,40 @@ export const raridade = (i) => RARIDADES[indiceRaridade(i)] ?? RARIDADES[0];
 export const requisitos = (i) => [i.nivelRequerido ?? 1, i.rankRequerido ?? 0];
 export const nomeComForja = (i) => (i.up ? nome(i) : nome(i) + " +0");
 
-export function gerarEquipamento(slot, t, armaTipo) {
+export function gerarEquipamento(slot, t, armaTipo, modelo) {
+  const p =
+    Object.hasOwn(PECAS, modelo) && PECAS[modelo].slot === slot
+      ? PECAS[modelo]
+      : null;
+  const categoria = p?.t ?? t;
   const i = {
     id: Date.now() + slot + Math.random(),
     slot,
-    t,
+    t: categoria,
     up: 0,
     g: [],
-    raridade: t,
+    raridade: categoria,
     qualidade: "Padrão",
     nivelRequerido: 1,
     rankRequerido: 0,
   };
+  if (p) {
+    i.modelo = modelo;
+    armaTipo = p.tipo ?? armaTipo;
+  }
   if (slot === "arma" && Object.hasOwn(ARMAS, armaTipo)) i.armaTipo = armaTipo;
   return i;
 }
 
-function ganhar(slot, t, armaTipo) {
-  const i = gerarEquipamento(slot, t, armaTipo);
+function ganhar(slot, t, armaTipo, modelo) {
+  const i = gerarEquipamento(slot, t, armaTipo, modelo);
   s.bag.push(i);
   return i;
 }
 
+export function ganharExclusivo(modelo, aleatorio = Math.random) {
+  const p = PECAS[modelo];
+  if (!p?.chance || aleatorio() >= p.chance) return null;
+  return ganhar(p.slot, p.t, p.tipo, modelo);
+}
 export { val, nome, ganhar };

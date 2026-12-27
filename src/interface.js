@@ -1,3 +1,6 @@
+import { iconeCombate } from "./combat-art.js";
+import { GOLPES, MOVIMENTOS } from "./combat-motion.js";
+import { tipoGolpe } from "./combat.js";
 import { telaSistema } from "./system-panel.js";
 import { TIPOS, nivelArma, armaAtual } from "./proficiencia.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
@@ -265,13 +268,7 @@ function menu() {
     if (n.startsWith("Nv ")) b.style.opacity = 0.4;
     return b;
   };
-  slot(
-    svg('<path d="M14 3h7v7L9 19l-4-4zM4 14l6 6M3 21l3-3"/>'),
-    "Atacar",
-    atacar,
-    null,
-    "1",
-  );
+  slot(iconeCombate(GOLPES[tipoGolpe()].efeito), "Atacar", atacar, null, "1");
   ordemBarra().forEach((i, pos) => {
     const [n, , , nv] = HAB[i];
     slot(
@@ -294,7 +291,7 @@ function menu() {
   ).className = runtime.correr ? "on" : "";
   if (s.classe)
     slot(
-      svg('<path d="M12 2l3 7h7l-6 5 2 8-6-5-6 5 2-8-6-5h7z"/>'),
+      iconeCombate(MOVIMENTOS[s.classe].efeito),
       CLASSES[s.classe][3],
       suprema,
       7,
@@ -326,7 +323,7 @@ function menu() {
   }
   if (s.sistema.marcas.ressonancia)
     slot(
-      svg('<path d="M2 12h5l3-6 4 12 3-6h5M12 2v2m0 16v2"/>'),
+      iconeCombate("pulso"),
       "Pulso do Intervalo",
       pulsoIntervalar,
       8,

@@ -1,3 +1,4 @@
+import { PECAS } from "./arsenal.js";
 import { alterarMaterial, MATERIAIS } from "./materiais.js";
 import {
   gerarEquipamento,
@@ -41,6 +42,16 @@ function soltar(m) {
       ),
     );
   }
+  const exclusivo = m.chefe
+    ? fenda === 0
+      ? "juramento"
+      : fenda >= 6
+        ? "abissal"
+        : null
+    : null;
+  const p = PECAS[exclusivo];
+  if (p && Math.random() < p.chance)
+    add("item", gerarEquipamento(p.slot, p.t, p.tipo, exclusivo));
 }
 
 export function descricaoDrop(d) {

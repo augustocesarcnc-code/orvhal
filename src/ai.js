@@ -4,7 +4,7 @@ import { vidaMax, direcao } from "./player.js";
 import { runtime } from "./runtime.js";
 import { pocao } from "./dungeons.js";
 import { HAB, habilidade } from "./skills.js";
-import { atacar } from "./combat.js";
+import { atacar, alcanceGolpe, tipoGolpe } from "./combat.js";
 function piloto() {
   let alvoB = null,
     menor = 1e9;
@@ -35,7 +35,9 @@ function piloto() {
   }
   const dx = alvoB.x - runtime.h.x,
     dy = alvoB.y - runtime.h.y,
-    alc = 36 * alvoB.esc;
+    alc = ["arco", "cajado"].includes(tipoGolpe())
+      ? alcanceGolpe() * 0.8
+      : Math.min(alcanceGolpe() * 0.75, 43) * alvoB.esc;
   if (menor < alc) {
     runtime.h.ang = Math.atan2(dy, dx);
     runtime.h.dir = direcao(dx, dy);

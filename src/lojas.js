@@ -1,3 +1,4 @@
+import { PECAS } from "./arsenal.js";
 import { runtime } from "./runtime.js";
 import { s } from "./save.js";
 import { SLOTS, ARMAS, CLASSES } from "./catalogs.js";
@@ -29,6 +30,20 @@ const CATEGORIAS = [
   { id: "materiais", titulo: "Materiais" },
 ];
 const PRODUTOS = [
+  ...Object.entries(PECAS)
+    .filter(([, p]) => p.preco)
+    .map(([modelo, p]) => ({
+      id: modelo,
+      modelo,
+      cat: ["arma", "escudo"].includes(p.slot) ? "armas" : "armaduras",
+      slot: p.slot,
+      t: p.t,
+      armaTipo: p.tipo,
+      preco: p.preco,
+      estoque: 2,
+      nivel: 1,
+      descricao: p.historia,
+    })),
   ...CATEGORIAS.flatMap((c) =>
     (c.slots ?? []).flatMap((slot) =>
       [0, 1].map((t) => ({
@@ -108,7 +123,7 @@ function negociar() {
     if (s.comercio?.dia !== dia()) s.comercio = { dia: dia(), itens: {} };
     s.comercio.itens[p.id] = (s.comercio.itens[p.id] ?? 0) + 1;
     s.ouro -= p.preco;
-    if (p.slot) ganhar(p.slot, p.t, p.armaTipo);
+    if (p.slot) ganhar(p.slot, p.t, p.armaTipo, p.modelo);
     else if (p.id === "pocao") s.pocoes++;
     else alterarMaterial(p.id, 1);
   }
@@ -231,13 +246,21 @@ export function telaLoja(d) {
         ficha,
       );
       el("p", `+${val(item)} ${SLOTS[item.slot][1]}`, ficha);
-      if (item.armaTipo) {
+      if (item.armaTipo || PECAS[item.modelo]?.classes) {
         el(
           "small",
-          ARMAS[item.armaTipo].classes.map((c) => CLASSES[c][0]).join(" · "),
+          (PECAS[item.modelo]?.classes ?? ARMAS[item.armaTipo].classes)
+            .map((c) => CLASSES[c][0])
+            .join(" · "),
           ficha,
         );
-        el("p", item.descricao ?? ARMAS[item.armaTipo].detalhe, ficha);
+        el(
+          "p",
+          item.descricao ??
+            ARMAS[item.armaTipo]?.detalhe ??
+            PECAS[item.modelo]?.historia,
+          ficha,
+        );
       }
       const atual = usa(item.slot);
       if (atual && atual !== item)

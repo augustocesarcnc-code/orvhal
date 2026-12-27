@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Estúdio de combate · Orvhal</title>
+  <link rel="stylesheet" href="./estudio.css">
+</head>
+<body>
+  <main>
+    <header><a href="../">ORVHAL</a><h1>Estúdio de combate</h1></header>
+    <div class="estudio-layout">
+      <section aria-label="Palco de animação" class="palco">
+        <canvas id="c" width="960" height="560" aria-label="Personagem equipado e efeitos de combate"></canvas>
+        <div class="transport"><output id="estado" aria-live="polite"></output>
+          <button id="repetir">Reproduzir</button><button id="pausa">Pausar</button>
+          <button id="anterior" aria-label="Quadro anterior">−1 quadro</button><button id="quadro">+1 quadro</button>
+          <label>Velocidade <select id="velocidade"><option value="1">Normal</option><option value=".25">Câmera lenta</option></select></label>
+        </div>
+      </section>
+      <aside aria-label="Controles de bancada">
+        <label>Classe <select id="classe"></select></label>
+        <label>Arma <select id="arma"></select></label>
+        <label>Torso <select id="torso"></select></label>
+        <label>Cabeça <select id="elmo"></select></label>
+        <label>Escudo <select id="escudo"></select></label>
+        <label>Orientação <select id="direcao"></select></label>
+        <label>Ação <select id="acao"></select></label>
+        <label>Forja <select id="forja"></select></label>
+        <label class="check"><input id="carga" type="checkbox"> Teste com 16 personagens e efeitos</label>
+        <p id="dados" aria-live="off"></p>
+      </aside>
+    </div>
+  </main>
+  <div id="chat" hidden><nav></nav><div class="msgs"></div><input aria-label="Chat inativo na bancada"></div>
+  <script type="module" src="./estudio.js"></script>
+</body>
+</html>

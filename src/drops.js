@@ -111,7 +111,7 @@ export function desenharDrop(d, t) {
           cor,
         );
   } else {
-    const chave = [d.v.slot, d.v.t, d.v.armaTipo].join(":");
+    const chave = [d.v.slot, d.v.t, d.v.armaTipo, d.v.modelo].join(":");
     if (!icones.has(chave)) icones.set(chave, icone(d.v));
     const [, cor] = raridade(d.v);
     if (indiceRaridade(d.v) >= 2) {

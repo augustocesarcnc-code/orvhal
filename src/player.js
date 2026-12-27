@@ -1,7 +1,13 @@
 import { bonusTitulo } from "./system-journey.js";
 import { s } from "./save.js";
 import { CLASSES } from "./characters.js";
-import { bonus, joias, imbuicoes } from "./equipment.js";
+import {
+  bonus,
+  joias,
+  imbuicoes,
+  bonusConjunto,
+  passivoArma,
+} from "./equipment.js";
 import { runtime } from "./runtime.js";
 import { poder } from "./progression.js";
 const cls = (k) => s.classe === k,
@@ -14,7 +20,8 @@ const vidaMax = () =>
           (s.lv - 1) * 8 +
           s.vigor * 15 +
           bonus("amuleto") +
-          bonus("cinto")) *
+          bonus("cinto") +
+          (passivoArma("vigor") ? 18 : 0)) *
         (cls("guardiao")
           ? 1.3
           : cls("berserker")
@@ -28,6 +35,7 @@ const vidaMax = () =>
       (1 + joias("rubi") * 0.04) *
         (12 +
           bonusTitulo("ataque") +
+          bonusConjunto("ataque") +
           2 * Math.min(3, imbuicoes("brasa")) +
           s.forca * 3 +
           bonus("arma") +
@@ -37,6 +45,7 @@ const vidaMax = () =>
     ),
   defesa0 = () =>
     bonusTitulo("defesa") +
+    bonusConjunto("defesa") +
     2 * Math.min(3, imbuicoes("guarda")) +
     bonus("elmo") +
     bonus("peito") +

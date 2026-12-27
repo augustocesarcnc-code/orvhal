@@ -1,17 +1,26 @@
 import {
+  GOLPES,
+  animarCombate,
+  avancarMovimento,
+  avancarArte,
+  efeitoCombate,
+  lancar,
+  maoCombate,
+} from "./combat-motion.js";
+import {
   atualizarOcorrencia,
   registrarContencao,
   atualizarDiariaSistema,
 } from "./system-missions.js";
 import { observarDerrota } from "./system-journey.js";
 import { passoProva } from "./system-trials.js";
-import { registrarUsoArma, nivelArma } from "./proficiencia.js";
+import { registrarUsoArma, armaAtual, nivelArma } from "./proficiencia.js";
 import { concluirRuptura } from "./incursoes.js";
 import { avancarTreino, registrarGolpeTreino } from "./treinamento.js";
-import { imbuicoes } from "./equipment.js";
+import { imbuicoes, usa, passivoArma } from "./equipment.js";
 import { avancarCripta } from "./roteiro.js";
 import { avancarExpedicao, derrotaExpedicao } from "./expedicoes.js";
-import { moverNoPiso } from "./ambientes.js";
+import { moverNoPiso, pisoLivre } from "./ambientes.js";
 import { s, salvar } from "./save.js";
 import { cls, corClasse, vidaMax, ataque, veloc, direcao } from "./player.js";
 import { bonusG } from "./guilds.js";
@@ -62,11 +71,114 @@ function ferir(m, v) {
   faiscas(m.x, m.y - 12, corClasse(), crit ? 18 : 8, 110);
 }
 
-function atacar() {
-  if (runtime.ativo && runtime.h.golpe <= 0) {
-    runtime.h.golpe = 0.42;
-    runtime.h.acertou = false;
+export function tipoGolpe() {
+  return cls("arqueiro") && armaAtual() === "desarmado" ? "arco" : armaAtual();
+}
+
+export function alcanceGolpe(tipo = tipoGolpe()) {
+  const alcance = {
+    arco: 174,
+    cajado: 145,
+    lança: 69,
+    montante: 61,
+    adaga: 45,
+    machado: 55,
+    maça: 52,
+  };
+  return (alcance[tipo] ?? 48) * (passivoArma("alcance") ? 1.12 : 1);
+}
+
+function pisoAte(a, b) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8);
+  for (let j = 1; j <= n; j++) {
+    if (!pisoLivre(a.x + ((b.x - a.x) * j) / n, a.y + ((b.y - a.y) * j) / n))
+      return false;
   }
+  return true;
+}
+
+function contatoBasico(h, tipo) {
+  const raio = alcanceGolpe(tipo);
+  const dano = ataque() * (1 + nivelArma() * 0.008);
+  const alvos = runtime.ms.filter((m) => {
+    const dx = m.x - h.x,
+      dy = m.y - h.y,
+      d = Math.hypot(dx, dy);
+    return (
+      m.vida > 0 &&
+      m.nasce <= 0 &&
+      d < raio * (tipo === "arco" || tipo === "cajado" ? 1 : m.esc) &&
+      (d < 18 || dx * Math.cos(h.ang) + dy * Math.sin(h.ang) > 0) &&
+      pisoAte(h, m)
+    );
+  });
+  if (tipo === "arco" || tipo === "cajado") {
+    const m = alvos.sort(
+      (a, b) =>
+        Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y),
+    )[0];
+    const alvo = m ?? {
+      x: h.x + Math.cos(h.ang) * raio,
+      y: h.y + Math.sin(h.ang) * raio,
+    };
+    lancar(
+      GOLPES[tipo].efeito,
+      maoCombate(h),
+      { x: alvo.x, y: alvo.y - 7 },
+      tipo === "arco" ? 490 : 310,
+      (p) => {
+        efeitoCombate(
+          tipo === "arco" ? "estocada" : "arcano",
+          p.x,
+          p.y,
+          18,
+          p.ang,
+          0.25,
+        );
+        if (
+          !m ||
+          !runtime.ms.includes(m) ||
+          m.vida <= 0 ||
+          Math.hypot(m.x - p.x, m.y - 7 - p.y) > 24 * m.esc
+        )
+          return;
+        ferir(m, dano);
+        if (!runtime.treino) registrarUsoArma();
+      },
+    );
+    return;
+  }
+  const defesaAtiva = tipo === "desarmado" && usa("escudo");
+  const ang = h.ang;
+  efeitoCombate(
+    defesaAtiva ? "impacto" : GOLPES[tipo].efeito,
+    h.x + Math.cos(ang) * 10,
+    h.y - 7 + Math.sin(ang) * 10,
+    raio,
+    ang,
+    0.3,
+  );
+  for (const m of alvos) {
+    ferir(m, dano);
+    if (!m.chefe) {
+      const dx = m.x - h.x,
+        dy = m.y - h.y,
+        d = Math.hypot(dx, dy) || 1;
+      moverNoPiso(
+        m,
+        (dx / d) * (tipo === "machado" || tipo === "maça" ? 17 : 12),
+        (dy / d) * (tipo === "machado" || tipo === "maça" ? 17 : 12),
+      );
+    }
+  }
+  if (alvos.length && !runtime.treino) registrarUsoArma();
+}
+
+function atacar() {
+  if (!runtime.ativo || runtime.h.golpe > 0) return;
+  const h = runtime.h,
+    tipo = tipoGolpe();
+  animarCombate(h, GOLPES[tipo], () => contatoBasico(h, tipo));
 }
 
 function passo(dt) {
@@ -98,16 +210,6 @@ function passo(dt) {
       runtime.h.vida + vidaMax() * 0.012 * dt,
     );
   runtime.barreira -= dt;
-  for (const q of runtime.meteoros)
-    if ((q.t -= dt) <= 0) {
-      runtime.tremor = 0.35;
-      runtime.efeitos.push({ onda: [q.x, q.y], t: 0.45, c: "#ff9a3c" });
-      faiscas(q.x, q.y, "#ffb347", 50, 180);
-      for (const m of runtime.ms)
-        if (Math.hypot(m.x - q.x, m.y - q.y) < 100)
-          ferir(m, ataque() * 4 * q.pm);
-    }
-  runtime.meteoros = runtime.meteoros.filter((q) => q.t > 0);
   runtime.furia -= dt;
   runtime.tremor -= dt;
   if (runtime.auto && runtime.ativo && !dx && !dy) [dx, dy] = piloto();
@@ -125,33 +227,8 @@ function passo(dt) {
   } else runtime.h.anda = 0;
   if (!runtime.ativo) return;
   coletar(dt);
-  if (runtime.h.golpe > 0 && runtime.h.golpe < 0.22 && !runtime.h.acertou) {
-    runtime.h.acertou = true;
-    let atingiu = false;
-    for (const m of runtime.ms) {
-      const a = m.x - runtime.h.x,
-        b = m.y - runtime.h.y,
-        d = Math.hypot(a, b),
-        frente = a * Math.cos(runtime.h.ang) + b * Math.sin(runtime.h.ang);
-      if (
-        m.nasce <= 0 &&
-        d < (cls("arqueiro") ? 142 : 48) * m.esc &&
-        (frente > 0 || d < 18)
-      ) {
-        if (cls("arqueiro"))
-          runtime.efeitos.push({
-            linha: [runtime.h.x, runtime.h.y - 10, m.x, m.y - 15],
-            t: 0.3,
-          });
-        atingiu = true;
-        ferir(m, ataque() * (1 + nivelArma() * 0.008));
-        if (!m.chefe) {
-          moverNoPiso(m, (a / (d || 1)) * 12, (b / (d || 1)) * 12);
-        }
-      }
-    }
-    if (atingiu && !runtime.treino) registrarUsoArma();
-  }
+  avancarArte(runtime.h, dt);
+  avancarMovimento(runtime.h);
   if (runtime.treino) {
     avancarTreino(dt);
     return;

@@ -1,3 +1,9 @@
+import { PECAS, CONJUNTOS } from "./arsenal.js";
+import {
+  camadaArsenal,
+  desenhoItem,
+  pintarIconeArsenal,
+} from "./arsenal-art.js";
 import { val, podeEquipar } from "./items.js";
 import { SLOTS } from "./catalogs.js";
 import { TOM, esp, tinta } from "./assets.js";
@@ -27,6 +33,7 @@ const CORTE = {
   escudo: [16, 28],
 };
 
+const originais = new Map();
 function icone(i) {
   const c = document.createElement("canvas");
   c.width = c.height = 48;
@@ -34,21 +41,12 @@ function icone(i) {
     "width:48px;border:0;display:inline-block;vertical-align:middle;margin-right:8px";
   const x = c.getContext("2d");
   x.imageSmoothingEnabled = false;
-  if (i.armaTipo && ["arco", "cajado", "maça", "adaga"].includes(i.armaTipo)) {
-    x.strokeStyle = TOM[i.t] || "#bfd4ef";
-    x.lineWidth = 3;
-    x.beginPath();
-    if (i.armaTipo === "arco") {
-      x.moveTo(15, 6);
-      x.quadraticCurveTo(44, 22, 15, 42);
-      x.lineTo(15, 6);
-    } else {
-      x.moveTo(12, 38);
-      x.lineTo(33, i.armaTipo === "adaga" ? 16 : 8);
-      x.moveTo(27, 10);
-      x.lineTo(39, 13);
-    }
-    x.stroke();
+  const desenho = desenhoItem(i);
+  if (desenho) {
+    if (!originais.has(desenho)) {
+      pintarIconeArsenal(x, desenho);
+      originais.set(desenho, c);
+    } else x.drawImage(originais.get(desenho), 0, 0);
     return c;
   }
   if (i.slot === "anel" || i.slot === "amuleto") {
@@ -97,27 +95,46 @@ function joias(k) {
   );
 }
 
-const camadas = () => {
-  const e = usa("escudo"),
-    m =
-      usa("arma") && !["arco", "cajado", "maça"].includes(usa("arma").armaTipo)
-        ? usa("arma").t
-        : null,
-    p = (k) => (usa(k) ? [k + usa(k).t] : []);
+export function camadasCom(
+  equipado,
+  cabeloAtual = cabelo(),
+  peleAtual = pele(),
+) {
+  const arma = equipado("arma"),
+    escudo = equipado("escudo");
+  const peito = equipado("peito"),
+    elmo = equipado("elmo");
+  const desenho = desenhoItem(arma);
+  const armadura = (i) =>
+    i?.modelo ? camadaArsenal(desenhoItem(i)) : i ? i.slot + i.t : null;
+  const segundoPlano =
+    escudo && ["arco", "silvestre", "adaga", "montante"].includes(desenho);
+  const capaAljava = peito?.modelo === "peito-arqueiro" ? "@aljava" : null;
   return [
-    ...(e ? ["escudobg" + e.t] : []),
-    ...(m !== null ? [esp(m, "bg")] : []),
-    "corpo" + pele(),
+    capaAljava,
+    segundoPlano ? camadaArsenal(desenhoItem(escudo)) : null,
+    desenho === "adaga" ? camadaArsenal(desenho, "esq") : null,
+    "corpo" + peleAtual,
     "calca",
-    ...p("pernas"),
-    ...p("botas"),
-    usa("peito") ? "peito" + usa("peito").t : "camisa",
-    "cabeca" + pele(),
-    usa("elmo") ? "elmo" + usa("elmo").t : cabelo(),
-    ...p("escudo"),
-    ...(m !== null ? [esp(m, "fg")] : []),
-  ];
-};
+    armadura(equipado("pernas")),
+    armadura(equipado("botas")),
+    armadura(peito) ?? "camisa",
+    "cabeca" + peleAtual,
+    armadura(elmo) ?? cabeloAtual,
+    escudo && !segundoPlano ? camadaArsenal(desenhoItem(escudo)) : null,
+    desenho ? camadaArsenal(desenho) : null,
+  ].filter(Boolean);
+}
+const camadas = () => camadasCom(usa);
+
+export function bonusConjunto(campo) {
+  const peito = PECAS[usa("peito")?.modelo]?.conjunto;
+  return peito && peito === PECAS[usa("elmo")?.modelo]?.conjunto
+    ? CONJUNTOS[peito][campo]
+    : 0;
+}
+export const passivoArma = (campo) =>
+  PECAS[usa("arma")?.modelo]?.passivo === campo;
 export const imbuicoes = (k) =>
   Object.keys(SLOTS).filter((slot) => usa(slot)?.imbuido === k).length;
 export { SLOTS, custo, corBrilho, usa, bonus, icone, joias, camadas };
