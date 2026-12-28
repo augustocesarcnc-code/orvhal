@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arsenal LPC · Orvhal</title>
+  <link rel="stylesheet" href="./galeria.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a class="marca" href="../">ORVHAL</a>
+      <a href="./estudio.html">Estúdio de combate</a>
+    </header>
+    <h1>Arsenal dos Caçadores</h1>
+    <p class="intro">Seis classes, 30 coleções de armadura e 30 armas. Escolha um conjunto para inspecionar as peças no Estúdio em repouso, caminhada, corrida e combate.</p>
+    <nav id="classes" aria-label="Classes"></nav>
+    <div id="colecoes" aria-busy="true"></div>
+    <noscript>Ative o JavaScript para visualizar os sprites LPC.</noscript>
+  </main>
+  <canvas id="c" width="144" height="144" hidden></canvas>
+  <div id="chat" hidden><nav></nav><div class="msgs"></div><input aria-label="Chat inativo"></div>
+  <script type="module" src="./galeria.js"></script>
+</body>
+</html>

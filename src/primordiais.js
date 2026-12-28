@@ -1,3 +1,5 @@
+import { selecionarSaqueArsenal } from "./arsenal-expansao.js";
+import { PECAS } from "./arsenal.js";
 import { ILHAS, REFUGIOS } from "./primordiais-mapas.js";
 import { ativarAmbiente } from "./ambientes.js";
 import { runtime } from "./runtime.js";
@@ -343,9 +345,13 @@ export function avancarMar() {
       const drop = ganharExclusivo(
         ilha.recompensas[Math.floor(Math.random() * ilha.recompensas.length)],
       );
+      const modelo = selecionarSaqueArsenal(s.classe, ilha.rank, v.id);
+      const peca = PECAS[modelo];
+      const arsenal = peca && ganhar(peca.slot, peca.t, peca.tipo, modelo);
+      const nomes = [drop, arsenal].filter(Boolean).map(nomeComForja);
       avisar(
         "pessoal",
-        `Convocação cumprida · ${ilha.ouro} ouro${drop ? " · " + nomeComForja(drop) : " · essências recuperadas"}`,
+        `Convocação cumprida · ${ilha.ouro} ouro · ${nomes.join(" · ") || "essências recuperadas"}`,
       );
     }
     salvar();

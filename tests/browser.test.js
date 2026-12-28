@@ -2062,3 +2062,136 @@ test("aviso importante toma o rodapé no celular sem ocultar avisos da Associaç
   await faixa.getByText("Aviso de Valdrak.").waitFor();
   assert.equal(await faixa.getByText("Progresso rotineiro.").count(), 0);
 });
+
+test("galeria veste as 30 coleções e mostra as peças do mesmo arsenal do jogo", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
+  try {
+    const erros = [];
+    page.on("pageerror", (erro) => erros.push(erro.message));
+    await page.goto(url + "/src/galeria.html");
+    await page.locator('#colecoes[aria-busy="false"]').waitFor();
+    assert.equal(await page.locator("article").count(), 30);
+    assert.equal(await page.locator("article canvas").count(), 60);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.getByRole("link", { name: "Inspecionar conjunto" }).last().click();
+    await page.waitForFunction(() => document.querySelector("#estado").textContent.includes("Repouso"));
+    assert.equal(await page.locator("#classe").inputValue(), "clerigo");
+    assert.equal(await page.locator("#colecao").inputValue(), "clerigo-5");
+    assert.equal(await page.locator("#arma").inputValue(), "arma-clerigo-5");
+    await page.selectOption("#direcao", "5");
+    await page.selectOption("#acao", "corrida");
+    await page.waitForFunction(() => document.querySelector("#estado").textContent.includes("Corrida"));
+    assert.deepEqual(erros, []);
+  } finally {
+    await page.close();
+  }
+});
+
+test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { nome: "Íria", classe: "guerreiro", criado: 1, lv: 30, rankOficial: 4, ouro: 90 },
+  });
+  await page.locator("#topo").getByRole("button", { name: "Mercado", exact: true }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByRole("searchbox").fill("Talhada do Desfiladeiro");
+  await dialogo.getByRole("button", { name: /Talhada do Desfiladeiro.*45 ouro/ }).click();
+  await botao(page, "Comprar por 45").click();
+  await botao(page, "Confirmar compra").click();
+  assert.ok((await ficha(page)).bag.some((i) => i.modelo === "arma-guerreiro-1"));
+  await page.keyboard.press("Escape");
+  const auditoria = await page.evaluate(async () => {
+    const { COLECOES, selecionarSaqueArsenal } = await import("/src/arsenal-expansao.js");
+    const { ARMAS } = await import("/src/catalogs.js");
+    const { PECAS } = await import("/src/arsenal.js");
+    const { folhaArsenal, maoDoPasso, ordemDasMaos } = await import("/src/arsenal-art.js");
+    const { GOLPES } = await import("/src/combat-motion.js");
+    const { camadas, bonusConjunto } = await import("/src/equipment.js");
+    const { gerarEquipamento, podeEquipar, requisitos } = await import("/src/items.js");
+    const { s, salvar } = await import("/src/save.js");
+    const erros = [];
+    const origens = new Set();
+    for (const kits of Object.values(COLECOES)) {
+      if (kits.length !== 5) erros.push("progressão");
+      for (const kit of kits) {
+        if (!ARMAS[kit.tipo].classes.includes(kit.classe)) erros.push(kit.arma);
+        if (kit.modelos.length !== 7 || kit.modelos.some((m) => PECAS[m]?.t !== kit.t))
+          erros.push(kit.nome);
+        if (kit.t > 1 && kit.modelos.some((m) => PECAS[m].preco))
+          erros.push("saque à venda");
+        if (kit.t < 2 && kit.modelos.some((m) => !PECAS[m].preco))
+          erros.push("comércio indisponível");
+        origens.add(kit.origem);
+        const camada = "@" + kit.modelos.at(-1);
+        const pose = GOLPES[kit.tipo].pose;
+        for (const movimento of ["walk", pose]) {
+          const atlas = folhaArsenal(camada, movimento);
+          const passo = atlas.width / (atlas.height / 4);
+          const l = atlas.height / 4, m = (l - 64) / 2;
+          const x = atlas.getContext("2d");
+          const { data } = x.getImageData(0, 0, atlas.width, atlas.height);
+          for (let lin = 0; lin < 4; lin++)
+            for (let col = 0; col < passo; col++) {
+              if (movimento === "walk") {
+                const [a,b] = maoDoPasso(lin,col,false);
+                const px = Math.round(col*l+m+a), py = Math.round(lin*l+m+b);
+                if (!data[(py*atlas.width+px)*4+3]) erros.push([camada, "cabo", lin, col]);
+              }
+              const ladoComTinta = (b) =>
+                data[4*((lin*l)*atlas.width+col*l+b)+3] ||
+                data[4*((lin*l+l-1)*atlas.width+col*l+b)+3] ||
+                data[4*((lin*l+b)*atlas.width+col*l)+3] ||
+                data[4*((lin*l+b)*atlas.width+col*l+l-1)+3];
+              if (Array.from({length:l},(_,b) => b).some(ladoComTinta))
+                erros.push([camada, movimento, "recorte", lin, col]);
+            }
+        }
+      }
+    }
+    const classe = s.classe = "guerreiro";
+    const kit = COLECOES[classe][4];
+    for (const modelo of kit.modelos) {
+      const { slot, t } = PECAS[modelo];
+      const item = gerarEquipamento(slot, t, null, modelo);
+      s.bag.push(item);
+      s.eq[slot] = item.id;
+    }
+    const completa = bonusConjunto("ataque");
+    const ordem = ordemDasMaos(camadas(), 0, true);
+    const arma = s.bag.at(-1);
+    const antes = podeEquipar(arma);
+    s.rankOficial = 3;
+    const nivelBaixo = podeEquipar(arma);
+    s.rankOficial = 4;
+    const outraClasse = podeEquipar(arma, "mago");
+    delete s.eq.capa;
+    const incompleta = bonusConjunto("ataque");
+    salvar();
+    const rolagem = (valor) => {
+      const valores = [valor, 0.99999];
+      return () => valores.shift();
+    };
+    return {
+      erros, completa, incompleta, antes, nivelBaixo, outraClasse,
+      requisitos: requisitos(arma), origens: origens.size,
+      armaAtrás: ordem.indexOf("@" + arma.modelo) < ordem.indexOf("corpo"),
+      saques: [
+        selecionarSaqueArsenal(classe, 1, null, rolagem(0)),
+        selecionarSaqueArsenal(classe, 2, null, rolagem(0.23)),
+        selecionarSaqueArsenal(classe, 5, null, rolagem(0.11)),
+        selecionarSaqueArsenal(classe, 5, null, rolagem(0.15)),
+        selecionarSaqueArsenal(classe, 1, "nharok", rolagem(0.34)),
+        selecionarSaqueArsenal(classe, 4, "vortharys", rolagem(0.07)),
+        selecionarSaqueArsenal(classe, 4, "vortharys", rolagem(0.08)),
+      ],
+    };
+  });
+  assert.deepEqual(auditoria, {
+    erros: [], completa: 5, incompleta: 0, antes: true, nivelBaixo: false, outraClasse: false,
+    requisitos: [29, 4], origens: 5, armaAtrás: true,
+    saques: [null, "arma-guerreiro-3", "arma-guerreiro-4", "arma-guerreiro-3", "arma-guerreiro-4", "arma-guerreiro-5", null],
+  });
+  await page.reload();
+  await entrar(page);
+  assert.ok((await ficha(page)).bag.some((i) => i.modelo === "arma-guerreiro-5"));
+});

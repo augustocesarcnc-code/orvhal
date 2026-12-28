@@ -17,10 +17,10 @@ const nome = (i) =>
   (i.up ? " +" + i.up : "");
 
 export const podeEquipar = (i, classe = s.classe) => {
-  const classes = PECAS[i.modelo]?.classes ?? ARMAS[i.armaTipo]?.classes;
-  if (PECAS[i.modelo]?.exclusivoNaval && (s.lv < i.nivelRequerido || s.rankOficial < i.rankRequerido))
-    return false;
-  return !classes || classes.includes(classe);
+  const p = PECAS[i.modelo];
+  const classes = p?.classes ?? ARMAS[i.armaTipo]?.classes;
+  const [nivel, rank] = requisitos(i);
+  return s.lv >= nivel && (s.rankOficial ?? 0) >= rank && (!classes || classes.includes(classe));
 };
 
 export const RARIDADES = [
@@ -32,7 +32,10 @@ export const RARIDADES = [
 ];
 export const indiceRaridade = (i) => i.raridade ?? i.t;
 export const raridade = (i) => RARIDADES[indiceRaridade(i)] ?? RARIDADES[0];
-export const requisitos = (i) => [i.nivelRequerido ?? 1, i.rankRequerido ?? 0];
+export const requisitos = (i) => {
+  const p = PECAS[i.modelo];
+  return [p?.nivel ?? i.nivelRequerido ?? 1, p?.rank ?? i.rankRequerido ?? 0];
+};
 export const nomeComForja = (i) => (i.up ? nome(i) : nome(i) + " +0");
 
 export function gerarEquipamento(slot, t, armaTipo, modelo) {
@@ -58,6 +61,7 @@ export function gerarEquipamento(slot, t, armaTipo, modelo) {
       i.nivelRequerido = p.t === 4 ? 29 : 8;
       i.rankRequerido = p.t === 4 ? 4 : 1;
     }
+    if (p.nivel) [i.nivelRequerido, i.rankRequerido] = requisitos(i);
     armaTipo = p.tipo ?? armaTipo;
   }
   if (slot === "arma" && Object.hasOwn(ARMAS, armaTipo)) i.armaTipo = armaTipo;

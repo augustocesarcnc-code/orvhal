@@ -5,7 +5,7 @@ import { SLOTS, ARMAS, CLASSES } from "./catalogs.js";
 import { el, bt } from "./dom.js";
 import { menu, feito } from "./interface.js";
 import { icone, usa } from "./equipment.js";
-import { ganhar, nome, val } from "./items.js";
+import { ganhar, nome, raridade, val } from "./items.js";
 import { MATERIAIS, alterarMaterial } from "./materiais.js";
 
 const CATEGORIAS = [
@@ -41,9 +41,10 @@ const PRODUTOS = [
       armaTipo: p.tipo,
       preco: p.preco,
       estoque: 2,
-      nivel: 1,
+      nivel: p.nivel ?? 1,
+      classes: p.nivel ? p.classes : null,
       descricao: p.historia,
-      local: modelo.endsWith("-kaelthor") ? "kaelthor" : modelo.endsWith("-aetheris") ? "aetheris" : modelo.endsWith("-valdrak") ? "valdrak" : null,
+      local: p.local ?? (modelo.endsWith("-kaelthor") ? "kaelthor" : modelo.endsWith("-aetheris") ? "aetheris" : modelo.endsWith("-valdrak") ? "valdrak" : null),
     })),
   ...CATEGORIAS.flatMap((c) =>
     (c.slots ?? []).flatMap((slot) =>
@@ -197,7 +198,7 @@ export function telaLoja(d) {
       ? "Somente disponíveis"
       : "Todo o catálogo";
     const vender = categoria === "venda";
-    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && vendidaAqui(p));
+    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && vendidaAqui(p) && (!p.classes || p.classes.includes(s.classe)));
     for (const item of lista) {
       const disponivel = vender ? vendavel(item) : podeComprar(item);
       if (
@@ -244,7 +245,7 @@ export function telaLoja(d) {
     if (item.slot) {
       el(
         "small",
-        ["Comum", "Incomum", "Raro", "Mítico", "Celestial"][item.t],
+        raridade(item)[0],
         ficha,
       );
       el("p", `+${val(item)} ${SLOTS[item.slot][1]}`, ficha);

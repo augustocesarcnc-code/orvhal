@@ -1,3 +1,4 @@
+import { selecionarSaqueArsenal } from "./arsenal-expansao.js";
 import { PECAS } from "./arsenal.js";
 import { alterarMaterial, MATERIAIS } from "./materiais.js";
 import {
@@ -49,6 +50,11 @@ function soltar(m) {
         ? "abissal"
         : null
     : null;
+  if (m.chefe) {
+    const modelo = selecionarSaqueArsenal(s.classe, fenda);
+    const parte = PECAS[modelo];
+    if (parte) add("item", gerarEquipamento(parte.slot, parte.t, parte.tipo, modelo));
+  }
   const p = PECAS[exclusivo];
   if (p && Math.random() < p.chance)
     add("item", gerarEquipamento(p.slot, p.t, p.tipo, exclusivo));

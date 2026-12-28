@@ -1,3 +1,5 @@
+import { COLECAO_POR_PECA, desenhoAvulso } from "./arsenal-expansao.js";
+import { vestirColecao, vestirMembros, forjarArma } from "./arsenal-sprites.js";
 import {
   PECAS,
   CONJUNTOS,
@@ -37,9 +39,11 @@ const PERFIS = {
   egide: [[-12,-13],[-5,-17],[0,-20],[6,-17],[13,-13],[14,-1],[11,10],[1,20],[-9,13],[-13,5]],
 
   espada: [
-    [0, -24],
-    [4, -17],
-    [3, -3],
+    [0, -28],
+    [5, -22],
+    [4, -12],
+    [3, -5],
+    [8, -5],
     [6, -2],
     [6, 1],
     [2, 1],
@@ -48,8 +52,10 @@ const PERFIS = {
     [-2, 1],
     [-6, 1],
     [-6, -2],
-    [-3, -3],
-    [-3, -17],
+    [-8, -5],
+    [-3, -6],
+    [-4, -13],
+    [-5, -22],
   ],
   montante: [
     [0, -32],
@@ -70,10 +76,12 @@ const PERFIS = {
     [-2, -23],
     [2, -23],
     [3, -18],
-    [9, -23],
-    [13, -19],
-    [13, -9],
-    [8, -5],
+    [10, -27],
+    [16, -23],
+    [17, -16],
+    [15, -10],
+    [10, -6],
+    [6, -8],
     [3, -9],
     [2, 11],
     [-2, 11],
@@ -202,7 +210,7 @@ const PERFIS = {
   ],
 };
 const escudoArte = (id) => id === "escudo" || id === "egide";
-const arcoArte = (id) => id === "arco" || id === "silvestre" || id === "raizes";
+const arcoArte = (id) => id === "arco" || id === "silvestre" || id === "raizes" || COLECAO_POR_PECA[id]?.tipo === "arco";
 const PALETAS_RARAS = {
   voz: ["#203638", "#4f9082", "#aff2c9", "#dbbd71"],
   mandibula: ["#241619", "#7b3637", "#ffc08c", "#ff5834"],
@@ -220,6 +228,8 @@ const paleta = (id) => PALETAS_RARAS[id] ?? (
       : tintaMetal);
 
 function arma(x, id, puxada = 0) {
+  const colecao = COLECAO_POR_PECA[id];
+  if (colecao?.pontos) return forjarArma(x, colecao, puxada);
   if (arcoArte(id)) {
     const galho = id !== "arco";
     const pontos = galho
@@ -253,6 +263,10 @@ function arma(x, id, puxada = 0) {
     linha(x, pontos, "#1d1a19", 5);
     linha(x, pontos, galho ? "#6f9c80" : "#ad754b", 3);
     linha(x, pontos, "#e1c496");
+    for (const [px, py] of pontos.slice(1, -1)) {
+      caixa(x, px - 1, py, 2, 2, "#493326");
+      caixa(x, px - 1, py, 1, 1, "#f6db9f");
+    }
     linha(x, [pontos[0], [-7 - puxada * 8, 0], pontos.at(-1)], "#efe0c2");
     caixa(x, galho ? 2 : 6, -3, 5, 6, "#492e26");
     if (puxada) {
@@ -571,7 +585,13 @@ function veste(x, id, direcao) {
     ],
     claro,
   );
+  linha(x, pts.slice(0, Math.ceil(pts.length / 2)), metal + "85", 0.85);
+  for (const y of [-7, -4, 1, 5]) {
+    caixa(x, -7 + (y % 3), y, 1, 1, metal + "90");
+    caixa(x, 6 - (y % 4), y + 1, 2, 1, "#17192766");
+  }
   if (slot === "elmo") {
+    linha(x, [[-2,-11],[-1,-6],[-1,3],[-3,6]], metal + "9c");
     if (direcao !== 0) caixa(x, -6, -3, 12, 3, "#171620");
     caixa(x, direcao === 1 ? -4 : 2, -2, 3, 1, metal);
     linha(
@@ -935,11 +955,11 @@ const OUTRA = [
 export const desenhoItem = (i) =>
   PECAS[i?.modelo]?.desenho ??
   AMOSTRAS_LEGADAS[i?.armaTipo] ??
-  DESENHOS_LEGADOS[i?.slot];
+  DESENHOS_LEGADOS[i?.slot] ??
+  desenhoAvulso(i?.slot, i?.t);
 export const camadaArsenal = (desenho, mao = "") =>
   "@" + desenho + (mao ? ":" + mao : "");
-const desenhoNoCorpo = (id) =>
-  id === "aljava" || id.startsWith("peito-") || id.startsWith("elmo-") || id.startsWith("capa-");
+const desenhoNoCorpo = (id) => id === "aljava" || /^(peito|elmo|capa|pernas|luvas|botas)-/.test(id);
 export const camadaNaMao = (camada) =>
   camada.startsWith("@") && !desenhoNoCorpo(camada.slice(1));
 
@@ -958,28 +978,34 @@ export function giroArsenal(lin, col, pose, arco) {
 export function pontaArsenal(lin, col, pose, id) {
   const [x, y] = MAOS[lin][col];
   const arco = arcoArte(id);
-  const ponta = id
-    ? -(arco ? 20 : Math.min(...(PERFIS[id] ?? PERFIS.espada).map((p) => p[1])))
-    : 6;
+  const pontos = COLECAO_POR_PECA[id]?.pontos ?? PERFIS[id] ?? PERFIS.espada;
+  const [tx, ty] = !id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a);
   const giro = giroArsenal(lin, col, pose, arco);
-  const alcance = id ? ponta * ESCALA_ARMA : ponta;
+  const escala = id ? ESCALA_ARMA : 1;
   return {
     x,
     y,
-    pontaX: x + Math.sin(giro) * alcance,
-    pontaY: y - Math.cos(giro) * alcance,
+    pontaX: x + (Math.cos(giro) * tx - Math.sin(giro) * ty) * escala,
+    pontaY: y + (Math.sin(giro) * tx + Math.cos(giro) * ty) * escala,
   };
 }
 
 export function folhaArsenal(camada, pose) {
   const chave = camada + ":" + pose;
-  if (atlas.has(chave)) return atlas.get(chave);
+  if (atlas.has(chave)) {
+    const folha = atlas.get(chave);
+    atlas.delete(chave);
+    atlas.set(chave, folha);
+    return folha;
+  }
   const [id, lado] = camada.slice(1).split(":");
   const n = pose === "walk" ? 9 : 6;
   const c = document.createElement("canvas");
   const roupa = desenhoNoCorpo(id);
+  const colecao = COLECAO_POR_PECA[id];
+  const slot = id.split("-")[0];
   const armaLonga = PERFIS[id]?.some(([, y]) => y < -34);
-  const t = pose === "walk" || roupa ? MEDIDA_PECA : armaLonga ? 144 : 128;
+  const t = !roupa && colecao ? 176 : pose === "walk" || roupa ? MEDIDA_PECA : armaLonga ? 144 : 128;
   c.width = t * n;
   c.height = t * 4;
   const x = c.getContext("2d");
@@ -990,7 +1016,12 @@ export function folhaArsenal(camada, pose) {
       x.rect(col * t, lin * t, t, t);
       x.clip();
       x.translate(col * t + (t - 64) / 2, lin * t + (t - 64) / 2);
-      if (roupa) {
+      if (colecao && ["pernas", "botas", "luvas"].includes(slot)) {
+        const mãos = pose === "walk"
+          ? [maoDoPasso(lin, col, false), maoDoPasso(lin, col, true)]
+          : [MAOS[lin][col], OUTRA[lin]];
+        vestirMembros(x, slot, colecao, pose, lin, col, mãos);
+      } else if (roupa) {
         const pontos = id.startsWith("elmo-") ? CABECA : TORSO;
         const [a, b] = pontos[lin][pose === "walk" ? 0 : col];
         const passo =
@@ -1041,6 +1072,8 @@ export function folhaArsenal(camada, pose) {
               "#c5d6b2",
             );
           }
+        } else if (colecao) {
+          vestirColecao(x, slot, colecao, lin, pose === "walk" ? BALANCO_PASSO[col] * 8 : (col - 2) * 0.45);
         } else veste(x, id, lin);
       } else {
         const ataque = pose !== "walk";
@@ -1061,7 +1094,10 @@ export function folhaArsenal(camada, pose) {
         const puxada = pose === "disparo" ? [0, 0.35, 1, 1, 0.18, 0][col] : 0;
         let giro = giroArsenal(lin, ataque ? col : 0, pose, eArco);
         if (escudoArte(id)) giro = ataque ? (col < 4 ? -0.18 : 0.3) : -0.08;
-        if (!ataque) giro += BALANCO_PASSO[col];
+        if (!ataque) {
+          giro += BALANCO_PASSO[col];
+          if (colecao && lin === 2) giro += eArco ? 0.57 : 0.44;
+        }
         // de costas a lâmina abre para fora e aparece ao lado do corpo
         if (!ataque && lin === 0 && !eArco && !escudoArte(id)) giro += 0.65;
         x.translate(a, b);
@@ -1070,21 +1106,55 @@ export function folhaArsenal(camada, pose) {
         else x.scale(ESCALA_ARMA, ESCALA_ARMA);
         if (!ataque && !escudoArte(id)) {
           // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.
-          if (eArco) x.translate(id === "arco" ? -8.5 : -4.5, 0);
-          else x.translate(0, -4);
+          if (!colecao && eArco) x.translate(id === "arco" ? -8.5 : -4.5, 0);
+          else if (!colecao) x.translate(0, -4);
         }
         arma(x, id, puxada);
       }
       x.restore();
     }
+  if (atlas.size >= 72) atlas.delete(atlas.keys().next().value);
   atlas.set(chave, c);
   return c;
 }
 
 export function pintarIconeArsenal(x, desenho) {
   x.save();
+  const colecao = COLECAO_POR_PECA[desenho];
+  if (colecao) {
+    const slot = desenho.split("-")[0];
+    if (slot === "arma") {
+      const minimo = Math.min(...colecao.pontos.map(([, b]) => b));
+      const maximo = Math.max(...colecao.pontos.map(([, b]) => b));
+      x.translate(24, 24);
+      x.rotate(0.44);
+      const escala = Math.min(0.98, 40 / (maximo - minimo));
+      x.scale(escala, escala);
+      x.translate(0, -(maximo + minimo) / 2);
+      arma(x, desenho);
+    } else {
+      const a = folhaArsenal("@" + desenho, "walk");
+      const t = a.height / 4;
+      const m = (t - 64) / 2;
+      const [sx, sy, largura, altura] = {
+        elmo: [13,4,38,34], peito: [6,25,52,34], capa: [9,26,46,39],
+        pernas: [19,43,27,16], botas: [17,51,31,13], luvas: [13,29,38,22],
+      }[slot];
+      const fator = 44 / Math.max(largura, altura);
+      const frente = slot === "capa" ? 0 : 2;
+      x.imageSmoothingEnabled = false;
+      x.drawImage(a, m+sx, frente*t+m+sy, largura, altura,
+        (48-largura*fator)/2, (48-altura*fator)/2, largura*fator, altura*fator);
+    }
+    x.restore();
+    return;
+  }
   x.translate(24, 24);
-  if (desenho.startsWith("peito-") || desenho.startsWith("elmo-")) {
+  if (desenho.startsWith("capa-")) {
+    x.scale(1.18, 1.18);
+    x.translate(0, -4.5);
+    veste(x, desenho, 0);
+  } else if (desenho.startsWith("peito-") || desenho.startsWith("elmo-")) {
     x.scale(1.35, 1.35);
     veste(x, desenho, 2);
   } else {

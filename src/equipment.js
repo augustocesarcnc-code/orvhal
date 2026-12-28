@@ -1,3 +1,4 @@
+import { PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 import { PECAS, CONJUNTOS } from "./arsenal.js";
 import {
   camadaArsenal,
@@ -104,23 +105,28 @@ export function camadasCom(
     escudo = equipado("escudo");
   const peito = equipado("peito"),
     elmo = equipado("elmo"),
-    capa = equipado("capa");
+    capa = equipado("capa"),
+    luvas = equipado("luvas");
   const desenho = desenhoItem(arma);
-  const armadura = (i) =>
-    i?.modelo ? camadaArsenal(desenhoItem(i)) : i ? i.slot + i.t : null;
+  const armadura = (i) => {
+    const visual = desenhoItem(i);
+    return visual ? camadaArsenal(visual) : i ? i.slot + i.t : null;
+  };
   const segundoPlano =
-    escudo && ["arco", "silvestre", "adaga", "montante"].includes(desenho);
+    escudo && (["arco", "adaga", "montante"].includes(arma?.armaTipo) ||
+      ["arco", "silvestre", "adaga", "montante"].includes(desenho));
   const capaAljava = peito?.modelo === "peito-arqueiro" ? "@aljava" : null;
   return [
-    capa?.modelo ? camadaArsenal(desenhoItem(capa)) : null,
+    armadura(capa),
     capaAljava,
     segundoPlano ? camadaArsenal(desenhoItem(escudo)) : null,
-    ["adaga", "ferrao"].includes(desenho) ? camadaArsenal(desenho, "esq") : null,
+    (arma?.armaTipo === "adaga" || ["adaga", "ferrao"].includes(desenho)) ? camadaArsenal(desenho, "esq") : null,
     "corpo" + peleAtual,
     "calca",
     armadura(equipado("pernas")),
     armadura(equipado("botas")),
     armadura(peito) ?? "camisa",
+    armadura(luvas),
     "cabeca" + peleAtual,
     armadura(elmo) ?? cabeloAtual,
     escudo && !segundoPlano ? camadaArsenal(desenhoItem(escudo)) : null,
@@ -130,9 +136,11 @@ export function camadasCom(
 const camadas = () => camadasCom(usa);
 
 export function bonusConjunto(campo) {
-  const peito = PECAS[usa("peito")?.modelo]?.conjunto;
-  return peito && peito === PECAS[usa("elmo")?.modelo]?.conjunto
-    ? CONJUNTOS[peito][campo]
+  const peito = PECAS[usa("peito")?.modelo];
+  if (!peito?.conjunto) return 0;
+  const slots = peito.nivel ? Object.keys(PARTES_DO_CONJUNTO) : ["elmo"];
+  return slots.every((slot) => slot === "peito" || PECAS[usa(slot)?.modelo]?.conjunto === peito.conjunto)
+    ? CONJUNTOS[peito.conjunto][campo]
     : 0;
 }
 export const passivoArma = (campo) =>

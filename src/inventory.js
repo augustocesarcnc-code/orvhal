@@ -1,4 +1,4 @@
-import { folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
+import { folhaArsenal, MEDIDA_PECA, ordemDasMaos } from "./arsenal-art.js";
 import { PECAS, CONJUNTOS } from "./arsenal.js";
 import {
   val,
@@ -9,6 +9,7 @@ import {
   requisitos,
 } from "./items.js";
 import { RK } from "./dungeons.js";
+import { ARMAS } from "./catalogs.js";
 import { s } from "./save.js";
 import { SLOTS, usa, icone, camadas } from "./equipment.js";
 import { feito, menu } from "./interface.js";
@@ -24,11 +25,16 @@ function retrato(d) {
   c.width = c.height = 64;
   c.className = "retrato";
   const x = c.getContext("2d");
-  for (const n of camadas()) {
+  x.imageSmoothingEnabled = false;
+  const partes = ordemDasMaos(camadas(), 2, true);
+  if (partes.some((p) => p.startsWith("@arma-") && folhaArsenal(p, "walk").height / 4 > MEDIDA_PECA))
+    x.setTransform(0.76, 0, 0, 0.76, 10, 10);
+  for (const n of partes) {
     if (n.startsWith("@")) {
-      const q = MEDIDA_PECA;
+      const atlas = folhaArsenal(n, "walk");
+      const q = atlas.height / 4;
       x.drawImage(
-        folhaArsenal(n, "walk"),
+        atlas,
         0,
         q * 2,
         q,
@@ -53,14 +59,19 @@ let ordenar = false;
 
 function mochila(d) {
   d.classList.add("inventario");
+  const galeria = el("a", "Galeria do Arsenal", d);
+  galeria.href = "./src/galeria.html";
+  galeria.target = "_blank";
+  galeria.rel = "noopener";
   const vitrine = el("section", "", d);
   vitrine.className = "vitrine equipada";
   el("h3", "Equipamento", vitrine);
   retrato(vitrine);
   const slots = el("div", "", vitrine);
   slots.className = "equip-slots";
-  for (const [k, [rotulo]] of Object.entries(SLOTS)) {
+  for (const [k, [base]] of Object.entries(SLOTS)) {
     const item = usa(k);
+    const rotulo = k === "arma" ? ARMAS[item?.armaTipo]?.nome ?? base : base;
     const e = bt(
       "",
       () => {
@@ -191,7 +202,7 @@ function mochila(d) {
       const c = CONJUNTOS[p.conjunto];
       el(
         "p",
-        `Conjunto ${c.nome} · elmo e torso · +${c.ataque} ataque, +${c.defesa} defesa quando completo`,
+        `Conjunto ${c.nome} · ${p.nivel ? "seis peças" : "elmo e torso"} · +${c.ataque} ataque, +${c.defesa} defesa quando completo`,
         info,
       );
     }
@@ -203,6 +214,7 @@ function mochila(d) {
     info,
   );
   const [nivel, rank] = requisitos(i);
+  const podeUsar = s.lv >= nivel && (s.rankOficial ?? 0) >= rank;
   el("p", `Nível mínimo ${nivel} · Rank mínimo ${RK[rank]}`, info);
   if (equipado && !on) {
     const delta = val(i) - val(equipado);
@@ -215,7 +227,7 @@ function mochila(d) {
   const acoes = el("div", "", detalhe);
   acoes.className = "acoes-item";
   bt(
-    on ? "Tirar" : compativel ? "Equipar" : "Classe incompatível",
+    on ? "Tirar" : !podeUsar ? "Requisitos pendentes" : compativel ? "Equipar" : "Classe incompatível",
     () => {
       if (on) delete s.eq[i.slot];
       else s.eq[i.slot] = i.id;

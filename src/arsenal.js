@@ -1,4 +1,4 @@
-// Art and combat profiles for the first arsenal approval build.
+import { COLECOES, PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 export const PECAS = {
   estandarte: {
     nome: "Fio do Estandarte",
@@ -240,6 +240,28 @@ for (const [classe, nomes] of Object.entries(VESTES)) {
       origem: "Armaduras de Veyr",
       historia: "Peça do conjunto " + CONJUNTOS[classe].nome + ".",
     };
+}
+
+for (const colecao of Object.values(COLECOES).flat()) {
+  const { id, nome, arma, tipo, classe, t, origem, nivel, rank, local, modelos } = colecao;
+  const defensivo = classe === "guardiao" || classe === "clerigo";
+  CONJUNTOS[id] = {
+    nome, ataque: defensivo ? 0 : t + 1, defesa: defensivo ? t + 2 : 0,
+  };
+  for (const modelo of modelos) {
+    const slot = modelo.slice(0, modelo.indexOf("-"));
+    const eArma = slot === "arma";
+    PECAS[modelo] = {
+      nome: eArma ? arma : PARTES_DO_CONJUNTO[slot] + " · " + nome,
+      slot, t, classes: [classe], desenho: modelo,
+      tipo: eArma ? tipo : undefined,
+      conjunto: eArma ? undefined : id,
+      historia: eArma ? "Arma da coleção " + nome + "." : "Peça da coleção " + nome + ".",
+      origem: t === 1 ? "Mercadores de " + { kaelthor: "Kaelthor", valdrak: "Valdrak", aetheris: "Aetheris" }[local] : origem,
+      nivel, rank, local,
+      preco: t < 2 ? (eArma ? [45, 175][t] : [20, 80][t]) : undefined,
+    };
+  }
 }
 
 export const AMOSTRAS = {

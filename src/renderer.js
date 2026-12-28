@@ -146,11 +146,10 @@ function desenhar(t) {
     const i = usa(k);
     if (s.cfg.brilho && i?.up >= 7) {
       const u = [corBrilho(i.up), 5 + (i.up - 7) * 1.2, i.up];
-      const desenho =
-        i.modelo || k === "arma" || k === "escudo" ? desenhoItem(i) : null;
+      const desenho = desenhoItem(i);
       if (desenho) {
         runtime.brilhos[camadaArsenal(desenho)] = u;
-        if (desenho === "adaga")
+        if (i.armaTipo === "adaga" || desenho === "adaga" || desenho === "ferrao")
           runtime.brilhos[camadaArsenal(desenho, "esq")] = u;
       } else runtime.brilhos[k + i.t] = u;
     }

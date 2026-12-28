@@ -11,11 +11,16 @@ import { ctx } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
 import { tinta } from "./assets.js";
-const DIAG = {};
+const DIAG = new Map();
 
 function diagonal(nome, i, col, lin, lado) {
   const k = nome + col + lin + lado;
-  if (DIAG[k]) return DIAG[k];
+  if (DIAG.has(k)) {
+    const quadro = DIAG.get(k);
+    DIAG.delete(k);
+    DIAG.set(k, quadro);
+    return quadro;
+  }
   const t = i.height / 4,
     c = document.createElement("canvas");
   c.width = c.height = t;
@@ -36,7 +41,9 @@ function diagonal(nome, i, col, lin, lado) {
     }
     x.drawImage(o, de, 0, 1, t, px, 0, 1, t);
   }
-  return (DIAG[k] = c);
+  if (DIAG.size >= 1050) DIAG.delete(DIAG.keys().next().value);
+  DIAG.set(k, c);
+  return c;
 }
 
 function quadro(nome, col, lin, x, y, esc, lado) {
@@ -109,38 +116,22 @@ function boneco(o, partes, utensilio) {
   const camadas = ordemDasMaos(partes, lin, !bate);
   const noCorpo = !bate ? camadas.findIndex((p) => p.startsWith("corpo")) : -1;
   const corpo = camadas[noCorpo];
+  const luvas = camadas.find((p) => p.startsWith("@luvas-"));
+  const pintarArsenal = (nome) => {
+    const atlas = folhaArsenal(nome, pose);
+    const t = atlas.height / 4, d = t * e;
+    const x = o.x - d / 2, y = o.y - d / 2 - 18 * e + resp;
+    if (lado) ctx.drawImage(diagonal(nome + pose, atlas, etapa, lin, lado), x, y, d, d);
+    else ctx.drawImage(atlas, etapa * t, lin * t, t, t, x, y, d, d);
+  };
   for (const [ordem, p] of camadas.entries()) {
     const u = o === runtime.h && runtime.brilhos[p];
     ctx.shadowColor = u && s.cfg.brilho ? u[0] : "transparent";
     ctx.shadowBlur = u
       ? u[1] * (1 + 0.35 * Math.sin(performance.now() / 200))
       : 0;
-    if (p.startsWith("@")) {
-      const atlas = folhaArsenal(p, pose);
-      const t = atlas.height / 4,
-        d = t * e;
-      if (lado) {
-        ctx.drawImage(
-          diagonal(p + pose, atlas, etapa, lin, lado),
-          o.x - d / 2,
-          o.y - d / 2 - 18 * e + resp,
-          d,
-          d,
-        );
-      } else {
-        ctx.drawImage(
-          atlas,
-          etapa * t,
-          lin * t,
-          t,
-          t,
-          o.x - d / 2,
-          o.y - d / 2 - 18 * e + resp,
-          d,
-          d,
-        );
-      }
-    } else
+    if (p.startsWith("@")) pintarArsenal(p);
+    else
       quadro(
         p + (bate ? "_slash" : "_walk"),
         etapa,
@@ -165,6 +156,7 @@ function boneco(o, partes, utensilio) {
       );
       ctx.clip();
       quadro(corpo + "_walk", etapa, lin, o.x, o.y + resp, e, lado);
+      if (luvas) pintarArsenal(luvas);
       ctx.restore();
     }
     if (u?.[2] === 15 && s.cfg.part && (/fg/.test(p) || p.startsWith("@"))) {

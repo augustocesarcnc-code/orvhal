@@ -1,3 +1,4 @@
+import { COLECOES } from "./arsenal-expansao.js";
 import { $, ctx } from "./canvas.js";
 import { spritesProntos } from "./assets.js";
 import { boneco } from "./animation.js";
@@ -32,6 +33,7 @@ const campos = [
   "rank",
   "tipo",
   "classe",
+  "colecao",
   "arma",
   "torso",
   "elmo",
@@ -44,6 +46,9 @@ const campos = [
 ];
 const valores = Object.fromEntries(campos.map((id) => [id, $(id)]));
 const acoes = {
+  repouso: "Repouso",
+  caminhada: "Caminhada",
+  corrida: "Corrida",
   basico: "Ataque básico",
   suprema: "Suprema da classe",
   avanco: "Avanço",
@@ -119,13 +124,27 @@ opcoes(
 );
 
 function amostra(classe) {
+  opcoes(valores.colecao, [["", "Equipamento avulso"], ...COLECOES[classe].map((kit) => [kit.id, kit.nome])]);
   valores.arma.value = AMOSTRAS[classe];
   valores.torso.value = "peito-" + classe;
   valores.elmo.value = "elmo-" + classe;
   valores.escudo.value = classe === "guardiao" ? "parapeito" : "";
 }
+function selecionarColecao() {
+  const kit = COLECOES[valores.classe.value].find((c) => c.id === valores.colecao.value);
+  if (!kit) return;
+  for (const [controle, slot] of [["arma", "arma"], ["torso", "peito"], ["elmo", "elmo"]]) {
+    valores[controle].value = kit.modelos.find((modelo) => PECAS[modelo].slot === slot);
+  }
+}
+const consulta = new URLSearchParams(location.search);
+const classeInicial = consulta.get("classe");
+if (Object.hasOwn(CLASSES, classeInicial)) valores.classe.value = classeInicial;
 amostra(valores.classe.value);
-valores.direcao.value = "1";
+valores.colecao.value = consulta.get("colecao") ?? "";
+selecionarColecao();
+valores.acao.value = valores.colecao.value ? "repouso" : "basico";
+valores.direcao.value = valores.colecao.value ? "2" : "1";
 const palco = new Image();
 palco.src = new URL("../assets/mundo/cripta.webp", import.meta.url).href;
 await spritesProntos;
@@ -271,6 +290,10 @@ function desenhar() {
     pintarClimax(ctx, heroi, 480, 280);
   }
   ctx.restore();
+  if (!perfil) {
+    $("estado").textContent = `${acoes[pose]} · quadro ${frame}`;
+    return;
+  }
   const tempo = frame / 60;
   const etapa =
     tempo < perfil.impacto
@@ -301,6 +324,12 @@ function preparar() {
     elmo: item(valores.elmo.value),
     escudo: item(valores.escudo.value),
   };
+  const kit = COLECOES[valores.classe.value].find((c) => c.id === valores.colecao.value);
+  for (const modelo of kit?.modelos ?? []) {
+    const slot = PECAS[modelo].slot;
+    if (!(slot in equipado)) equipado[slot] = item(modelo);
+  }
+  if (equipado.arma) equipado.arma.armaTipo = equipado.arma.tipo;
   const up = Number(valores.forja.value);
   partes = camadasCom((slot) => equipado[slot]);
   const ang = (Number(valores.direcao.value) * Math.PI) / 4;
@@ -322,6 +351,12 @@ function preparar() {
         runtime.brilhos[p] = [corBrilho(up), 6, up];
       }
   pose = valores.acao.value;
+  frame = 0;
+  if (["repouso", "caminhada", "corrida"].includes(pose)) {
+    perfil = null;
+    limite = pose === "repouso" ? 1 : 85;
+    return;
+  }
   perfil =
     pose === "basico"
       ? (GOLPES[equipado.arma?.tipo] ?? GOLPES.desarmado)
@@ -397,6 +432,10 @@ function avancar() {
   }
   frame++;
   if (valores.modo.value === "portais") return;
+  if (!perfil) {
+    if (pose !== "repouso") heroi.anda = frame * (pose === "corrida" ? 1.55 : 0.82) / 60;
+    return;
+  }
   heroi.golpe -= 1 / 60;
   avancarArte(heroi, 1 / 60, false);
   avancarMovimento(heroi);
@@ -425,6 +464,7 @@ $("anterior").onclick = () => {
 for (const id of campos.filter((nome) => nome !== "velocidade")) {
   valores[id].onchange = () => {
     if (id === "classe") amostra(valores.classe.value);
+    if (id === "colecao") selecionarColecao();
     amostras = [];
     preparar();
     tocando = true;

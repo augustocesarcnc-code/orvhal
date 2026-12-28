@@ -1,0 +1,22 @@
+:root { color-scheme: dark; font-family: system-ui,sans-serif; color: #e9ecf8; background: #101321; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(ellipse at 70% 0,#282543,transparent 37rem); }
+main { max-width: 1320px; margin: auto; padding: 1.8rem clamp(1rem,4vw,3rem) 3rem; }
+header { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid #46476a; padding-bottom: 1rem; }
+a { color: #c2d4ff; text-underline-offset: 0.25em; }
+a:hover, a:focus-visible { color: #fff; }
+.marca { font: bold 1.15rem Georgia,serif; letter-spacing: 0.3em; text-decoration: none; }
+h1 { font: 400 clamp(2.5rem,8vw,5rem)/1 Georgia,serif; margin: 2.1rem 0 0.75rem; }
+.intro { max-width: 66ch; color: #bec4d7; margin: 0 0 1.3rem; line-height: 1.55; }
+nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; }
+h2 { font: 400 1.8rem Georgia,serif; margin: 2rem 0 0.65rem; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,196px),1fr)); gap: 0.7rem; }
+.peca { display: flex; flex-direction: column; border: 1px solid #424664; border-top: 2px solid var(--raridade); background: #191c30; min-width: 0; }
+.figura { background: radial-gradient(ellipse at 48% 58%,#333c58,#1d2338 60%,#141827); display: flex; justify-content: center; position: relative; overflow: hidden; }
+.figura canvas { width: 144px; height: 144px; image-rendering: pixelated; }
+.figura canvas.arma { width: 56px; height: 56px; position: absolute; right: 7px; bottom: 7px; background: #151a2cd9; border: 1px solid #4a5174; }
+.ficha { padding: 0.8rem; margin-top: auto; }
+.ficha h3 { font: 400 1.12rem/1.2 Georgia,serif; margin: 0.35rem 0; }
+.ficha p { margin: 0.4rem 0; line-height: 1.35; color: #c1c7dc; font-size: 0.8rem; }
+.ficha .raridade { color: var(--raridade); font-size: 0.72rem; font-weight: 650; }
+.ficha a { display: inline-block; margin-top: 0.5rem; font-size: 0.82rem; }

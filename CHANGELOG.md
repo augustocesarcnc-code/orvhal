@@ -1,5 +1,12 @@
 # Changelog
 
+## Atualização do Arsenal LPC
+
+- Cinco coleções completas e cinco armas por classe, com cinco patamares de raridade e bônus por seis peças da mesma coleção.
+- Armaduras usam as passadas e os golpes dos personagens LPC. Silhuetas, armas, ícones e camadas de luvas foram redesenhados e os cenários 2.5D foram preservados.
+- Peças comuns e incomuns chegam aos mercadores. Chefes de Fendas de rank C ou superior podem conceder lendários. Chefes de rank S ou superior e Nharok podem conceder míticos. O chefe de Vortharys é a fonte das novas peças primordiais.
+- A Galeria do Arsenal abre pelo inventário. O Estúdio permite vestir a coleção inteira e inspecionar a animação em oito direções.
+
 ## 0.5.0 — Expedições dos Primordiais
 
 - Baú de conta compartilhado e transferências atômicas de equipamento e pilhas.
