@@ -2195,3 +2195,39 @@ test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição"
   await entrar(page);
   assert.ok((await ficha(page)).bag.some((i) => i.modelo === "arma-guerreiro-5"));
 });
+
+test("a abertura protege o personagem legado enquanto os sprites carregam", async () => {
+  const page = await browser.newPage();
+  try {
+    const erros = [];
+    page.on("pageerror", (erro) => erros.push(erro.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("orvhal-cripta"))
+        localStorage.setItem("orvhal-cripta", JSON.stringify({ nome: "Íria", criado: 1 }));
+    });
+    let liberar;
+    const espera = new Promise((resolve) => { liberar = resolve; });
+    await page.route("**/assets/sprites/corpo_walk.png", async (rota) => {
+      await espera;
+      await rota.continue();
+    });
+    await page.goto(url);
+    await page.locator("#abertura [data-entrar]").click();
+    await Promise.all([
+      page.waitForRequest("**/assets/sprites/corpo_walk.png"),
+      page.locator(".personagens button").first().click(),
+    ]);
+    try {
+      await page.keyboard.press("Escape");
+      assert.equal(await page.locator("#abertura").isVisible(), true);
+    } finally {
+      liberar();
+    }
+    await page.waitForSelector("#abertura", { state: "detached" });
+    await page.keyboard.press("Escape");
+    assert.equal(await botao(page, "Completar criação do personagem").isVisible(), true);
+    assert.deepEqual(erros, []);
+  } finally {
+    await page.close();
+  }
+});

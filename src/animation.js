@@ -28,18 +28,16 @@ function diagonal(nome, i, col, lin, lado) {
     m = t / 2,
     R = 16,
     d = 4 * lado * (lin === 0 ? -1 : 1);
-  const o = document.createElement("canvas");
-  o.width = o.height = t;
-  const q = o.getContext("2d");
-  q.drawImage(i, col * t, lin * t, t, t, 0, 0, t, t);
-  for (let px = 0; px < t; px++) {
+  const origemX = col * t, origemY = lin * t;
+  const margem = m - R;
+  x.drawImage(i, origemX, origemY, margem, t, 0, 0, margem, t);
+  x.drawImage(i, origemX + m + R, origemY, margem, t, m + R, 0, margem, t);
+  // A deformação diagonal atinge só os 32 pixels centrais da malha LPC.
+  for (let px = margem; px < m + R; px++) {
     const u = px + 0.5 - m;
-    let de = px;
-    if (Math.abs(u) < R) {
-      const s = u < d ? -R + ((u + R) * R) / (d + R) : ((u - d) * R) / (R - d);
-      de = Math.floor(m + s);
-    }
-    x.drawImage(o, de, 0, 1, t, px, 0, 1, t);
+    const s = u < d ? -R + ((u + R) * R) / (d + R) : ((u - d) * R) / (R - d);
+    const de = Math.floor(m + s);
+    x.drawImage(i, origemX + de, origemY, 1, t, px, 0, 1, t);
   }
   if (DIAG.size >= 1050) DIAG.delete(DIAG.keys().next().value);
   DIAG.set(k, c);

@@ -70,7 +70,7 @@ async function iniciar() {
   requestAnimationFrame(loop);
 }
 
-iniciar().catch((error) => {
+export const jogoPronto = iniciar().catch((error) => {
   console.error(error);
   const painel = document.getElementById("painel");
   painel.hidden = false;

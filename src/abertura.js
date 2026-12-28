@@ -125,7 +125,8 @@ async function entrar(n) {
   }
   menu.inert = true;
   // O jogo só carrega depois da escolha, já com o salvamento certo.
-  await import("./core.js");
+  const { jogoPronto } = await import("./core.js");
+  await jogoPronto;
   jogo.inert = false;
   menu.dispatchEvent(new Event("orvhal-jogar"));
   document.querySelector("#conta")?.remove();

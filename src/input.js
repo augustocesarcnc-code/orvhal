@@ -16,6 +16,7 @@ import { atacar } from "./combat.js";
 import { VW, VH, cam } from "./maps.js";
 import { perto } from "./npcs.js";
 function lidarTecla(e) {
+  if (!runtime.h) return;
   const k = e.key.toLowerCase();
   if (k === "tab" && tratarTabSaque(e)) return;
   if (k === "escape" && s.criado && !e.repeat) {
