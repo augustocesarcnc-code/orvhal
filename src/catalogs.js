@@ -62,7 +62,7 @@ const CAB = ["cabelo", "cab0", "cab1", "cab2", "cab3"],
   PELES = [null, "#e0b090", "#b07850", "#7a4c34"];
 
 const GUILDAS = {
-  laminas: ["Lâminas de Veyr", "ouro"],
+  laminas: ["Lâminas de Veyr", "Cristais de Mana"],
   vigias: ["Vigias da Fenda", "XP"],
   forja: ["Forja Antiga", "desconto na forja"],
 };

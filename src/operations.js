@@ -52,7 +52,7 @@ function botoesOperacao(pai, reg, tipo) {
   const x = EXPS[regiao];
   el(
     "p",
-    `${nome} · Rank ${RK[nivel]} · ${x[1]} min · ${probabilidade}% de chance · até ${x[2]} ouro e ${x[3]} XP`,
+    `${nome} · Rank ${RK[nivel]} · ${x[1]} min · ${probabilidade}% de chance · até ${x[2]} Cristais de Mana e ${x[3]} XP`,
     pai,
   );
   if (credencial && !temLicenca(credencial))
@@ -127,9 +127,9 @@ export function telaOperacoes(pai, legado) {
             : plano.resultado === "Parcial"
               ? 0.5
               : 0;
-        const ouro = Math.floor(x[2] * fator);
+        const cristaisMana = Math.floor(x[2] * fator);
         const xp = Math.floor(x[3] * fator);
-        s.ouro += ouro;
+        s.cristaisMana += cristaisMana;
         ganharXP(xp);
         if (fator > 0) {
           dia().exp++;
@@ -141,7 +141,7 @@ export function telaOperacoes(pai, legado) {
         (s.relatorios ??= []).unshift({
           ...plano,
           local: REGIOES[i].nome,
-          ouro,
+          cristaisMana,
           xp,
         });
         s.relatorios.length = Math.min(s.relatorios.length, 12);
@@ -217,7 +217,7 @@ export function telaOperacoes(pai, legado) {
     if (r.reforco) el("p", r.reforco, ficha);
     el(
       "p",
-      `${r.resultado} · ${r.equipe.join(", ")} (NPCs) · ${r.incidente} · ${r.ouro} ouro e ${r.xp} XP`,
+      `${r.resultado} · ${r.equipe.join(", ")} (NPCs) · ${r.incidente} · ${r.cristaisMana ?? r.ouro ?? 0} Cristais de Mana e ${r.xp} XP`,
       ficha,
     );
   }

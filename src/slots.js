@@ -1,5 +1,6 @@
 // Até três personagens neste dispositivo. O primeiro usa a chave original.
 export const TOTAL = 3;
+export const VERSAO_SAVE = 2;
 export const chaveDoSlot = (n) => (n ? `orvhal-cripta-${n + 1}` : "orvhal-cripta");
 export function slotAtivo() {
   try {

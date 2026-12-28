@@ -13,13 +13,23 @@ test("importa os itens e slots da versão mais antiga sem duplicar peças", () =
   assert.equal(estado.versao, VERSAO);
   assert.equal(estado.criado, 1);
   assert.equal(estado.lv, 7);
-  assert.equal(estado.ouro, 180);
+  assert.equal(estado.cristaisMana, 180);
   assert.deepEqual(
     estado.bag.map((item) => item.slot),
     ["arma", "peito", "botas"],
   );
   assert.deepEqual(estado.eq, { arma: "legado-espada", botas: "legado-botas" });
   assert.deepEqual(migrar(estado), estado);
+});
+
+test("migrar Cristais de Mana é idempotente e um saldo atual zerado prevalece", () => {
+  const migrado = migrar({ versao: 1, ouro: 42, materiais: { mana: 9, essencia: 6 } });
+  assert.equal(migrado.cristaisMana, 42);
+  assert.equal(migrado.materiais.mana, 9);
+  assert.equal(migrado.materiais.essencia, 6);
+  assert.equal("ouro" in migrado, false);
+  assert.deepEqual(migrar(migrado), migrado);
+  assert.equal(migrar({ ouro: 100, cristaisMana: 0 }).cristaisMana, 0);
 });
 
 test("mantém inventário, melhorias, gems, expedição e configurações válidas", () => {
@@ -56,7 +66,7 @@ test("isola campos inválidos sem descartar progresso íntegro", () => {
     exp: { i: 100, fim: 0 },
   });
   assert.equal(estado.lv, 12);
-  assert.equal(estado.ouro, 0);
+  assert.equal(estado.cristaisMana, 0);
   assert.equal(estado.classe, null);
   assert.equal(estado.cfg.sfx, 1);
   assert.equal(estado.exp, null);

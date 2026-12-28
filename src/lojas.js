@@ -112,20 +112,20 @@ function estoque(p) {
 }
 const vendidaAqui = (p) => !p.local || p.local === runtime.local;
 function podeComprar(p) {
-  return vendidaAqui(p) && s.ouro >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
+  return vendidaAqui(p) && s.cristaisMana >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
 }
 function negociar() {
   if (selecao.tipo === "venda") {
     const i = s.bag.find((i) => i.id === selecao.id);
     if (!i || !vendavel(i)) return;
     s.bag = s.bag.filter((x) => x !== i);
-    s.ouro += valorVenda(i);
+    s.cristaisMana += valorVenda(i);
   } else {
     const p = PRODUTOS.find((p) => p.id === selecao.id);
     if (!p || !podeComprar(p)) return;
     if (s.comercio?.dia !== dia()) s.comercio = { dia: dia(), itens: {} };
     s.comercio.itens[p.id] = (s.comercio.itens[p.id] ?? 0) + 1;
-    s.ouro -= p.preco;
+    s.cristaisMana -= p.preco;
     if (p.slot) ganhar(p.slot, p.t, p.armaTipo, p.modelo);
     else if (p.id === "pocao") s.pocoes++;
     else alterarMaterial(p.id, 1);
@@ -185,7 +185,7 @@ export function telaLoja(d) {
     },
     filtros,
   );
-  el("strong", s.ouro + " ouro", filtros);
+  el("strong", s.cristaisMana + " Cristais de Mana", filtros);
   const corpo = el("div", "", d);
   corpo.className = "balcao";
   const grade = el("div", "", corpo);
@@ -219,7 +219,7 @@ export function telaLoja(d) {
       );
       imagem(item, card);
       el("strong", titulo(item), card);
-      el("small", (vender ? valorVenda(item) : item.preco) + " ouro", card);
+      el("small", (vender ? valorVenda(item) : item.preco) + " Cristais de Mana", card);
       el(
         "small",
         vender

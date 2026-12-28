@@ -67,9 +67,9 @@ export function acaoCripta() {
       rotulo: "Abrir baú da passagem lateral",
       executar() {
         runtime.bauCripta = true;
-        s.ouro += 24;
+        s.cristaisMana += 24;
         s.pocoes++;
-        runtime.faixa = { txt: "Baú dos Exilados · 24 ouro e uma poção", t: 3 };
+        runtime.faixa = { txt: "Baú dos Exilados · 24 Cristais de Mana e uma poção", t: 3 };
         sfx(290, 0.25, "triangle", 740);
         salvar();
       },

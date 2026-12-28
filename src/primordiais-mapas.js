@@ -85,7 +85,7 @@ export const ILHAS = {
     ],
     segredo: ["Cálice das Três Vozes", 408, 372, "peito-nharok"],
     recompensas: ["lamina-nharok", "arco-nharok", "peito-nharok"],
-    ouro: 185,
+    cristaisMana: 185,
   },
   vortharys: {
     ...ref(
@@ -122,7 +122,7 @@ export const ILHAS = {
       "escudo-vortharys",
       "elmo-vortharys",
     ],
-    ouro: 470,
+    cristaisMana: 470,
   },
 };
 

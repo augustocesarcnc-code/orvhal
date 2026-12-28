@@ -155,9 +155,9 @@ test("equipamento e forja com save legado em tela móvel", async (t) => {
   await botao(page, "Forja").click();
   await page.getByRole("button", { name: /Melhorar Botas de aço/ }).click();
   const estado = await ficha(page);
-  assert.equal(estado.versao, 1);
+  assert.equal(estado.versao, 2);
   assert.equal(estado.bag[0].up, 1);
-  assert.equal(estado.ouro, 170);
+  assert.equal(estado.cristaisMana, 170);
   await botao(page, "✕").click();
   await botao(page, "Mochila").click();
   await page.getByTitle("Botas de aço +1").click();
@@ -338,11 +338,11 @@ test("janelas da 0.3 abrem e mantêm ações de mercado, inventário, atributos 
   assert.equal(await dialogo.getByTitle("Espada de ferro").count(), 1);
   await botao(page, "Vender por 15").click();
   await botao(page, "Confirmar venda").click();
-  assert.equal((await ficha(page)).ouro, 135);
+  assert.equal((await ficha(page)).cristaisMana, 135);
   await page.keyboard.press("Escape");
   await abrirJanela("Mercado");
   await botao(page, "Alquimista").click();
-  await dialogo.getByRole("button", { name: /Poção de cura.*20 ouro/ }).click();
+  await dialogo.getByRole("button", { name: /Poção de cura.*20 Cristais de Mana/ }).click();
   await botao(page, "Comprar por 20").click();
   await botao(page, "Confirmar compra").click();
   assert.equal((await ficha(page)).pocoes, 3);
@@ -444,6 +444,38 @@ test("Atlas abre o Bosque com névoa, coleta persistente, elite e retorno seguro
   assert.equal(save.tot.f, 0);
   assert.deepEqual(save.exploracao.marcos, ["monumento", "ervas", "bau"]);
   await botao(page, "Fendas").waitFor();
+});
+
+test("Ascensão migra ouro uma vez e preserva a mineração após reabrir o Bosque", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: { versao: 1, nome: "Nara", criado: 1, classe: "mago", lv: 12, ouro: 280 },
+  });
+  const abrirBosque = async () => {
+    await botao(page, "Expedições").click();
+    await botao(page, "Bosque Sombrio").click();
+    await botao(page, "Explorar Bosque Sombrio").click();
+    await botao(page, "Fugir").waitFor();
+    await page.evaluate(async () => {
+      const { runtime } = await import("/src/runtime.js");
+      Object.assign(runtime.h, { x: 518, y: 468 });
+      window.avancarFrames(1);
+    });
+  };
+  await abrirBosque();
+  await botao(page, "E · Minerar · Veio de mana").click();
+  let save = await ficha(page);
+  assert.equal(save.cristaisMana, 289);
+  assert.equal(save.materiais.mana, 2);
+  assert.equal("ouro" in save, false);
+  assert.equal(save.versao, 2);
+  await page.reload();
+  await entrar(page);
+  await abrirBosque();
+  assert.equal(await botao(page, "E · Minerar · Veio de mana").count(), 0);
+  save = await ficha(page);
+  assert.equal(save.cristaisMana, 289);
+  assert.equal(save.materiais.mana, 2);
 });
 
 test("forja preserva a peça após falhas, garante proteção e persiste +15", async (t) => {
@@ -565,7 +597,7 @@ test("ruptura abre uma defesa real em Veyr e paga contenção uma vez", async (t
   await botao(page, "Fendas").waitFor();
   const x = await ficha(page);
   assert.equal(x.rupturasContidas, 1);
-  assert.equal(x.ouro, 90);
+  assert.equal(x.cristaisMana, 90);
   assert.equal(x.materiais.essencia, 2);
 });
 
@@ -733,7 +765,7 @@ test("cada tipo de drop é desenhado sem erros", async (t) => {
   await page.evaluate(async () => {
     const { desenharDrop } = await import("/src/drops.js");
     for (const d of [
-      { tipo: "ouro" },
+      { tipo: "cristaisMana" },
       { tipo: "pocao" },
       { tipo: "joia", v: "rubi" },
       { tipo: "material", v: "mana" },
@@ -770,7 +802,7 @@ test("Associação física conecta licença, avaliação, contratos, inteligênc
     await page.keyboard.press("e");
   };
   const fechar = () => page.keyboard.press("Escape");
-  await caminhar(290, 316);
+  await caminhar(238, 319);
   await usar("Entrar na Associação");
   await page.getByText("Associação dos Caçadores", { exact: true }).waitFor();
   await page.screenshot({ path: "artifacts/associacao-interior.png" });
@@ -887,12 +919,12 @@ test("TAB exibe e recolhe saque em +0 nos dois modos e preserva peça +15", asyn
         v: gerarEquipamento("arma", 4),
         t: 1,
       },
-      { x: runtime.h.x + 53, y: runtime.h.y, tipo: "ouro", v: 12, t: 1 },
+      { x: runtime.h.x + 53, y: runtime.h.y, tipo: "cristaisMana", v: 12, t: 1 },
     );
     document.activeElement.blur();
   });
   const item = botao(page, "Espada celestial +0 ×1");
-  const ouro = botao(page, "Ouro ×12");
+  const ouro = botao(page, "Cristais de Mana ×12");
   await page.keyboard.down("Tab");
   await item.waitFor();
   await ouro.waitFor();
@@ -941,7 +973,9 @@ test("0.4 abre a campanha com o registro, manifesta o Sistema e conclui as duas 
   await page.keyboard.press("Escape");
   await page.evaluate(async () => {
     const { runtime } = await import("/src/runtime.js");
-    Object.assign(runtime.h, { x: 280, y: 306 });
+    const { NPCS } = await import("/src/npcs.js");
+    const maelis = NPCS.find((n) => n.n === "Maelis");
+    Object.assign(runtime.h, { x: maelis.x + 10, y: maelis.y + 12 });
     window.avancarFrames(1);
   });
   await botao(page, "E · Entrar na Associação").click();
@@ -1103,7 +1137,7 @@ test("0.4 pratica uma habilidade, compra uma chave e aplica a penalidade uma vez
     .getByRole("button", { name: "Sistema", exact: true })
     .click();
   await botao(page, "Arquivo dimensional").click();
-  await botao(page, "Chave de Vigília · 5 sigilos").click();
+  await botao(page, "Chave de Vigília · 5 Créditos do Sistema").click();
   await botao(page, "Provas").click();
   await botao(page, "Iniciar Vigília").click();
   await botao(page, "Fugir").waitFor();
@@ -1113,7 +1147,7 @@ test("0.4 pratica uma habilidade, compra uma chave e aplica a penalidade uma vez
   await botao(page, "Fugir").click();
   const dados = await ficha(page);
   assert.equal(dados.sistema.sigilos, 5);
-  assert.equal(dados.ouro, 80);
+  assert.equal(dados.cristaisMana, 80);
   assert.equal(dados.sistema.prova, null);
   await page.reload();
   await entrar(page);
@@ -1194,12 +1228,12 @@ test("saída da Cripta abre após o guardião e recolhe o saque restante ao atra
     const { runtime } = await import("/src/runtime.js");
     const { saidaAtual } = await import("/src/roteiro.js");
     runtime.onda = 4;
-    runtime.drops = [{ x: 600, y: 600, tipo: "ouro", v: 12, t: 0 }];
+    runtime.drops = [{ x: 600, y: 600, tipo: "cristaisMana", v: 12, t: 0 }];
     Object.assign(runtime.h, saidaAtual());
     window.avancarFrames(2);
   });
   await botao(page, "E · Atravessar portal de saída").click();
-  assert.equal((await ficha(page)).ouro, 42);
+  assert.equal((await ficha(page)).cristaisMana, 42);
   assert.equal((await ficha(page)).tot.f, 1);
 });
 
@@ -1257,11 +1291,11 @@ test("0.4.1 manifesta uma ameaça em combate, arquiva e resgata a recompensa uma
   assert.equal((await ficha(page)).sistema.ocorrencia.fase, "pronta");
   await page.locator("#topo [data-operacao=sistema]").click();
   await botao(page, "Recompensas").click();
-  await botao(page, "Resgatar 4 ecos e 2 sigilos").click();
+  await botao(page, "Resgatar 4 ecos e 2 Créditos do Sistema").click();
   const salvo = await ficha(page);
   assert.equal(salvo.sistema.ocorrencia.fase, "recebida");
   assert.equal(salvo.sistema.sigilos, 11);
-  assert.equal(await botao(page, "Resgatar 4 ecos e 2 sigilos").count(), 0);
+  assert.equal(await botao(page, "Resgatar 4 ecos e 2 Créditos do Sistema").count(), 0);
   assert.ok(salvo.sistema.historico.some((n) => n.categoria === "chefe"));
   assert.ok(
     salvo.sistema.historico.some(
@@ -1381,7 +1415,7 @@ test("um personagem antigo sem classe completa a criação e distribui energia",
   assert.equal(await botao(page, "Energia 1 +1").isDisabled(), true);
   const progresso = await ficha(page);
   assert.equal(progresso.classe, "mago");
-  assert.equal(progresso.ouro, 80);
+  assert.equal(progresso.cristaisMana, 80);
   assert.equal(progresso.vigor, 4);
   assert.equal(progresso.energia, 1);
   await page.reload();
@@ -2101,7 +2135,7 @@ test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição"
   await page.locator("#topo").getByRole("button", { name: "Mercado", exact: true }).click();
   const dialogo = page.getByRole("dialog");
   await dialogo.getByRole("searchbox").fill("Talhada do Desfiladeiro");
-  await dialogo.getByRole("button", { name: /Talhada do Desfiladeiro.*45 ouro/ }).click();
+  await dialogo.getByRole("button", { name: /Talhada do Desfiladeiro.*45 Cristais de Mana/ }).click();
   await botao(page, "Comprar por 45").click();
   await botao(page, "Confirmar compra").click();
   assert.ok((await ficha(page)).bag.some((i) => i.modelo === "arma-guerreiro-1"));

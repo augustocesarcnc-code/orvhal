@@ -1,5 +1,5 @@
 // Tela inicial e seleção de personagem. O login entra com as contas da 0.3.3A.
-import { TOTAL, chaveDoSlot, escolherSlot } from "./slots.js";
+import { TOTAL, VERSAO_SAVE, chaveDoSlot, escolherSlot } from "./slots.js";
 import { CLASSES } from "./catalogs.js";
 import { ligarCampanha, desligarCampanha, contaAtiva, campanha, agendarCampanha, sincronizarCampanha } from "./campaign-account.js";
 import { api, instalarConta } from "./conta.js";
@@ -73,7 +73,7 @@ function selecao() {
     criar("button", texto, linha).addEventListener("click", () => entrar(n));
     if (!dados) {
       const legado = contaAtiva() && lerLocal(n).dados;
-      if (legado?.versao === 1)
+      if (legado?.versao === 1 || legado?.versao === VERSAO_SAVE)
         criar("button", "Copiar personagem local para a conta", linha).onclick = async () => {
           lista.inert = true;
           try {

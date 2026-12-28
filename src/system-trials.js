@@ -56,7 +56,7 @@ export function resolverProva(sucesso) {
     notificar(
       penalidade ? "penalidade" : "geral",
       penalidade
-        ? `Prova encerrada · ${penalidade} sigilos consumidos.`
+        ? `Prova encerrada · ${penalidade} Créditos do Sistema consumidos.`
         : "O Sistema registrou uma tentativa interrompida.",
     );
   }

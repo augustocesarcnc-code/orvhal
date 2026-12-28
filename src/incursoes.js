@@ -202,8 +202,8 @@ export function finalizarIncursao(sucesso) {
   const e = eventoAtual();
   if (e?.id !== sessao.id) return;
   if (sucesso) {
-    const ouro = 30 + e.indice * 16;
-    s.ouro += ouro;
+    const cristaisMana = 30 + e.indice * 16;
+    s.cristaisMana += cristaisMana;
     alterarMaterial("essencia", 1);
     s.incursaoVitorias = (s.incursaoVitorias ?? 0) + 1;
     if (s.classe) {
@@ -217,7 +217,7 @@ export function finalizarIncursao(sucesso) {
         (treino.proficiencia[s.classe] ?? 0) + 1,
       );
     }
-    avisar("pessoal", `Recompensa da Associação · ${ouro} ouro e 1 essência`);
+    avisar("pessoal", `Recompensa da Associação · ${cristaisMana} Cristais de Mana e 1 essência`);
     transitar("concluida");
   } else {
     e.fila = false;
@@ -268,10 +268,10 @@ async function responder() {
 export function concluirRuptura() {
   s.rupturasContidas = (s.rupturasContidas ?? 0) + 1;
   resolverEmergencia(eventoAtual());
-  s.ouro += 60;
+  s.cristaisMana += 60;
   alterarMaterial("essencia", 2);
   transitar("concluida");
-  fim("Ruptura contida · 60 ouro e duas essências.");
+  fim("Ruptura contida · 60 Cristais de Mana e duas essências.");
 }
 
 export function quadroIncursao(pai) {
@@ -312,7 +312,7 @@ export function quadroIncursao(pai) {
     "p",
     desconhecida
       ? "A avaliação revelará o perigo, os requisitos e a recompensa."
-      : `Perigo ${i < 3 ? "moderado" : i < 6 ? "alto" : "extremo"} · 3 caçadores recomendados · requer Rank ${RK[Math.min(i, 6)]} · bônus de ${30 + i * 16} ouro e 1 essência`,
+      : `Perigo ${i < 3 ? "moderado" : i < 6 ? "alto" : "extremo"} · 3 caçadores recomendados · requer Rank ${RK[Math.min(i, 6)]} · bônus de ${30 + i * 16} Cristais de Mana e 1 essência`,
     q,
   );
   if (

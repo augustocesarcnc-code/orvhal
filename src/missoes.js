@@ -29,7 +29,7 @@ function contrato(
   el("p", objetivo, item);
   el(
     "p",
-    `${Math.min(valor, meta)}/${meta} · ${recompensa} ouro${material ? " e material arcano" : ""}`,
+    `${Math.min(valor, meta)}/${meta} · ${recompensa} Cristais de Mana${material ? " e material arcano" : ""}`,
     item,
   );
   const recompensas = (s.contratos ??= {});
@@ -38,7 +38,7 @@ function contrato(
     () => {
       if (valor < meta || recompensas[id]) return;
       recompensas[id] = true;
-      s.ouro += recompensa;
+      s.cristaisMana += recompensa;
       if (material) alterarMaterial(material, 1);
       notificar("concluida", `Missão concluída · ${nome}`);
       feito();
@@ -214,7 +214,7 @@ export function contratosOficiais(pai) {
     rank,
     meta,
     prazo,
-    ouro,
+    cristaisMana,
     prestigio,
     contar,
     equipe,
@@ -233,7 +233,7 @@ export function contratosOficiais(pai) {
     );
     el(
       "p",
-      `${local} · ${requisitoEquipe} · ${ouro} ouro · +${prestigio} reputação`,
+      `${local} · ${requisitoEquipe} · ${cristaisMana} Cristais de Mana · +${prestigio} reputação`,
       item,
     );
     const r = registros[id];
@@ -252,10 +252,10 @@ export function contratosOficiais(pai) {
           if (r.ate <= Date.now() || contar() - r.inicio < meta || r.concluido)
             return;
           r.concluido = hoje();
-          s.ouro += ouro;
+          s.cristaisMana += cristaisMana;
           s.meritoAssociacao = (s.meritoAssociacao ?? 0) + prestigio;
           avisar("mundo", `Contrato cumprido · ${nome}`);
-          avisar("pessoal", `+${ouro} ouro · +${prestigio} reputação`);
+          avisar("pessoal", `+${cristaisMana} Cristais de Mana · +${prestigio} reputação`);
           feito();
         },
         item,

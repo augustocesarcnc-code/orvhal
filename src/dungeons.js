@@ -185,7 +185,7 @@ export function concluirFenda() {
   if (runtime.mandatoGuilda && fenda === 5 && aliados.length) {
     runtime.mandatoGuilda = false;
     s.mandatoGuildaFeito = new Date().toDateString();
-    s.ouro += 250;
+    s.cristaisMana += 250;
     s.meritoAssociacao += 20;
     alterarMaterial("essencia", 2);
     avisar("mundo", "Mandato de guilda concluído · Selo do Reino Perdido");

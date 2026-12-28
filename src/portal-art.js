@@ -195,11 +195,13 @@ const N = 68;
 
 function contorno(pontos, escala = 1) {
   const path = new Path2D();
-  pontos.forEach(([x, y], i) =>
-    i
-      ? path.lineTo(x * escala, y * escala)
-      : path.moveTo(x * escala, y * escala),
-  );
+  const ultimo = pontos.at(-1);
+  path.moveTo((ultimo[0] + pontos[0][0]) * escala / 2, (ultimo[1] + pontos[0][1]) * escala / 2);
+  for (let i = 0; i < pontos.length; i++) {
+    const [a, b] = pontos[i];
+    const [c, d] = pontos[(i + 1) % pontos.length];
+    path.quadraticCurveTo(a * escala, b * escala, (a + c) * escala / 2, (b + d) * escala / 2);
+  }
   path.closePath();
   return path;
 }
@@ -209,16 +211,20 @@ export function naturezaPortal(rank, tipo = "comum") {
   const id = i + ":" + tipo;
   if (cache.has(id)) return cache.get(id);
   const p = { ...RANKS[i], horizonte: i, ...TIPOS[tipo] };
-  const seed = i * 97 + tipo.length * 89 + 4;
+  const seed = [...tipo].reduce((valor, letra) => (valor * 31 + letra.charCodeAt(0)) | 0, i + 47);
   const rng = gerador(seed);
+  const fase = rng() * TAU;
   const pontos = Array.from({ length: N }, (_, j) => {
     const a = (j / N) * TAU;
-    const fratura =
-      (Math.sin(a * p.lados + 0.6) * 0.6 + (rng() - 0.5) * 0.65) * p.desvio;
-    const afilar = 0.88 + 0.12 * Math.cos(a + 0.72);
+    const cisalha = Math.sin(a * 2 - fase) * p.desvio * .41;
+    const fratura = p.desvio * (
+      Math.sin(a * p.lados + fase) * .27 +
+      Math.sin(a * 5 + Math.sin(a * 2) + fase) * .18 +
+      Math.sin(a * 9 - fase) * .09
+    );
     return [
-      (p.w + fratura) * Math.cos(a) * afilar + Math.sin(a * 2) * 3,
-      Math.sin(a) * (p.h + fratura * 0.42),
+      (p.w + fratura) * Math.cos(a) * (.9 - Math.sin(a) * .12) + cisalha,
+      Math.sin(a) * (p.h + fratura * .42),
     ];
   });
   const borda = superficie(180, 216);
@@ -242,32 +248,24 @@ export function naturezaPortal(rank, tipo = "comum") {
   x.lineWidth = 1.1;
   x.strokeStyle = rgba(p.acento, 0.8);
   x.stroke(path);
-  for (let j = 0; j < N; j++) {
+  for (let j = 0; j < N; j += 2) {
     const [a, b] = pontos[j];
-    const ang = Math.atan2(b, a);
-    const largo = p.motivo === "prisma" || p.motivo === "geada" ? 18 : 10;
-    pigmento(x, material, a, b, largo + rng() * 23, 13 + rng() * 25, ang, 0.85);
-    if (j % 2 === 0)
-      pigmento(x, luz, a, b, 8 + rng() * 15, 10 + rng() * 11, ang, 0.8);
-    if (rng() < 0.5) continue;
-    const espinho = p.motivo === "eclipse" ? 5 : 5 + rng() * p.desvio * 1.9;
-    const d = j % 3 ? -1 : 1;
-    x.beginPath();
-    x.moveTo(a * 0.99, b);
-    x.lineTo(
-      a + Math.cos(ang + d * 0.67) * espinho * 0.68,
-      b + Math.sin(ang + d * 0.67) * espinho * 0.68,
-    );
-    x.lineTo(a + Math.cos(ang) * espinho, b + Math.sin(ang) * espinho);
-    x.lineTo(a * 1.04, b + d * 5);
-    x.closePath();
-    x.fillStyle = j % 2 ? "#17132b" : rgba(p.cor, 0.46);
-    x.fill();
-    x.strokeStyle = rgba(p.acento, rng() * 0.6);
-    x.lineWidth = 0.55;
-    x.stroke();
+    const [c, d] = pontos[(j + 2) % N];
+    const ang = Math.atan2(d - b, c - a);
+    pigmento(x, material, a, b, 16 + rng() * 23, 7 + rng() * 13, ang, .84);
+    if (j % 6 === 0) {
+      pigmento(x, luz, a, b, 9 + rng() * 17, 3 + rng() * 6, ang, .8);
+      const largura = 12 + rng() * 9;
+      x.beginPath();
+      x.moveTo(a,b);
+      x.bezierCurveTo(a + Math.cos(ang - .6) * largura, b + Math.sin(ang - .6) * largura,
+        c * 1.26, d * 1.12, c * 1.17, d * 1.14);
+      x.strokeStyle = rgba(p.cor,.23);
+      x.lineWidth = .55;
+      x.stroke();
+    }
   }
-  Object.assign(p, { pontos, path, borda, material, luz });
+  Object.assign(p, { path, garganta: contorno(pontos,.72), borda, material, luz });
   cache.set(id, p);
   return p;
 }
@@ -336,74 +334,22 @@ function refratar(x, p, t, w, h, refracao) {
 
 function fluxos(x, p, t, detalhes) {
   const giro = t * p.ritmo;
-  const n = detalhes ? 6 : 3;
-  if (p.motivo === "eclipse" || p.motivo === "cinza") {
-    x.save();
-    x.scale(0.54, 1);
-    for (let i = 0; i < n; i++) {
-      const f = (((t * 0.31 + i / n) % 1) + 1) % 1;
-      const r = 8 + f * f * 102;
-      x.beginPath();
-      const a = i * 1.4 + giro;
-      x.ellipse(
-        1,
-        -8,
-        r * 0.88,
-        r,
-        0,
-        a,
-        a + (p.motivo === "eclipse" ? 1.83 : 3.13),
-      );
-      x.strokeStyle = rgba(
-        i % 2 ? p.acento : p.cor,
-        Math.sin(f * Math.PI) * 0.49,
-      );
-      x.lineWidth = 0.8 + f * 2.7;
-      x.stroke();
-    }
-    x.restore();
-    return;
-  }
-  for (let i = 0; i < n; i++) {
-    const f = (i + 0.5) / n;
-    const o = (f - 0.5) * p.w * 2;
-    const a = Math.sin(giro + i * 1.14);
-    const b = Math.sin(giro * 0.66 + i * 1.71);
+  const redemoinho = ["cinza", "eclipse", "coroa"].includes(p.motivo);
+  const subida = p.motivo === "brasa";
+  for (let i = 0; i < (detalhes ? 5 : 2); i++) {
+    const fase = giro + i * 1.78;
+    const centro = (i - 2) * p.w * .37;
+    const curva = Math.sin(fase) * (redemoinho ? 25 : 15);
+    const fluxo = subida ? Math.cos(fase * .61) * 15 : 0;
     x.beginPath();
-    if (p.motivo === "raiz" || p.motivo === "coroa") {
-      const curva = p.motivo === "raiz" ? 26 : 9;
-      x.moveTo(o * 0.52, -p.h);
-      x.bezierCurveTo(
-        o + curva * a,
-        -p.h * 0.38,
-        o - curva * b,
-        p.h * 0.24,
-        o * 0.6,
-        p.h,
-      );
-    } else if (p.motivo === "brasa") {
-      const y = p.h * (1 - 2 * ((t * 0.37 + f) % 1));
-      x.moveTo(o, y + 28);
-      x.bezierCurveTo(
-        o * 0.8 + a * 12,
-        y + 8,
-        o - b * 17,
-        y - 7,
-        o * 0.57,
-        y - 34,
-      );
-      pigmento(x, p.luz, o, y, 18, 51, a * 0.33, 0.69);
-    } else {
-      const curvatura = p.motivo === "ferro" ? 14 : 7;
-      const y = -p.h * (0.36 + f * 0.22);
-      x.moveTo(o * 1.43, -p.h + f * 29);
-      x.lineTo(o * 0.8 + b * curvatura, y);
-      x.lineTo(o * 0.34 - a * curvatura, y * 0.19);
-      x.lineTo(o * 1.2 + b * curvatura * 0.79, p.h * 0.54);
-      x.lineTo(o * 0.62, p.h);
-    }
-    x.lineWidth = (i % 3 ? 1.1 : 2.4) + Math.max(0, a) * 1.1;
-    x.strokeStyle = rgba(i % 2 ? p.cor : p.acento, 0.21 + (1 + b) * 0.23);
+    x.moveTo(centro - curva * .22, p.h + fluxo);
+    x.bezierCurveTo(
+      centro + curva - p.w * .47, p.h * .34,
+      -centro * .8 + curva, -p.h * .19,
+      centro * .22 - curva * .35, -p.h * .9 + fluxo,
+    );
+    x.strokeStyle = rgba(i % 2 ? p.acento : p.cor, .12 + .18 * (0.5 + Math.sin(fase) * .5));
+    x.lineWidth = i % 2 ? .9 : 2.3;
     x.stroke();
   }
 }
@@ -428,9 +374,9 @@ export function comporPortal(
     h = (p.h + 10) * 2;
   x.save();
   x.clip(p.path);
-  const fundo = x.createRadialGradient(-p.w * 0.22, -25, 2, 2, 2, p.h);
-  fundo.addColorStop(0, "#030513");
-  fundo.addColorStop(0.61, "#0a1428");
+  const fundo = x.createRadialGradient(-p.w * 0.15, -16, 2, 2, 5, p.h);
+  fundo.addColorStop(0, "#02030a");
+  fundo.addColorStop(0.54, "#080d1b");
   fundo.addColorStop(1, rgba(p.cor, 0.98));
   x.fillStyle = fundo;
   x.fillRect(-90, -108, 180, 216);
@@ -465,6 +411,12 @@ export function comporPortal(
     -giro * turbulencia,
     0.34,
   );
+  x.save();
+  x.translate(p.w * .08 * Math.sin(giro), -p.h * .05);
+  x.strokeStyle = rgba(p.acento, .24);
+  x.lineWidth = 2;
+  x.stroke(p.garganta);
+  x.restore();
   fluxos(x, p, t, detalhes);
   if (p.par) {
     for (const lado of [-1, 1]) {
@@ -488,7 +440,7 @@ export function comporPortal(
   brilho(x, 0, p.h * 0.45, 40, rgba(p.cor, 0.26 + pulso * 0.1));
   if (p.corona) pigmento(x, p.luz, 0, -p.h * 0.91, 94, 26, 0, 0.72);
   if (detalhes) {
-    for (let j = 0; j < 19; j++) {
+    for (let j = 0; j < 4; j++) {
       const ciclo = (t * (0.25 + (j % 4) * 0.055) + j * 0.618) % 1;
       const a = j * 2.399 + giro * 0.38;
       const xx = (p.w + 13 + ciclo * 22) * Math.cos(a);
@@ -523,24 +475,7 @@ export function portalNaTela(x, p, w, h, q, entrando, detalhes) {
   x.globalCompositeOperation = "screen";
   const raio = escala * (entrando ? 49 + q * q * 340 : 91 - q * 78);
   pigmento(x, p.material, 0, 0, raio * 2.4, raio * 2.15, q * p.ritmo * 0.75);
-  if (detalhes) {
-    const rastro = escala * (entrando ? 26 + 205 * q : 93 * (1 - q));
-    for (let i = 0; i < 13; i++) {
-      const a = (i * TAU) / 13 + q * 0.75;
-      const u = Math.cos(a) * 1.63,
-        v = Math.sin(a);
-      x.strokeStyle = rgba(i % 3 ? p.cor : p.acento, (1 - q) * 0.38);
-      x.lineWidth = 1 + (i % 4) * 0.65;
-      x.beginPath();
-      x.moveTo(u * rastro * 0.56, v * rastro * 0.56);
-      x.quadraticCurveTo(
-        u * rastro * 0.9 - v * 21,
-        v * rastro * 0.9 + u * 5,
-        u * rastro * 1.68,
-        v * rastro * 1.66,
-      );
-      x.stroke();
-    }
-  }
+  if (detalhes)
+    pigmento(x, p.luz, -raio * .13, raio * .15, raio * 1.4, raio * 2.4, -q * .64, .35);
   x.restore();
 }

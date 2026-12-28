@@ -74,7 +74,7 @@ export function telaTreino(pai) {
     "small",
     dados.premio === hoje()
       ? "Exercício diário já premiado."
-      : "Exercício diário: 8 acertos e duas esquivas ou defesas. Recompensa única de 25 ouro.",
+      : "Exercício diário: 8 acertos e duas esquivas ou defesas. Recompensa única de 25 Cristais de Mana.",
     pai,
   );
 }
@@ -194,9 +194,9 @@ export function avancarTreino(dt) {
   if (t.golpes >= 8 && t.reacoes >= 2 && dados.premio !== hoje()) {
     dados.premio = hoje();
     registrarTreinoArma(t);
-    s.ouro += 25;
+    s.cristaisMana += 25;
     if (s.sistema.manifesto)
-      notificar("recompensa", "Exercício registrado · 25 ouro e proficiência.");
+      notificar("recompensa", "Exercício registrado · 25 Cristais de Mana e proficiência.");
     const k = s.classe ?? "inicial";
     dados.proficiencia[k] = Math.min(100, (dados.proficiencia[k] ?? 0) + 1);
   }

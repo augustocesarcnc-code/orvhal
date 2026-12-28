@@ -3,8 +3,8 @@ import { s } from "./save.js";
 
 export const MATERIAIS = {
   fragmento: "Fragmento de reforço",
-  mana: "Cristal de mana",
-  essencia: "Essência de Fenda",
+  mana: "Núcleo de mana condensada",
+  essencia: "Pedra de Essência",
   ...Object.fromEntries(Object.entries(GEMAS).map(([k, g]) => [k, g[0]])),
 };
 

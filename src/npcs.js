@@ -59,8 +59,8 @@ const NPCS = [
     n: "Maelis",
     p: "associacao",
     setor: "Entrar na Associação",
-    x: 273,
-    y: 291,
+    x: 213,
+    y: 308,
     roupa: "camisa|#51488e",
     cabelo: "cab2|#b8c4e7",
     utensilio: "cajado",
@@ -265,8 +265,16 @@ export function circularVeyr(dt) {
   }
 }
 
-const perto = () =>
-  npcsDaArea().find(
-    (n) => Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y) < 42,
-  );
+function perto() {
+  let maisPerto = null;
+  let distancia = 42;
+  for (const n of npcsDaArea()) {
+    const atual = Math.hypot(n.x - runtime.h.x, n.y - runtime.h.y);
+    if (atual < distancia) {
+      maisPerto = n;
+      distancia = atual;
+    }
+  }
+  return maisPerto;
+}
 export { NPCS, perto };

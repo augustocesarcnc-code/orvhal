@@ -1,5 +1,7 @@
 # Documento mestre do Orvhal
 
+A evolução atual, a matriz de auditoria e as etapas jogáveis estão no [Projeto Ascensão](PROJETO-ASCENSAO.md).
+
 ## Histórico e critérios já aceitos
 
 A fundação, interface e ambientes descritos nas versões anteriores continuam parte do projeto. A direção 2.5D de Veyr, da Cripta e do Bosque faz parte dos critérios de continuidade.

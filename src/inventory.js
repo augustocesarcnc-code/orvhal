@@ -93,6 +93,7 @@ function mochila(d) {
   const cab = el("div", "", bolsa);
   cab.className = "bolsa-cab";
   el("h3", mostrarMateriais ? "Materiais de aprimoramento" : "Mochila", cab);
+  el("small", `${s.cristaisMana} Cristais de Mana`, cab);
   bt(
     mostrarMateriais ? "Equipamentos" : "Materiais",
     () => {
@@ -259,7 +260,7 @@ function mochila(d) {
     const confirmar = bt(
       "Confirmar venda",
       () => {
-        s.ouro += preco;
+        s.cristaisMana += preco;
         s.bag = s.bag.filter((x) => x !== i);
         runtime.sel = null;
         feito();

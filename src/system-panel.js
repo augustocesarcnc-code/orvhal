@@ -78,7 +78,7 @@ function diario(pai) {
     pai,
     "MISSÃO DIÁRIA",
     "Registrar atividade de campo",
-    `Derrote oito inimigos em Fendas. ${Math.min(8, hoje.mortes)}/8 · 5 ecos, 3 sigilos, 1 ponto e recuperação de vitalidade.`,
+    `Derrote oito inimigos em Fendas. ${Math.min(8, hoje.mortes)}/8 · 5 ecos, 3 Créditos do Sistema, 1 ponto e recuperação de vitalidade.`,
   );
   bt(
     entregue ? "Recompensa recebida" : "Receber recompensa diária",
@@ -94,7 +94,7 @@ function diario(pai) {
       notificar("concluida", "Registro diário concluído.");
       notificar(
         "recompensa",
-        "5 ecos, 3 sigilos, 1 ponto e recuperação de vitalidade.",
+        "5 ecos, 3 Créditos do Sistema, 1 ponto e recuperação de vitalidade.",
       );
       feito();
     },
@@ -123,7 +123,7 @@ function ocorrencia(pai) {
   if (r.fase === "recebida") el("p", "Recompensa recebida.", painel);
   if (r.fase === "pronta")
     bt(
-      "Resgatar 4 ecos e 2 sigilos",
+      "Resgatar 4 ecos e 2 Créditos do Sistema",
       () => {
         if (receberContencao()) feito();
       },
@@ -160,7 +160,7 @@ function missoes(pai) {
       pai,
       "EMERGÊNCIA ATIVA",
       "O nome que faltava",
-      "Proteja Veyr pela Central de Incursões. Recompensa: 8 ecos, 4 sigilos e recuperação de vitalidade.",
+      "Proteja Veyr pela Central de Incursões. Recompensa: 8 ecos, 4 Créditos do Sistema e recuperação de vitalidade.",
     );
   tarefasDoSistema(pai);
 }
@@ -175,7 +175,7 @@ function arquivo(pai) {
   );
   if (sistema.memoria)
     bt(
-      "Dissolver fragmento · +4 sigilos",
+      "Dissolver fragmento · +4 Créditos do Sistema",
       () => {
         if (!sistema.memoria) return;
         sistema.memoria--;
@@ -187,7 +187,7 @@ function arquivo(pai) {
   const loja = secao(
     pai,
     "LOJA DO SISTEMA",
-    "Permuta de sigilos",
+    "Permuta de Créditos do Sistema",
     "As ofertas respondem à sua ressonância.",
   );
   for (const [nome, custo, disponivel, comprar] of [
@@ -211,7 +211,7 @@ function arquivo(pai) {
     ],
   ]) {
     bt(
-      `${nome} · ${custo} sigilos`,
+      `${nome} · ${custo} Créditos do Sistema`,
       () => {
         if (!disponivel() || sistema.sigilos < custo) return;
         sistema.sigilos -= custo;
@@ -300,7 +300,7 @@ function provas(pai) {
     grade,
     "SOBREVIVÊNCIA",
     "A Vigília",
-    "Suporte 45 s de ondas. Elimine os inimigos restantes e saia. Falha ou abandono consome até 2 sigilos, além da chave.",
+    "Suporte 45 s de ondas. Elimine os inimigos restantes e saia. Falha ou abandono consome até 2 Créditos do Sistema, além da chave.",
   );
   bt(
     "Iniciar Vigília",
@@ -312,7 +312,7 @@ function provas(pai) {
     grade,
     "MUDANÇA DE CLASSE",
     "A Outra Assinatura",
-    "Conclua a Cripta sozinho em até 8 min. A nova classe é concedida ao sair. Falha ou abandono consome até 2 sigilos.",
+    "Conclua a Cripta sozinho em até 8 min. A nova classe é concedida ao sair. Falha ou abandono consome até 2 Créditos do Sistema.",
   );
   if (sistema.ramos.length)
     el(
@@ -352,7 +352,7 @@ export function telaSistema(pai) {
   cab.className = "intervalo-resumo";
   el("strong", `Ressonância ${1 + Math.floor(sistema.ecos / 20)}`, cab);
   el("span", `${sistema.ecos} ecos`, cab);
-  el("span", `${sistema.sigilos} sigilos`, cab);
+  el("span", `${sistema.sigilos} Créditos do Sistema`, cab);
   const nav = el("nav", "", pai);
   nav.className = "trilhas-tabs";
   nav.setAttribute("aria-label", "Seções do Sistema");

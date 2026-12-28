@@ -25,7 +25,7 @@ function soltar(m) {
     runtime.drops.push({ ...pos, tipo, v, t: 0 });
   };
   add(
-    "ouro",
+    "cristaisMana",
     Math.round((m.chefe ? 40 : 4) * MULT[fenda] * (1 + bonusG("laminas"))),
   );
   if (Math.random() < 0.08) add("pocao");
@@ -61,7 +61,7 @@ function soltar(m) {
 }
 
 export function descricaoDrop(d) {
-  if (d.tipo === "ouro") return ["Ouro", "#ffd54a", d.v];
+  if (d.tipo === "cristaisMana") return ["Cristais de Mana", "#92edff", d.v];
   if (d.tipo === "pocao") return ["Poção de cura", "#ffa2b7", 1];
   if (d.tipo === "joia") return [GEMAS[d.v][0], GEMAS[d.v][2], 1];
   if (d.tipo === "material") return [MATERIAIS[d.v], "#86dcff", 1];
@@ -94,10 +94,10 @@ export function recolherDrop(d, automatico = false) {
   } else if (d.tipo === "material") {
     alterarMaterial(d.v, 1);
     chat("sis", "Drop", MATERIAIS[d.v]);
-  } else if (d.tipo === "ouro") {
-    s.ouro += d.v;
-    texto(runtime.h.x, runtime.h.y - 48, "+" + d.v + " ouro", "#ffd54a");
-    chat("sis", "Drop", d.v + " de ouro");
+  } else if (d.tipo === "cristaisMana") {
+    s.cristaisMana += d.v;
+    texto(runtime.h.x, runtime.h.y - 48, "+" + d.v + " Cristais de Mana", "#92edff");
+    chat("sis", "Drop", d.v + " Cristais de Mana");
   } else if (d.tipo === "pocao") {
     s.pocoes++;
     texto(runtime.h.x, runtime.h.y - 48, "+1 poção", "#8dffb0");

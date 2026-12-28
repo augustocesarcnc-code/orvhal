@@ -44,7 +44,7 @@ const encerrar = (fase) => {
     );
     notificar(
       "recompensa",
-      "Protocolo de Contenção · 4 ecos e 2 sigilos disponíveis.",
+      "Protocolo de Contenção · 4 ecos e 2 Créditos do Sistema disponíveis.",
       { nivel: "importante", acao: abrirMissao },
     );
   } else {
@@ -94,7 +94,7 @@ export function atualizarOcorrencia(dt) {
   notificar("emergencia", "Protocolo de Contenção ativado.", {
     nivel: "importante",
     acao: abrirMissao,
-    detalhe: `Derrote ${nome} em até ${limite} s de combate. Recompensa: 4 ecos e 2 sigilos. Sem penalidade por falha.`,
+    detalhe: `Derrote ${nome} em até ${limite} s de combate. Recompensa: 4 ecos e 2 Créditos do Sistema. Sem penalidade por falha.`,
   });
 }
 
@@ -110,7 +110,7 @@ export function receberContencao() {
   premiarSistema({ ecos: 4, sigilos: 2 });
   notificar(
     "recompensa",
-    "Protocolo de Contenção resgatado · +4 ecos, +2 sigilos.",
+    "Protocolo de Contenção resgatado · +4 ecos, +2 Créditos do Sistema.",
   );
   return true;
 }

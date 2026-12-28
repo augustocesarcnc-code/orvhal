@@ -97,7 +97,13 @@ test("baú da conta move pilhas e peças +15 atomicamente e rejeita concorrênci
       character: { ...base, bag: [item], eq: { escudo: item.id } },
     }),
   );
-  await aplicar(comando("save", 1, { character: base }));
+  await aplicar(comando("save", 1, {
+    character: { ...base, versao: 2, cristaisMana: -1 },
+  }), 422);
+  const novoFormato = await aplicar(comando("save", 1, {
+    character: { ...base, versao: 2, cristaisMana: 280 },
+  }));
+  assert.equal(novoFormato.characters[1].cristaisMana, 280);
   const mover = (slot, direction, kind, key, quantity) =>
     comando("transfer", slot, { direction, kind, key, quantity });
   await aplicar(mover(0, "deposit", "item", item.id), 422);

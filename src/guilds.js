@@ -85,14 +85,14 @@ function abaGuilda(d) {
   }
   if (s.guilda)
     bt(
-      "Doar 100 de ouro à guilda",
+      "Doar 100 Cristais de Mana à guilda",
       () => {
-        s.ouro -= 100;
+        s.cristaisMana -= 100;
         s.doado = { ...s.doado, [s.guilda]: (s.doado?.[s.guilda] || 0) + 100 };
         feito();
       },
       d,
-      s.ouro < 100,
+      s.cristaisMana < 100,
     );
 }
 export { bonusG, abaGuilda };
@@ -124,7 +124,7 @@ function telaFundacao(pai) {
   if (!g) {
     el(
       "p",
-      "Registro para caçadores de Rank S ou SS · taxa de 300 ouro",
+      "Registro para caçadores de Rank S ou SS · taxa de 300 Cristais de Mana",
       setor,
     );
     const nome = el("input", "", el("label", "Nome da guilda ", setor));
@@ -143,7 +143,7 @@ function telaFundacao(pai) {
         if (
           runtime.local !== "associacao" ||
           meuRank() < 5 ||
-          s.ouro < 300 ||
+          s.cristaisMana < 300 ||
           s.guildaFundada
         )
           return;
@@ -159,7 +159,7 @@ function telaFundacao(pai) {
           );
           return;
         }
-        s.ouro -= 300;
+        s.cristaisMana -= 300;
         s.guilda = null;
         s.guildaFundada = {
           nome: registro,
@@ -172,28 +172,28 @@ function telaFundacao(pai) {
         feito();
       },
       setor,
-      meuRank() < 5 || s.ouro < 300,
+      meuRank() < 5 || s.cristaisMana < 300,
     );
     return;
   }
   el(
     "p",
-    `${g.especialidade} · Fundador: ${s.nome} · Tesouro: ${g.tesouro} ouro`,
+    `${g.especialidade} · Fundador: ${s.nome} · Tesouro: ${g.tesouro} Cristais de Mana`,
     setor,
   );
   bt(
-    "Depositar 100 ouro",
+    "Depositar 100 Cristais de Mana",
     () => {
-      if (s.ouro < 100) return;
-      s.ouro -= 100;
+      if (s.cristaisMana < 100) return;
+      s.cristaisMana -= 100;
       g.tesouro += 100;
-      registrar(g, "Contribuição de 100 ouro");
+      registrar(g, "Contribuição de 100 Cristais de Mana");
     },
     setor,
-    s.ouro < 100,
+    s.cristaisMana < 100,
   );
   bt(
-    "Financiar exercício de guilda · 150 ouro",
+    "Financiar exercício de guilda · 150 Cristais de Mana",
     () => {
       if (
         g.tesouro < 150 ||
@@ -261,7 +261,7 @@ function telaMandato(pai) {
   el("h3", "Selo do Reino Perdido", item);
   el(
     "p",
-    "Feche a Fenda das Ruínas do Reino Perdido com uma equipe. Recompensa: 250 ouro, duas essências e 20 de reputação.",
+    "Feche a Fenda das Ruínas do Reino Perdido com uma equipe. Recompensa: 250 Cristais de Mana, duas essências e 20 de reputação.",
     item,
   );
   const hoje = new Date().toDateString();

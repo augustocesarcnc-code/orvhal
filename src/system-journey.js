@@ -231,7 +231,7 @@ export function alertarEmergencia(incursao) {
   notificar("emergencia", "A rua de Veyr perdeu a própria assinatura.", {
     nivel: "importante",
     detalhe:
-      "Contenha a ruptura pela Central de Incursões. Recompensa: 8 ecos, 4 sigilos e vitalidade. Sem penalidade por recusa.",
+      "Contenha a ruptura pela Central de Incursões. Recompensa: 8 ecos, 4 Créditos do Sistema e vitalidade. Sem penalidade por recusa.",
   });
 }
 
@@ -240,7 +240,7 @@ export function resolverEmergencia(incursao) {
   s.sistema.emergencia = 0;
   premiarSistema({ ecos: 8, sigilos: 4, cura: 1 });
   notificar("concluida", "Emergência encerrada. A rua voltou ao registro.");
-  notificar("recompensa", "Ruptura contida · 8 ecos, 4 sigilos e vitalidade.");
+  notificar("recompensa", "Ruptura contida · 8 ecos, 4 Créditos do Sistema e vitalidade.");
 }
 
 export function observarRetorno() {

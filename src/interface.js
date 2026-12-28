@@ -357,8 +357,10 @@ function menu() {
   ultimoAvisoSave = avisoSave;
   const recursos = el("div", "", barra);
   recursos.className = "recursos";
-  el("span", "OURO", recursos);
-  el("strong", s.ouro, recursos);
+  recursos.title = "Cristais de Mana";
+  recursos.setAttribute("aria-label", "Cristais de Mana");
+  el("span", "CRISTAIS", recursos);
+  el("strong", s.cristaisMana, recursos);
   const dock = el("div", "", barra);
   dock.className = "dock";
   const slot = (ic, n, fn, tipo, num) => {

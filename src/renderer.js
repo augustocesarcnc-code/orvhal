@@ -19,7 +19,7 @@ import { s } from "./save.js";
 import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
 import { corClasse } from "./player.js";
 import { runtime } from "./runtime.js";
-import { npcsDaArea, areaCivil, trajeNpc, perfilNpc } from "./npcs.js";
+import { npcsDaArea, areaCivil, trajeNpc, perfilNpc, perto } from "./npcs.js";
 import { RK, TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
 import { aliados } from "./party.js";
@@ -233,22 +233,7 @@ function desenhar(t) {
       ctx.fillStyle = "#d9a6ff";
       for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
     }
-    if (areaCivil())
-      for (const n of npcsDaArea()) {
-        if (runtime.local === "associacao") {
-          ctx.fillStyle = "#0a1325d9";
-          const largura = ctx.measureText(n.setor).width + 16;
-          ctx.fillRect(n.x - largura / 2, n.y - 66, largura, 17);
-          ctx.fillStyle = "#ebdbaa";
-          ctx.fillText(n.setor, n.x, n.y - 54);
-        }
-        ctx.fillStyle = "#9fe4ff";
-        ctx.fillText(
-          n.n + (Number.isInteger(n.rank) ? " · " + RK[n.rank] : ""),
-          n.x,
-          n.y - 40,
-        );
-      }
+    if (areaCivil()) pintarNomesCivis();
   }
   if (!areaCivil()) {
     for (const o of runtime.ms) {
@@ -386,6 +371,25 @@ function atualizarMinimapa(t) {
   minimapa.closePath();
   minimapa.fill();
   minimapa.restore();
+}
+
+const larguraDeNome = new Map();
+function pintarNomesCivis() {
+  const areas = runtime.local === "cidade" ? [[221, 236, 329, 256]] : [];
+  const foco = perto();
+  const npcs = [...npcsDaArea()].sort((a, b) => Number(b === foco) - Number(a === foco));
+  for (const n of npcs) {
+    const nome = n.n + (Number.isInteger(n.rank) ? " · " + RK[n.rank] : "");
+    if (!larguraDeNome.has(nome)) larguraDeNome.set(nome, Math.ceil(ctx.measureText(nome).width) + 6);
+    const w = larguraDeNome.get(nome), x = n.x - w / 2;
+    const y = [0, 15, 30].map((delta) => n.y - 40 - delta).find((py) =>
+      areas.every(([a,b,c,d]) => x >= c || x + w <= a || py - 10 >= d || py + 4 <= b)
+    );
+    if (y === undefined) continue;
+    areas.push([x,y-10,x+w,y+4]);
+    ctx.fillStyle = n === foco ? "#e7efff" : "#9fe4ff";
+    ctx.fillText(nome,n.x,y);
+  }
 }
 
 function pintarAura(o, rank, t) {

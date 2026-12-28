@@ -22,13 +22,13 @@ function abaQuests(d) {
   const q = dia();
   for (const [k, n, meta] of QUESTS)
     bt(
-      `${n}: ${Math.min(q[k], meta)}/${meta}${q.pego[k] ? " (recebida)" : " · 50 de ouro e 1 ponto"}`,
+      `${n}: ${Math.min(q[k], meta)}/${meta}${q.pego[k] ? " (recebida)" : " · 50 Cristais de Mana e 1 ponto"}`,
       () => {
         q.pego[k] = true;
-        s.ouro += 50;
+        s.cristaisMana += 50;
         s.pts++;
         notificar("atributo", `+1 ponto de atributo · ${s.pts} livres.`);
-        notificar("concluida", `${n} · 50 ouro.`);
+        notificar("concluida", `${n} · 50 Cristais de Mana.`);
         feito();
       },
       el("div", "", d),
@@ -47,7 +47,7 @@ function patrulhaLegada(d) {
     `Receber recompensa: ${x[0]}`,
     () => {
       if (s.exp !== e || Date.now() < e.fim) return;
-      s.ouro += x[2];
+      s.cristaisMana += x[2];
       ganharXP(x[3]);
       dia().exp++;
       s.exp = null;

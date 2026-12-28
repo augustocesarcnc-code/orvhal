@@ -339,7 +339,7 @@ export function avancarMar() {
       v.concluida = true;
       delete registroMar().ativa;
       registroMar().vitorias[v.id] = (registroMar().vitorias[v.id] ?? 0) + 1;
-      s.ouro += ilha.ouro;
+      s.cristaisMana += ilha.cristaisMana;
       alterarMaterial("essencia", v.id === "nharok" ? 3 : 7);
       ganharXP(v.id === "nharok" ? 430 : 925);
       const drop = ganharExclusivo(
@@ -351,7 +351,7 @@ export function avancarMar() {
       const nomes = [drop, arsenal].filter(Boolean).map(nomeComForja);
       avisar(
         "pessoal",
-        `Convocação cumprida · ${ilha.ouro} ouro · ${nomes.join(" · ") || "essências recuperadas"}`,
+        `Convocação cumprida · ${ilha.cristaisMana} Cristais de Mana · ${nomes.join(" · ") || "essências recuperadas"}`,
       );
     }
     salvar();

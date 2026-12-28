@@ -27,7 +27,7 @@ export function planoDeForja(item) {
   if (nivel >= 13) materiais.essencia = 1;
   return {
     nivel,
-    ouro: custo(item),
+    cristaisMana: custo(item),
     materiais,
     chance:
       nivel <= 3
@@ -56,8 +56,8 @@ const protegido = (i) =>
 export function aprimorar(item, aleatorio = Math.random) {
   if (!possui(item) || item.up >= 15) return null;
   const p = planoDeForja(item);
-  if (s.ouro < p.ouro || !suficiente(p.materiais)) return null;
-  s.ouro -= p.ouro;
+  if (s.cristaisMana < p.cristaisMana || !suficiente(p.materiais)) return null;
+  s.cristaisMana -= p.cristaisMana;
   debitar(p.materiais);
   if (p.chance === 1 || aleatorio() < p.chance) {
     item.up = p.nivel;
@@ -130,7 +130,7 @@ export function telaForja(d) {
     );
     el(
       "p",
-      `${p.ouro} ouro · ${Math.round(p.chance * 100)}% de sucesso`,
+      `${p.cristaisMana} Cristais de Mana · ${Math.round(p.chance * 100)}% de sucesso`,
       ficha,
     );
     for (const [k, q] of Object.entries(p.materiais))
@@ -141,7 +141,7 @@ export function telaForja(d) {
       ficha,
     );
     bt(
-      `Melhorar ${nome(item)} por ${p.ouro} de ouro`,
+      `Melhorar ${nome(item)} por ${p.cristaisMana} Cristais de Mana`,
       () => {
         const r = aprimorar(item);
         if (r !== null)
@@ -153,7 +153,7 @@ export function telaForja(d) {
           );
       },
       ficha,
-      s.ouro < p.ouro || !suficiente(p.materiais),
+      s.cristaisMana < p.cristaisMana || !suficiente(p.materiais),
     ).className = "primario";
   } else if (modo === "Imbuir") {
     el(
@@ -163,7 +163,7 @@ export function telaForja(d) {
     );
     el(
       "small",
-      "Custo por troca: 45 ouro, 1 cristal de mana e 1 essência.",
+      "Custo por troca: 45 Cristais de Mana, 1 núcleo condensado e 1 Pedra de Essência.",
       ficha,
     );
     for (const [k, [rotulo, desc]] of Object.entries(IMBUIMENTOS))
@@ -172,18 +172,18 @@ export function telaForja(d) {
         () => {
           if (
             !possui(item) ||
-            s.ouro < 45 ||
+            s.cristaisMana < 45 ||
             !suficiente({ mana: 1, essencia: 1 })
           )
             return;
           debitar({ mana: 1, essencia: 1 });
-          s.ouro -= 45;
+          s.cristaisMana -= 45;
           item.imbuido = k;
           feedbackForja(`${rotulo} imbuída em ${nome(item)}`);
         },
         ficha,
         item.imbuido === k ||
-          s.ouro < 45 ||
+          s.cristaisMana < 45 ||
           !suficiente({ mana: 1, essencia: 1 }),
       );
   } else if (modo === "Engastar") {

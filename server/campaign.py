@@ -44,8 +44,10 @@ def item_id(value):
 def validate_character(value):
     if value is None:
         return
-    if not isinstance(value, dict) or value.get("versao") != 1:
+    if not isinstance(value, dict) or not integer(value.get("versao"), 1, 2):
         raise ValueError("Registro de personagem inválido.")
+    if value["versao"] == 2 and not integer(value.get("cristaisMana"), 0, 9007199254740991):
+        raise ValueError("Saldo de Cristais de Mana inválido.")
     bag = value.get("bag")
     if not isinstance(bag, list) or len(bag) > 4000 or not isinstance(value.get("eq"), dict):
         raise ValueError("Inventário inválido.")

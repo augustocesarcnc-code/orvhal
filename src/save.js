@@ -12,10 +12,10 @@ import {
   EXPS,
 } from "./catalogs.js";
 import { contaAtiva, campanha, agendarCampanha, alertaCampanha } from "./campaign-account.js";
-import { chaveDoSlot, slotAtivo } from "./slots.js";
+import { chaveDoSlot, slotAtivo, VERSAO_SAVE } from "./slots.js";
 
 export const CHAVE = chaveDoSlot(slotAtivo());
-export const VERSAO = 1;
+export const VERSAO = VERSAO_SAVE;
 
 const registro = (valor) =>
   valor && typeof valor === "object" && !Array.isArray(valor) ? valor : {};
@@ -39,7 +39,7 @@ export function migrar(dados) {
     vigor: inteiro(fonte.vigor),
     agil: inteiro(fonte.agil),
     energia: inteiro(fonte.energia),
-    ouro: inteiro(fonte.ouro, 30),
+    cristaisMana: inteiro(fonte.cristaisMana, inteiro(fonte.ouro, 30)),
     pocoes: inteiro(fonte.pocoes, 2),
     nome: typeof fonte.nome === "string" ? fonte.nome.slice(0, 16) : "",
     criado:
@@ -75,6 +75,7 @@ export function migrar(dados) {
     cfg: { mus: 0.3, sfx: 0.5, tremor: 1, part: 1, num: 1, brilho: 1, aura: 1 },
     hab: {},
   };
+  delete s.ouro;
   s.cfg.lootTab = fonte.cfg?.lootTab === "alternar" ? "alternar" : "manter";
   s.cfg.notificacoes = ["essenciais", "silenciosas"].includes(
     fonte.cfg?.notificacoes,

@@ -1,3 +1,4 @@
+import { desenharDrop } from "./drops.js";
 import { descobrirPassagem } from "./system-journey.js";
 import { TERRITORIOS } from "./territorios.js";
 import { alterarMaterial } from "./materiais.js";
@@ -49,7 +50,7 @@ export const REGIOES = [
     criaturas: "Predadores do vale",
     recursos: "Flores sonoras",
     objetivo: "Mapear as trilhas dos ecos.",
-    recompensa: "Flores sonoras e ouro.",
+    recompensa: "Flores sonoras e Cristais de Mana.",
   },
   {
     nome: "Montanhas de Vhar",
@@ -92,7 +93,7 @@ const MARCOS = [
     x: 268,
     y: 335,
     material: "resina",
-    ouro: 8,
+    cristaisMana: 8,
   },
   {
     id: "ervas",
@@ -100,7 +101,7 @@ const MARCOS = [
     x: 903,
     y: 403,
     material: "erva",
-    ouro: 6,
+    cristaisMana: 6,
   },
   {
     id: "capela",
@@ -108,9 +109,10 @@ const MARCOS = [
     x: 603,
     y: 203,
     material: "resina",
-    ouro: 12,
+    cristaisMana: 12,
   },
-  { id: "bau", nome: "Carga perdida", x: 843, y: 340, bau: true, ouro: 28 },
+  { id: "bau", nome: "Carga perdida", x: 843, y: 340, bau: true, cristaisMana: 28 },
+  { id: "veio-bosque", nome: "Veio de mana", x: 518, y: 468, minerio: true, cristaisMana: 9 },
 ];
 const ARTES = ["bosque", "nhal", "ecos", "vhar", "corrompidas", "perdido"];
 const CRIATURAS = [
@@ -125,14 +127,14 @@ function marcosRegiao(indice) {
   if (indice === 0) return MARCOS;
   const [, a, b, c] = TERRITORIOS[ARTES[indice]].roteiro;
   return [
-    { ...a, id: ARTES[indice] + "-marco", material: "resina", ouro: 12 },
-    { ...b, id: ARTES[indice] + "-recurso", material: "erva", ouro: 11 },
+    { ...a, id: ARTES[indice] + "-marco", material: "resina", cristaisMana: 12 },
+    { ...b, id: ARTES[indice] + "-recurso", material: "erva", cristaisMana: 11 },
     {
       ...c,
       id: ARTES[indice] + "-guarda",
       guardado: true,
       material: "resina",
-      ouro: 17,
+      cristaisMana: 17,
     },
     {
       x: 760,
@@ -140,7 +142,7 @@ function marcosRegiao(indice) {
       id: ARTES[indice] + "-bau",
       nome: "Baú da patrulha",
       bau: true,
-      ouro: 35,
+      cristaisMana: 35,
     },
   ];
 }
@@ -190,7 +192,7 @@ export function telaExpedicoes(d) {
   if (guiaPassiva) {
     el(
       "p",
-      "Envie patrulhas da Associação para trazer ouro e experiência enquanto você explora Veyr.",
+      "Envie patrulhas da Associação para trazer Cristais de Mana e experiência enquanto você explora Veyr.",
       d,
     );
     abaExp(d);
@@ -303,7 +305,7 @@ async function iniciarExpedicao() {
       marcos: marcosRegiao(indice),
       tema,
       visitado: new Uint8Array(COLUNAS * LINHAS),
-      colhidos: new Set(),
+      colhidos: new Set(indice === 0 && registro().marcos.includes("veio-bosque") ? ["veio-bosque"] : []),
       emboscada: false,
       elite: false,
       segura: false,
@@ -387,13 +389,14 @@ export function acaoExpedicao() {
     return {
       rotulo: "Retornar em segurança a Veyr",
       executar() {
-        if (e.colhidos.size >= 3) {
+        const relatorioCompleto = e.colhidos.size - Number(e.colhidos.has("veio-bosque")) >= 3;
+        if (relatorioCompleto) {
           dia().exp++;
-          s.ouro += 14;
+          s.cristaisMana += 14;
         }
         fim(
-          e.colhidos.size >= 3
-            ? "Relatório de exploração entregue · 14 ouro"
+          relatorioCompleto
+            ? "Relatório de exploração entregue · 14 Cristais de Mana"
             : "Retorno seguro · descobertas registradas",
         );
       },
@@ -417,19 +420,20 @@ export function acaoExpedicao() {
     )
       continue;
     return {
-      rotulo: marco.bau ? "Abrir baú escondido" : "Investigar · " + marco.nome,
+      rotulo: marco.bau ? "Abrir baú escondido" : (marco.minerio ? "Minerar · " : "Investigar · ") + marco.nome,
       executar() {
         const dados = registro();
+        if (e.colhidos.has(marco.id) || (marco.minerio && dados.marcos.includes(marco.id))) return;
         if (!dados.marcos.includes(marco.id)) dados.marcos.push(marco.id);
         if (marco.material)
           dados.materiais[marco.material] =
             Math.max(0, Number(dados.materiais[marco.material]) || 0) + 1;
         alterarMaterial(
-          marco.bau ? "essencia" : e.indice >= 2 ? "mana" : "fragmento",
-          1,
+          marco.bau ? "essencia" : marco.minerio || e.indice >= 2 ? "mana" : "fragmento",
+          marco.minerio ? 2 : 1,
         );
-        s.ouro +=
-          marco.ouro + (marco.id === "monumento" ? (e.recompensa ?? 0) : 0);
+        s.cristaisMana +=
+          marco.cristaisMana + (marco.id === "monumento" ? (e.recompensa ?? 0) : 0);
         if (marco.bau) {
           ganhar("elmo", 1);
           if (!e.indice && !dados.exclusivoBosque) {
@@ -438,7 +442,12 @@ export function acaoExpedicao() {
           }
         }
         e.colhidos.add(marco.id);
-        runtime.faixa = { txt: "Descoberta · " + marco.nome, t: 3 };
+        runtime.faixa = {
+          txt: marco.minerio
+            ? "Mineração · 9 Cristais de Mana e 2 núcleos condensados"
+            : "Descoberta · " + marco.nome,
+          t: 3,
+        };
         sfx(400, 0.2, "sine", 800);
         salvar();
       },
@@ -457,6 +466,7 @@ export function pintarExploracao(t) {
     )
       continue;
     if (o.bau) pintarBau(o.x, o.y, t);
+    if (o.minerio) desenharDrop({ x: o.x, y: o.y, tipo: "cristaisMana" }, t * 0.38);
     brilho(ctx, o.x, o.y, o.bau ? 28 : 19, o.bau ? "#ffc57980" : "#a5dfbe64");
   }
   if (e.segura) pintarPortal(portal.x, portal.y, 0.74, 1, t, "oculta");

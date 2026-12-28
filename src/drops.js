@@ -31,19 +31,18 @@ export function desenharDrop(d, t) {
   ctx.fill();
   ctx.lineWidth = 1;
   ctx.strokeStyle = "#140d18";
-  if (d.tipo === "ouro") {
-    brilho(ctx, x, y, 16, "#ffd54a66");
-    for (const [dx, dy] of [
-      [-6, 3],
-      [6, 3],
-      [0, 4],
-      [-3, 0],
-      [3, -1],
-      [0, -4],
-    ]) {
-      elipse(x + dx, y + dy, 5, 3.2, "#e8a91e");
-      ctx.fillStyle = "#fff0a0";
-      ctx.fillRect(x + dx - 2, y + dy - 1.5, 3, 1);
+  if (d.tipo === "cristaisMana") {
+    brilho(ctx, x, y, 21, "#58d5ff67");
+    for (const [dx, dy, h, w] of [[-5, 2, 9, 4], [5, 2, 12, 3.5], [0, 0, 15, 4.5]]) {
+      const a = x + dx, b = y + dy;
+      forma([[a, b-h], [a+w,b-h*.55], [a+w*.6,b+4], [a-w*.6,b+4], [a-w,b-h*.55]], "#2478bd");
+      ctx.fillStyle = "#a3edff";
+      ctx.beginPath();
+      ctx.moveTo(a,b-h);
+      ctx.lineTo(a-1,b+2);
+      ctx.lineTo(a-w,b-h*.55);
+      ctx.closePath();
+      ctx.fill();
     }
   } else if (d.tipo === "pocao") {
     brilho(ctx, x, y, 16, "#ff5a7877");
