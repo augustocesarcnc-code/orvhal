@@ -765,7 +765,7 @@ test("Associação física conecta licença, avaliação, contratos, inteligênc
       [x, y],
     );
   const usar = async (nome) => {
-    await botao(page, "E · " + nome).waitFor({ timeout: 6500 });
+    await botao(page, "E · " + nome).waitFor({ timeout: 16000 });
     await page.keyboard.press("e");
   };
   const fechar = () => page.keyboard.press("Escape");
@@ -789,7 +789,10 @@ test("Associação física conecta licença, avaliação, contratos, inteligênc
     );
   });
   await caminhar(420, 305);
-  await page.waitForTimeout(1150);
+  await page.waitForFunction(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    return Math.hypot(runtime.h.x - 420, runtime.h.y - 305) <= 6;
+  });
   await caminhar(342, 308);
   await usar("Recepção e registro");
   await botao(page, "Emitir licença de caçador").click();

@@ -13,62 +13,37 @@ import { runtime } from "./runtime.js";
 import { tinta } from "./assets.js";
 const DIAG = new Map();
 
-function diagonal(nome, i, col, lin, lado) {
-  const k = nome + col + lin + lado;
-  if (DIAG.has(k)) {
-    const quadro = DIAG.get(k);
-    DIAG.delete(k);
-    DIAG.set(k, quadro);
-    return quadro;
-  }
-  const t = i.height / 4,
+function diagonal(nome, i, col, lin, lado, x, y, tamanho) {
+  const chave = nome + col + lin + lado;
+  let c = DIAG.get(chave);
+  if (c) DIAG.delete(chave);
+  else {
+    const t = i.height / 4, meio = t / 2, R = 16;
+    const desvio = 4 * lado * (lin === 0 ? -1 : 1);
+    const origemX = col * t, origemY = lin * t;
+    const esquerda = meio - R, direita = meio + R;
     c = document.createElement("canvas");
-  c.width = c.height = t;
-  const x = c.getContext("2d"),
-    m = t / 2,
-    R = 16,
-    d = 4 * lado * (lin === 0 ? -1 : 1);
-  const origemX = col * t, origemY = lin * t;
-  const margem = m - R;
-  x.drawImage(i, origemX, origemY, margem, t, 0, 0, margem, t);
-  x.drawImage(i, origemX + m + R, origemY, margem, t, m + R, 0, margem, t);
-  // A deformação diagonal atinge só os 32 pixels centrais da malha LPC.
-  for (let px = margem; px < m + R; px++) {
-    const u = px + 0.5 - m;
-    const s = u < d ? -R + ((u + R) * R) / (d + R) : ((u - d) * R) / (R - d);
-    const de = Math.floor(m + s);
-    x.drawImage(i, origemX + de, origemY, 1, t, px, 0, 1, t);
+    c.width = c.height = t;
+    const quadro = c.getContext("2d");
+    quadro.imageSmoothingEnabled = false;
+    // Deformar em duas faixas preserva a oclusão e o brilho do quadro inteiro.
+    quadro.drawImage(i, origemX, origemY, esquerda, t, 0, 0, esquerda, t);
+    quadro.drawImage(i, origemX + direita, origemY, esquerda, t, direita, 0, esquerda, t);
+    quadro.drawImage(i, origemX + esquerda, origemY, R, t, esquerda, 0, R + desvio, t);
+    quadro.drawImage(i, origemX + meio, origemY, R, t, meio + desvio, 0, R - desvio, t);
+    if (DIAG.size >= 1050) DIAG.delete(DIAG.keys().next().value);
   }
-  if (DIAG.size >= 1050) DIAG.delete(DIAG.keys().next().value);
-  DIAG.set(k, c);
-  return c;
+  DIAG.set(chave, c);
+  ctx.drawImage(c, x, y, tamanho, tamanho);
 }
 
 function quadro(nome, col, lin, x, y, esc, lado) {
   const i = tinta(nome);
   if (!i || !i.width || i.complete === false) return;
-  const t = i.height / 4,
-    d = t * esc;
-  if (lado)
-    ctx.drawImage(
-      diagonal(nome, i, col, lin, lado),
-      x - d / 2,
-      y - d / 2 - 18 * esc,
-      d,
-      d,
-    );
-  else
-    ctx.drawImage(
-      i,
-      col * t,
-      lin * t,
-      t,
-      t,
-      x - d / 2,
-      y - d / 2 - 18 * esc,
-      d,
-      d,
-    );
+  const t = i.height / 4, d = t * esc;
+  const a = x - d / 2, b = y - d / 2 - 18 * esc;
+  if (lado) diagonal(nome, i, col, lin, lado, a, b, d);
+  else ctx.drawImage(i, col * t, lin * t, t, t, a, b, d, d);
 }
 
 function boneco(o, partes, utensilio) {
@@ -119,7 +94,7 @@ function boneco(o, partes, utensilio) {
     const atlas = folhaArsenal(nome, pose);
     const t = atlas.height / 4, d = t * e;
     const x = o.x - d / 2, y = o.y - d / 2 - 18 * e + resp;
-    if (lado) ctx.drawImage(diagonal(nome + pose, atlas, etapa, lin, lado), x, y, d, d);
+    if (lado) diagonal(nome + pose, atlas, etapa, lin, lado, x, y, d);
     else ctx.drawImage(atlas, etapa * t, lin * t, t, t, x, y, d, d);
   };
   for (const [ordem, p] of camadas.entries()) {
