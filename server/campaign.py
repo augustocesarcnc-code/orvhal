@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
 SLOTS = {"arma", "elmo", "peito", "pernas", "botas", "escudo", "anel",
          "amuleto", "capa", "luvas", "cinto", "brinco"}
 STACKS = {"pocoes": None, "fragmento": "materiais", "mana": "materiais",
-          "essencia": "materiais", "rubi": "gemas", "esmeralda": "gemas",
+          "essencia": "materiais", "retorno": "materiais", "runa": "materiais", "rubi": "gemas", "esmeralda": "gemas",
           "safira": "gemas", "topazio": "gemas"}
 LIMIT = 999999
 

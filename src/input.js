@@ -1,3 +1,4 @@
+import { usarEgide, invocarVestigio } from "./reliquias.js";
 import { acaoMar } from "./primordiais.js";
 import { interagirNpc } from "./association-world.js";
 import { tratarTabSaque } from "./loot-labels.js";
@@ -90,6 +91,8 @@ function lidarTecla(e) {
   if (k === "x") habilidade(1);
   if (k === "q") pocao();
   if (k === "y") pulsoIntervalar();
+  if (!e.repeat && k === "k") usarEgide();
+  if (!e.repeat && k === "l") invocarVestigio();
   if (!runtime.ativo) {
     if (k === "e" && !e.repeat) {
       const npc = perto();

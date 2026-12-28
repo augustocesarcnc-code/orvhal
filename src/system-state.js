@@ -25,6 +25,12 @@ export function migrarSistema(fonte = {}) {
     manifesto: fonte.manifesto === true,
     ecos: numero(fonte.ecos),
     sigilos: numero(fonte.sigilos),
+    egide: fonte.egide === true,
+    vestigioGrau: numero(fonte.vestigioGrau, 3),
+    penalidade: fonte.penalidade === true,
+    evolucoes: Array.isArray(fonte.evolucoes)
+      ? [...new Set(fonte.evolucoes.filter((id) => Object.hasOwn(CLASSES, id)))]
+      : [],
     chaves: {
       dupla: numero(fonte.chaves?.dupla, 99),
       vigilia: numero(fonte.chaves?.vigilia, 99),
@@ -69,7 +75,7 @@ export function migrarSistema(fonte = {}) {
             limite: numero(fonte.ocorrencia.limite, 120),
           }
         : null,
-    prova: ["dupla", "vigilia", "classe"].includes(fonte.prova?.tipo)
+    prova: ["dupla", "vigilia", "classe", "penalidade", "evolucao"].includes(fonte.prova?.tipo)
       ? {
           tipo: fonte.prova.tipo,
           prazo: numero(fonte.prova.prazo),

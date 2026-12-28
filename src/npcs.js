@@ -59,8 +59,8 @@ const NPCS = [
     n: "Maelis",
     p: "associacao",
     setor: "Entrar na Associação",
-    x: 213,
-    y: 308,
+    x: 350,
+    y: 282,
     roupa: "camisa|#51488e",
     cabelo: "cab2|#b8c4e7",
     utensilio: "cajado",
@@ -108,17 +108,6 @@ const NPCS = [
     roupa: "camisa|#66463d",
     cabelo: "cab0|#2a2429",
     utensilio: "martelo",
-  },
-  {
-    n: "Élia",
-    p: "rank",
-    setor: "Salão de Avaliação",
-    x: 350,
-    y: 282,
-    roupa: "camisa|#cae0d4",
-    cabelo: "cab2|#9890cf",
-    utensilio: "cajado",
-    rank: 4,
   },
   {
     n: "Ulric",
@@ -223,6 +212,7 @@ export const npcsDaArea = () =>
   NPCS_NOVOS[runtime.local] ?? (runtime.local === "associacao" ? FUNCIONARIOS : NPCS);
 export const areaCivil = () => ["cidade", "associacao"].includes(runtime.local) || Object.hasOwn(NPCS_NOVOS, runtime.local);
 const PERFIS = new Map([...NPCS, ...FUNCIONARIOS, ...Object.values(NPCS_NOVOS).flat()].map(n => [n.n, n]));
+PERFIS.set("Élia", { roupa: "camisa|#cae0d4", cabelo: "cab2|#9890cf", utensilio: "cajado" });
 export const perfilNpc = (nome) => PERFIS.get(nome);
 
 export function trajeNpc(nome) {

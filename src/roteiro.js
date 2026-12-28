@@ -1,3 +1,4 @@
+import { provaDeOndas } from "./system-trials.js";
 import { runtime } from "./runtime.js";
 import { s, salvar } from "./save.js";
 import { chamar, concluirFenda } from "./dungeons.js";
@@ -22,7 +23,7 @@ export const bauAtual = () => runtime.campoFenda?.tesouro ?? tesouro;
 export function guiaCripta() {
   if (runtime.saidaCripta) return saidaAtual();
   if (runtime.ms.length) return null;
-  if (runtime.provaAtiva?.tipo === "vigilia") return null;
+  if (provaDeOndas(runtime.provaAtiva?.tipo)) return null;
   const sala = salasAtuais()[runtime.onda];
   if (!sala) return null;
   if (runtime.campoFenda) return sala;
@@ -34,7 +35,8 @@ export function guiaCripta() {
 }
 
 export function avancarCripta() {
-  if (!runtime.criptaNova || runtime.ms.length) return;
+  if (!runtime.criptaNova || runtime.ms.length ||
+      (provaDeOndas(runtime.provaAtiva?.tipo) && !runtime.saidaCripta)) return;
   if (runtime.saidaCripta) {
     if (runtime.auto && pertoDo(saidaAtual(), 44)) concluirFenda();
     return;
@@ -62,7 +64,7 @@ export function acaoCripta() {
           : "Atravessar portal de saída",
       executar: concluirFenda,
     };
-  if (!runtime.bauCripta && runtime.onda >= 3 && pertoDo(bauAtual(), 44))
+  if (!s.fendaRubra && !runtime.bauCripta && runtime.onda >= 3 && pertoDo(bauAtual(), 44))
     return {
       rotulo: "Abrir baú da passagem lateral",
       executar() {
@@ -80,7 +82,7 @@ export function acaoCripta() {
 export function pontosCripta() {
   if (!runtime.criptaNova) return [];
   if (runtime.saidaCripta) return [{ ...saidaAtual(), cor: "#85e3ff" }];
-  if (runtime.onda >= 3 && !runtime.bauCripta)
+  if (!s.fendaRubra && runtime.onda >= 3 && !runtime.bauCripta)
     return [{ ...bauAtual(), cor: "#dfb479" }];
   const alvo = guiaCripta();
   return alvo ? [{ ...alvo, cor: "#99aaf2" }] : [];

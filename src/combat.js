@@ -276,11 +276,15 @@ function passo(dt) {
     runtime.faixa = { txt: "Segunda chance!", t: 2 };
     faiscas(runtime.h.x, runtime.h.y, "#fff2a8", 60, 180);
   }
-  if (runtime.h.vida <= 0) return runtime.viagem ? encerrarMar("derrota") : fim("Você caiu na fenda.");
+  if (runtime.h.vida <= 0) return runtime.viagem ? encerrarMar("derrota") : fim("Você caiu na fenda.", "cidade", "derrota");
   const derrotados = runtime.ms.filter((m) => m.vida <= 0);
   const nivelAnterior = s.lv;
   const rankAnterior = meuRank();
   for (const m of derrotados) {
+    if (s.fendaRubra) {
+      if (m.rubro) runtime.guardiaoDerrotado = true;
+      continue;
+    }
     registrarContencao(m);
     if (runtime.defesaRuptura || runtime.viagem) continue;
     if (runtime.exploracao) {

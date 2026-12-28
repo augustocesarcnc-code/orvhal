@@ -1,3 +1,5 @@
+import { aprenderEgide, temVestigio, custoVestigio, desenvolverVestigio } from "./reliquias.js";
+import { quantidade } from "./materiais.js";
 import { receberContencao, atualizarDiariaSistema } from "./system-missions.js";
 import { eventoAtual } from "./incursoes.js";
 import { s } from "./save.js";
@@ -6,7 +8,7 @@ import { runtime } from "./runtime.js";
 import { abrir, feito, menu, abaStatus, abaPoderes } from "./interface.js";
 import { CLASSES } from "./catalogs.js";
 import { CAPITULOS, grauPratica, premiarSistema } from "./system-journey.js";
-import { iniciarProva, PROVAS } from "./system-trials.js";
+import { iniciarProva, PROVAS, podeEvoluirClasse } from "./system-trials.js";
 import { TITULOS_SISTEMA } from "./system-state.js";
 import { HAB } from "./skills.js";
 import { dia } from "./quests.js";
@@ -223,6 +225,18 @@ function arquivo(pai) {
       !disponivel() || sistema.sigilos < custo,
     );
   }
+  const runas = secao(pai, "PEDRAS RÚNICAS", "Égide Rúnica",
+    sistema.egide ? "Aprendida · K em combate · 22 de mana · recarga de 15 s."
+      : "Absorva uma Pedra Rúnica da Fenda Vermelha para aprender uma barreira.");
+  if (!sistema.egide)
+    bt("Absorver Pedra Rúnica", () => { if (aprenderEgide()) feito(); }, runas, !quantidade("runa"));
+  if (temVestigio()) {
+    const vestigio = secao(pai, "INVOCAÇÃO", "Vestígio de Varkel",
+      `Grau ${sistema.vestigioGrau} de 3 · L em combate · 25 de mana · ${12 + sistema.vestigioGrau * 2} s de presença.`);
+    bt(`Desenvolver vestígio · ${custoVestigio()} Créditos`,
+      () => { if (desenvolverVestigio()) feito(); },
+      vestigio, sistema.vestigioGrau >= 3 || sistema.sigilos < custoVestigio());
+  }
   const titulos = secao(
     pai,
     "IDENTIDADE",
@@ -308,6 +322,20 @@ function provas(pai) {
     vigilia,
     bloqueado || !sistema.chaves.vigilia || sistema.ecos < 15,
   );
+  if (s.segundoDespertar && s.classe) {
+    const descrição = { guerreiro: "+3 de ataque base", arqueiro: "+3 de ataque base",
+      mago: "+8 de mana", clerigo: "+8 de mana", guardiao: "+4 de defesa base",
+      assassino: "+3 pontos percentuais de crítico" };
+    const evolucao = secao(grade, "ESPECIALIZAÇÃO", "Provação do Pulso Duplo",
+      `48 segundos de ondas · ${descrição[s.classe]} para a classe atual · entrada de 4 Créditos do Sistema.`);
+    bt(sistema.evolucoes.includes(s.classe) ? "Especialização registrada" : "Iniciar evolução de classe",
+      () => void iniciarProva("evolucao"), evolucao, bloqueado || !podeEvoluirClasse());
+  }
+  if (sistema.penalidade) {
+    const camara = secao(grade, "CONTENÇÃO", "Câmara de Compensação",
+      "Persista por 32 segundos e alcance o portal após vencer os ecos restantes.");
+    bt("Entrar na Câmara de Compensação", () => void iniciarProva("penalidade"), camara, bloqueado);
+  }
   const classe = secao(
     grade,
     "MUDANÇA DE CLASSE",

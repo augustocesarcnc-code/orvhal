@@ -3,7 +3,7 @@ import { menu } from "./interface.js";
 import { perto } from "./npcs.js";
 import { HAB } from "./skills.js";
 import { avisar, notificar } from "./sistema.js";
-import { vidaMax, ataque, defesa } from "./player.js";
+import { vidaMax, ataque, defesa, energiaMax } from "./player.js";
 import { GEMAS } from "./catalogs.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -37,6 +37,11 @@ function checarRank() {
   );
 }
 
+export const leituraDePoder = () => Math.round(ataque() * 2 + defesa() * 4 + vidaMax());
+
+export const elegivelSegundoDespertar = () =>
+  !s.segundoDespertar && s.rankOficial >= 2 && s.rotasRubras > 0 && s.sistema.manifesto;
+
 export function medirEnergia() {
   if (
     runtime.local !== "associacao" ||
@@ -47,9 +52,6 @@ export function medirEnergia() {
   const r = rankElegivel(s);
   const anterior = meuRank();
   const faixa = r > anterior ? r : anterior;
-  const energia = Math.round(
-    ataque() * 2 + defesa() * 4 + vidaMax() + s.lv * 3,
-  );
   runtime.medindoEnergia = true;
   for (const [i, f] of [220, 330, 440, 660].entries())
     setTimeout(() => {
@@ -58,8 +60,16 @@ export function medirEnergia() {
     }, i * 185);
   setTimeout(() => {
     runtime.medindoEnergia = false;
-    s.rankOficial = faixa;
-    (s.avaliacoes ??= []).unshift({ quando: Date.now(), energia, rank: faixa });
+    if (runtime.local !== "associacao" || perto()?.p !== "avaliacao") return;
+    s.rankOficial = Math.max(s.rankOficial, faixa);
+    const ressonancia = elegivelSegundoDespertar();
+    if (ressonancia) {
+      s.segundoDespertar = Date.now();
+      notificar("classe", "Segundo Despertar · a cicatriz de Varkel abriu uma nova reserva de mana.",
+        { nivel: "cinema" });
+    }
+    const energia = energiaMax();
+    s.avaliacoes.unshift({ quando: Date.now(), energia, poder: leituraDePoder(), rank: s.rankOficial });
     s.avaliacoes.length = Math.min(s.avaliacoes.length, 12);
     runtime.efeitos.push({ aura: 1, t: 1.2 });
     runtime.tremor = faixa >= 5 ? 0.65 : 0;
@@ -70,7 +80,7 @@ export function medirEnergia() {
         ? `DESPERTAR · Rank ${RK[faixa]}`
         : `Avaliação concluída · Rank ${RK[faixa]}`,
     );
-    avisar("pessoal", `Energia medida · ${energia} unidades`);
+    avisar("pessoal", `Mana medida · ${energia}`);
     menu();
   }, 800);
 }

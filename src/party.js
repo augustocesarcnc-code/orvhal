@@ -155,7 +155,10 @@ function convidar(n) {
 }
 
 function grupo(dt) {
-  aliados.forEach((a, i) => {
+  const vestigio = runtime.vestigio;
+  if (vestigio && (vestigio.duracao -= dt) <= 0) runtime.vestigio = null;
+  const grupoAtivo = runtime.vestigio ? [...aliados, runtime.vestigio] : aliados;
+  grupoAtivo.forEach((a, i) => {
     if (a.funcao) {
       a.assist = Math.max(0, (a.assist ?? 0) - dt);
       if (a.assist === 0) {
@@ -212,7 +215,8 @@ function grupo(dt) {
       if (alvoA && a.cd <= 0) {
         a.cd = 1;
         a.golpe = 0.42;
-        const dano = ataque() * (runtime.viagem?.formacao === "raid" ? 0.22 : 0.35);
+        const dano = ataque() * (a.vestigio ? .23 + s.sistema.vestigioGrau * .05 :
+          runtime.viagem?.formacao === "raid" ? 0.22 : 0.35);
         if (a.funcao === "Arqueiro" || a.funcao === "Mago")
           runtime.efeitos.push({
             linha: [a.x, a.y - 12, alvoA.x, alvoA.y - 12],

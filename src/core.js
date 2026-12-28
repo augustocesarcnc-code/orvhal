@@ -1,3 +1,4 @@
+import { entrar } from "./dungeons.js";
 import { recuperarViagem } from "./primordiais.js";
 import { prepararArteCombate } from "./combat-art.js";
 import { perderOcorrencia, atualizarDiariaSistema } from "./system-missions.js";
@@ -54,6 +55,7 @@ async function iniciar() {
   prepararArteCombate();
   novo();
   recuperarViagem();
+  if (s.fendaRubra) await entrar(2, "vermelha");
   sincronizarCampanha();
   perderOcorrencia();
   atualizarDiariaSistema();

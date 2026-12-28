@@ -290,3 +290,43 @@
     width: calc(var(--slot-hud) * 3.15);
   }
 }
+
+/* Câmara de medição da Associação. */
+.cristal-avaliacao {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 94px;
+  margin-bottom: .75rem;
+  overflow: hidden;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 86%, #3d68965e, transparent 62%), #0b1324;
+}
+.cristal-avaliacao::before {
+  content: "";
+  position: absolute;
+  bottom: 12px;
+  width: 114px;
+  height: 27px;
+  border: 2px solid #6a84c2;
+  border-radius: 50%;
+  background: #101d35;
+  box-shadow: 0 5px #060d1b;
+}
+.cristal-avaliacao i {
+  width: 32px;
+  height: 53px;
+  z-index: 1;
+  margin-bottom: 12px;
+  background: linear-gradient(115deg, #e1f8ff, #86a9ff 47%, #6645ad 49%, #252a5e);
+  clip-path: polygon(51% 0, 95% 31%, 78% 75%, 48% 100%, 11% 64%, 0 30%);
+}
+.cristal-avaliacao[data-ativo="true"] { animation: leitura-mana .8s ease-out both; }
+.cristal-avaliacao[data-ativo="true"] i { animation: pulsar-mana .8s ease-out both; }
+@keyframes leitura-mana {
+  45% { box-shadow: inset 0 0 35px #78b1ffb0; background-color: #253c65; }
+}
+@keyframes pulsar-mana {
+  50% { transform: translateY(-13px) scale(1.14); filter: brightness(1.8); }
+}
+.icone-material { width: 30px; height: 30px; vertical-align: middle; margin-inline-end: 5px; image-rendering: pixelated; }

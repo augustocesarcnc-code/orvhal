@@ -802,7 +802,7 @@ test("Associação física conecta licença, avaliação, contratos, inteligênc
     await page.keyboard.press("e");
   };
   const fechar = () => page.keyboard.press("Escape");
-  await caminhar(238, 319);
+  await caminhar(355, 304);
   await usar("Entrar na Associação");
   await page.getByText("Associação dos Caçadores", { exact: true }).waitFor();
   await page.screenshot({ path: "artifacts/associacao-interior.png" });
@@ -2407,4 +2407,141 @@ test("HUD ocupa a janela, mantém a geometria da câmera e salva preferências",
   assert.equal(cfg.chatMinimizado, true);
   assert.equal(await page.locator("#orvhal").getAttribute("data-tamanho-hud"), "compacto");
   assert.equal(await page.locator("#chat .msgs").isHidden(), true);
+});
+
+test("Fenda Vermelha retoma após recarga e entrega a runa e os troféus em +0 uma vez", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      versao: 2, nome: "Lira", criado: 1, classe: "mago", lv: 20, rankOficial: 2,
+      cristaisMana: 50, materiais: { retorno: 2 },
+      sistema: { manifesto: true, capitulo: 3, sigilos: 30 },
+    },
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "Entrar na Fenda Vermelha").click();
+  await botao(page, "Retirada selada").waitFor();
+  assert.equal(await botao(page, "Retirada selada").isDisabled(), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await botao(page, "Usar Pedra de Retorno").isDisabled(), true);
+  await page.reload();
+  await entrar(page);
+  await botao(page, "Retirada selada").waitFor();
+  const estado = await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { runtime } = await import("/src/runtime.js");
+    const { fim, concluirFenda, chamar } = await import("/src/dungeons.js");
+    const { atualizarChefes } = await import("/src/bosses.js");
+    const { aprenderEgide, usarEgide } = await import("/src/reliquias.js");
+    concluirFenda();
+    fim("Tentativa de fuga");
+    const travada = runtime.ativo && s.fendaRubra;
+    runtime.onda = 3;
+    chamar();
+    const chefe = runtime.ms[0];
+    chefe.nasce = 0;
+    chefe.vida = chefe.max * .48;
+    atualizarChefes(.1);
+    chefe.vida = 0;
+    runtime.ms = [chefe];
+    window.avancarFrames(2);
+    runtime.saidaCripta = true;
+    const sortear = Math.random;
+    try {
+      Math.random = () => 0;
+      concluirFenda();
+      concluirFenda();
+    } finally {
+      Math.random = sortear;
+    }
+    const prêmio = [s.cristaisMana, s.materiais.runa, s.materiais.retorno, s.rotasRubras];
+    const troféus = s.bag.filter(item => ["vinco-rubro", "elmo-cicatriz", "peito-cicatriz"].includes(item.modelo))
+      .map(item => [item.modelo, item.up]);
+    const { folhaArsenal } = await import("/src/arsenal-art.js");
+    for (const [modelo] of troféus) folhaArsenal("@" + modelo, "walk");
+    const aprendeu = aprenderEgide();
+    runtime.ativo = true;
+    const egide = usarEgide() && !usarEgide() && runtime.barreira >= 2.8;
+    return { travada, fase: chefe.faseRubra, prêmio, troféus, aprendeu, egide, selada: s.fendaRubra };
+  });
+  assert.deepEqual(estado, {
+    travada: true, fase: true, prêmio: [180, 1, 2, 1], aprendeu: true, egide: true, selada: false,
+    troféus: [["vinco-rubro", 0], ["elmo-cicatriz", 0], ["peito-cicatriz", 0]],
+  });
+});
+
+test("Maelis ocupa o ponto de Élia e Auren registra um único Segundo Despertar", async (t) => {
+  const page = await abrir(t, {
+    save: {
+      versao: 2, nome: "Íria", criado: 1, classe: "guerreiro", lv: 21,
+      rankOficial: 2, cristaisMana: 30, rotasRubras: 1,
+      sistema: { manifesto: true, capitulo: 4 },
+    },
+  });
+  const posição = await page.evaluate(async () => {
+    const { NPCS } = await import("/src/npcs.js");
+    const { runtime } = await import("/src/runtime.js");
+    const maelis = NPCS.find(n => n.n === "Maelis");
+    Object.assign(runtime.h, { x: maelis.x, y: maelis.y + 18 });
+    return [maelis.x, maelis.y, NPCS.some(n => n.n === "Élia")];
+  });
+  assert.deepEqual(posição, [350, 282, false]);
+  await botao(page, "E · Entrar na Associação").click();
+  await page.waitForFunction(async () => (await import("/src/runtime.js")).runtime.local === "associacao");
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    Object.assign(runtime.h, { x: 600, y: 336 });
+  });
+  await botao(page, "E · Avaliação de energia").click();
+  await botao(page, "Medir energia").click();
+  await page.getByText(/Segundo Despertar confirmado/).waitFor();
+  const primeira = await ficha(page);
+  assert.ok(primeira.segundoDespertar);
+  await botao(page, "Medir energia").click();
+  await botao(page, "Medir energia").waitFor();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("orvhal-cripta")).avaliacoes.length === 2);
+  const segunda = await ficha(page);
+  assert.equal(segunda.segundoDespertar, primeira.segundoDespertar);
+  assert.equal(segunda.avaliacoes[0].energia, primeira.avaliacoes[0].energia);
+  assert.equal(segunda.rankOficial, 2);
+});
+
+test("A prova de evolução e a compensação reutilizam o saldo e o portal do Sistema", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      versao: 2, nome: "Íria", criado: 1, classe: "guardiao", lv: 20, rankOficial: 2,
+      cristaisMana: 20, segundoDespertar: 1000, rotasRubras: 1,
+      sistema: { manifesto: true, capitulo: 4, sigilos: 30 },
+    },
+  });
+  const prova = await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { runtime } = await import("/src/runtime.js");
+    const { iniciarProva, resolverProva } = await import("/src/system-trials.js");
+    const { desenvolverVestigio, invocarVestigio } = await import("/src/reliquias.js");
+    const { defesa } = await import("/src/player.js");
+    const { fim } = await import("/src/dungeons.js");
+    const base = defesa();
+    const entrou = await iniciarProva("evolucao");
+    const vínculo = desenvolverVestigio() && invocarVestigio() && !invocarVestigio();
+    resolverProva(true);
+    const ganho = defesa() - base;
+    fim("Prova encerrada");
+    const repetiu = await iniciarProva("evolucao");
+    s.sistema.chaves.vigilia = 1;
+    s.sistema.ecos = 20;
+    const vigilia = await iniciarProva("vigilia");
+    fim("Vigília encerrada");
+    const registrada = s.sistema.penalidade;
+    const entrouCamara = await iniciarProva("penalidade");
+    resolverProva(true);
+    fim("Câmara encerrada");
+    return { entrou, vínculo, ganho, repetiu, vigilia, registrada, entrouCamara,
+      penalidade: s.sistema.penalidade, créditos: s.sistema.sigilos };
+  });
+  assert.deepEqual(prova, {
+    entrou: true, vínculo: true, ganho: 4, repetiu: false, vigilia: true,
+    registrada: true, entrouCamara: true, penalidade: false, créditos: 20,
+  });
 });

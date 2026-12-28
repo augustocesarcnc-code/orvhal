@@ -115,6 +115,9 @@ const RANKS = [
 ];
 
 const TIPOS = {
+  evolucao: { cor: [57,132,203], acento: [199,237,254], w: 29, h: 72, motivo: "raiz", ritmo: .93 },
+  penalidade: { cor: [117,95,184], acento: [182,178,237], w: 26, h: 70, motivo: "eclipse" },
+  vermelha: { cor: [202,42,68], acento: [255,156,147], w: 38, h: 70, motivo: "brasa", ritmo: -1.4, desvio: 18 },
   nharok: { cor: [70,169,115], acento: [185,246,175], horizonte: 13, motivo: "raiz", w: 37, h: 64 },
   vortharys: { cor: [238,97,41], acento: [255,222,165], horizonte: 14, motivo: "brasa", desvio: 17, w: 46, h: 73 },
   cidade: { motivo: "coroa", corona: true },

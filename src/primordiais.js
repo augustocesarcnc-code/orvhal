@@ -100,6 +100,11 @@ export function telaPresidente(pai) {
       : "“Valdrak tem os únicos navios capazes de atravessar as marés interrompidas. Leve minha convocação à Capitã Yara.”",
     pai,
   );
+  el("h3", "Ordem de contenção · A Cicatriz de Varkel", pai);
+  el("p", s.rotasRubras
+    ? `Relatórios rubros arquivados: ${s.rotasRubras}. Auren quer comparar sua assinatura com a do selo.`
+    : "Odran autoriza caçadores de Rank C a investigar a passagem selada. A retirada fica bloqueada durante o confronto.", pai);
+  bt("Consultar ordem rubra na Central", () => abrir("portal"), pai);
   for (const [id, ilha] of Object.entries(ILHAS)) {
     const emitida = registroMar().autorizacoes[id];
     el("h3", ilha.ordem, pai);

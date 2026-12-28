@@ -1,7 +1,7 @@
 import { objetivoMar, acaoMar } from "./primordiais.js";
 import { REFUGIOS, ILHAS, CAVERNAS } from "./primordiais-mapas.js";
 import { iconeCombate } from "./combat-art.js";
-import { PROVAS } from "./system-trials.js";
+import { PROVAS, provaDeOndas } from "./system-trials.js";
 import { acaoCripta, salasAtuais } from "./roteiro.js";
 import { acaoExpedicao, objetivoExpedicao } from "./expedicoes.js";
 import { abrir } from "./interface.js";
@@ -112,7 +112,7 @@ export function atualizarHUD() {
                 ? "Associação dos Caçadores"
                 : "Veyr");
   const detalhe = objetivoMar() ?? (
-    prova?.tipo === "vigilia" && !runtime.saidaCripta
+    provaDeOndas(prova?.tipo) && !runtime.saidaCripta
       ? prova.restante > 0
         ? `Sobreviva por ${Math.ceil(prova.restante)} s · ${runtime.ms.length} inimigos`
         : `Limpe a câmara · ${runtime.ms.length} inimigos`
@@ -128,13 +128,13 @@ export function atualizarHUD() {
                 ? runtime.saidaCripta
                   ? "Alcance o portal de saída"
                   : chefe
-                    ? TEMAS[fenda][1]
+                    ? chefe.nome ?? TEMAS[fenda][1]
                     : (salasAtuais()[
                         runtime.ms.length ? runtime.onda - 1 : runtime.onda
                       ]?.nome ?? "Recolha o saque")
                 : runtime.ativo
                   ? chefe
-                    ? TEMAS[fenda][1]
+                    ? chefe.nome ?? TEMAS[fenda][1]
                     : `Onda ${Math.min(runtime.onda, 3)} de 3`
                   : npc
                     ? `E · Falar com ${npc.n}`
@@ -149,7 +149,7 @@ export function atualizarHUD() {
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;
     objetivo.replaceChildren();
-    el("strong", local, objetivo);
+    el("strong", s.fendaRubra ? "Fenda Vermelha" : local, objetivo);
     if (detalhe !== "Centro dos caçadores" && !detalhe.startsWith("E ·"))
       el("span", detalhe.replace(/^Campanha · /, ""), objetivo);
     vidaChefe = chefe

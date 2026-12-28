@@ -1,19 +1,34 @@
+import { avisar } from "./sistema.js";
+import { pisoLivre } from "./ambientes.js";
 import { golpearPrimordial } from "./primordiais.js";
 import { runtime } from "./runtime.js";
 import { defesa } from "./player.js";
-import { fenda } from "./dungeons.js";
+import { fenda, criatura } from "./dungeons.js";
 
 export function atualizarChefes(dt) {
   for (const m of runtime.ms)
     if (m.chefe && m.vida > 0 && m.nasce <= 0) {
       if (m.primordial) { golpearPrimordial(m, dt); continue; }
+      if (m.rubro && !m.faseRubra && m.vida <= m.max * .5) {
+        m.faseRubra = true;
+        m.esc = 2.05;
+        avisar("mundo", "Varkel rompe a carapaça · fragmentos despertam.");
+        for (const dx of [-52, 52]) {
+          const x = m.x + dx, y = m.y + 24;
+          if (pisoLivre(x, y)) runtime.ms.push(criatura(x, y, 65, 11, false, ["orc", "#ac5260"]));
+        }
+      }
       m.esp = (m.esp ?? 4) - dt;
       if (m.esp <= 0) {
-        m.esp = 5;
+        m.esp = m.faseRubra ? 3.1 : 5;
         const p = fenda % 3,
           A = (x, y, r) => ({ x, y, r, t: 1.1 });
         m.areas =
-          p === 0
+          m.faseRubra
+            ? [A(m.x, m.y, 80), A(runtime.h.x, runtime.h.y, 48)]
+            : m.rubro
+              ? [A(runtime.h.x, runtime.h.y, 58)]
+              : p === 0
             ? [A(runtime.h.x, runtime.h.y, 52)]
             : p === 1
               ? [

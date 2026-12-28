@@ -24,6 +24,7 @@ const TAREFAS = [
   ["Contenção", "Mago", 2, "restrita"],
   ["Coleta de inteligência", "Mago", 1, "inteligencia"],
   ["Investigação de portais", "Arqueiro", 2, "inteligencia"],
+  ["Mineração de veios", "Tanque", 1, null],
 ];
 let regiao = 0;
 let tarefa = 0;
@@ -55,6 +56,10 @@ function botoesOperacao(pai, reg, tipo) {
     `${nome} · Rank ${RK[nivel]} · ${x[1]} min · ${probabilidade}% de chance · até ${x[2]} Cristais de Mana e ${x[3]} XP`,
     pai,
   );
+  if (nome === "Mineração de veios")
+    el("p", "A equipe recupera núcleos de mana e Pedras de Essência. Um tanque reduz o risco do trabalho.", pai);
+  if (nome === "Coleta de materiais")
+    el("p", "A equipe recolhe fragmentos para a forja. Um arqueiro melhora o reconhecimento.", pai);
   if (credencial && !temLicenca(credencial))
     el("p", "Credencial necessária: " + credencial, pai);
   const autorizado = () =>
@@ -135,7 +140,14 @@ export function telaOperacoes(pai, legado) {
           dia().exp++;
           s.operacoesConcluidas = (s.operacoesConcluidas ?? 0) + 1;
           s.meritoAssociacao = (s.meritoAssociacao ?? 0) + Math.ceil(5 * fator);
-          alterarMaterial(i >= 2 ? "mana" : "fragmento", 1);
+          const materiais = plano.nome === "Mineração de veios"
+            ? { mana: Math.ceil(3 * fator), essencia: Math.floor(2 * fator) }
+            : plano.nome === "Coleta de materiais"
+              ? { fragmento: Math.ceil(4 * fator) }
+              : { [i >= 2 ? "mana" : "fragmento"]: 1 };
+          for (const [chave, total] of Object.entries(materiais)) alterarMaterial(chave, total);
+          if (plano.nome === "Mineração de veios" || plano.nome === "Coleta de materiais")
+            avisar("mundo", `Carga técnica registrada · ${Object.values(materiais).reduce((a,b) => a+b,0)} materiais.`);
         }
         if (fator === 1 && i >= 2) ganhar("luvas", i >= 4 ? 2 : 1);
         (s.relatorios ??= []).unshift({

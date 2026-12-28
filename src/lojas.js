@@ -6,7 +6,7 @@ import { el, bt } from "./dom.js";
 import { menu, feito } from "./interface.js";
 import { icone, usa } from "./equipment.js";
 import { ganhar, nome, raridade, val } from "./items.js";
-import { MATERIAIS, alterarMaterial } from "./materiais.js";
+import { MATERIAIS, alterarMaterial, quantidade, iconeMaterial } from "./materiais.js";
 
 const CATEGORIAS = [
   { id: "armas", titulo: "Armeiro", slots: ["arma", "escudo"] },
@@ -78,6 +78,7 @@ const PRODUTOS = [
     estoque: 12,
     nivel: 1,
   },
+  { id: "retorno", cat: "alquimia", titulo: MATERIAIS.retorno, preco: 55, estoque: 3, nivel: 6 },
   ...[
     "fragmento",
     "mana",
@@ -136,6 +137,7 @@ function negociar() {
 
 function imagem(p, pai) {
   if (p.slot) pai.append(icone(p));
+  else if (p.id === "pocao" || Object.hasOwn(MATERIAIS, p.id)) pai.append(iconeMaterial(p.id));
   else {
     const i = el(
       "span",
@@ -186,6 +188,17 @@ export function telaLoja(d) {
     filtros,
   );
   el("strong", s.cristaisMana + " Cristais de Mana", filtros);
+  if (categoria === "venda" && !runtime.ativo) {
+    const recompra = el("div", "", d);
+    recompra.className = "filtros";
+    for (const [chave, preco] of [["fragmento", 4], ["mana", 10], ["essencia", 22]]) {
+      bt(`Vender 1 ${MATERIAIS[chave]} · ${preco} Cristais`, () => {
+        if (!alterarMaterial(chave, -1)) return;
+        s.cristaisMana += preco;
+        feito();
+      }, recompra, quantidade(chave) === 0);
+    }
+  }
   const corpo = el("div", "", d);
   corpo.className = "balcao";
   const grade = el("div", "", corpo);
@@ -275,7 +288,9 @@ export function telaLoja(d) {
     } else
       el(
         "p",
-        item.id === "pocao"
+        item.id === "retorno"
+          ? "Permite retornar a Veyr de uma Fenda comum pelo menu Esc. O selo rubro bloqueia o uso."
+          : item.id === "pocao"
           ? "Restaura até 60 de vida numa incursão."
           : "Insumo utilizado na Forja de Veyr.",
         ficha,

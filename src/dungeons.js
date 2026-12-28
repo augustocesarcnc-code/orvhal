@@ -1,3 +1,5 @@
+import { ganharExclusivo, nome } from "./items.js";
+import { quantidade } from "./materiais.js";
 import { encerrarMar } from "./primordiais.js";
 import { perderOcorrencia } from "./system-missions.js";
 import { recolherSaqueFinal } from "./economy.js";
@@ -10,7 +12,7 @@ import { CAMPOS } from "./territorios.js";
 import { ativarAmbiente, prepararBau } from "./ambientes.js";
 import { transicaoPortal } from "./portais.js";
 import { salasAtuais } from "./roteiro.js";
-import { checarRank } from "./progression.js";
+import { checarRank, ganharXP } from "./progression.js";
 import { dia } from "./quests.js";
 import { s, salvar } from "./save.js";
 import { vidaMax, novo } from "./player.js";
@@ -58,13 +60,16 @@ function chamar() {
       : chefe
         ? 220
         : 180 + Math.random() * 130;
-    return criatura(
-      x,
-      y,
-      (chefe ? 300 : 26) * escala,
+    const rubra = s.fendaRubra;
+    const monstro = criatura(
+      x, y,
+      (chefe ? rubra ? 340 : 300 : 26) * escala,
       (chefe ? 16 : 5) * escala,
       chefe,
+      rubra ? chefe ? ["minotaur", "#ab5064"] : ["orc", "#914655"] : null,
     );
+    if (rubra && chefe) Object.assign(monstro, { nome: "Varkel, Rei da Cicatriz", rubro: true });
+    return monstro;
   });
 }
 
@@ -86,7 +91,9 @@ const RK = ["E", "D", "C", "B", "A", "S", "SS", "SSS", "X", "Z"],
 let fenda = 0;
 
 async function entrar(r, tipo = "comum") {
-  if (runtime.carregando) return false;
+  if (runtime.carregando || (s.fendaRubra && (tipo !== "vermelha" || runtime.ativo)) ||
+      (tipo === "vermelha" && (r !== 2 || runtime.ativo || (!s.fendaRubra && s.rankOficial < 2))))
+    return false;
   runtime.carregando = true;
   try {
     await Promise.all([
@@ -136,12 +143,22 @@ async function entrar(r, tipo = "comum") {
   });
   chat("sis", "Sistema", `Você entrou: ${TEMAS[r][0]} ${RK[r]}.`);
   runtime.portalAtual = { rank: r, tipo };
+  if (tipo === "vermelha") {
+    s.fendaRubra = true;
+    avisar("mundo", "Fenda Vermelha selada · derrote Varkel e alcance a saída.");
+    salvar();
+  }
   transicaoPortal(true, r, tipo);
   menu();
   return true;
 }
 
-function fim(t, destino = "cidade") {
+function fim(t, destino = "cidade", desfecho = "") {
+  if (s.fendaRubra && !["derrota", "conclusao"].includes(desfecho)) {
+    avisar("mundo", "O selo rubro bloqueia a retirada.");
+    return false;
+  }
+  s.fendaRubra = false;
   if (runtime.viagem) return encerrarMar("abandono");
   const portal = runtime.portalAtual;
   perderOcorrencia();
@@ -172,7 +189,21 @@ function fim(t, destino = "cidade") {
 }
 
 export function concluirFenda() {
-  if (runtime.carregando) return;
+  if (!runtime.ativo || runtime.carregando ||
+      (s.fendaRubra && (!runtime.guardiaoDerrotado || !runtime.saidaCripta || runtime.ms.length)))
+    return;
+  if (s.fendaRubra) {
+    s.rotasRubras++;
+    s.cristaisMana += 130;
+    alterarMaterial("runa", 1);
+    alterarMaterial("essencia", 2);
+    ganharXP(175);
+    const raros = ["vinco-rubro", "elmo-cicatriz", "peito-cicatriz"]
+      .map(modelo => ganharExclusivo(modelo)).filter(Boolean);
+    avisar("mundo", raros.length
+      ? `Selo rompido · ${raros.map(item => nome(item) + " +0").join(", ")}`
+      : "Selo rompido · 130 Cristais, duas Essências e uma Pedra Rúnica.");
+  }
   recolherSaqueFinal();
   if (runtime.provaAtiva) return atravessarProva();
   observarRetorno();
@@ -191,7 +222,19 @@ export function concluirFenda() {
     avisar("mundo", "Mandato de guilda concluído · Selo do Reino Perdido");
   }
   finalizarIncursao(true);
-  fim("Fenda fechada! O que caiu está no inventário.");
+  fim("Fenda fechada! O que caiu está no inventário.", "cidade", "conclusao");
+}
+
+export function podeUsarRetorno() {
+  return runtime.ativo && runtime.criptaNova && !s.fendaRubra && !runtime.carregando &&
+    !runtime.provaAtiva && !runtime.incursaoAtiva && quantidade("retorno") > 0;
+}
+
+export function usarPedraRetorno() {
+  if (!podeUsarRetorno()) return false;
+  alterarMaterial("retorno", -1);
+  fim("Pedra de Retorno consumida · Veyr alcançada.");
+  return true;
 }
 
 function pocao() {

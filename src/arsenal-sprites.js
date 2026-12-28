@@ -109,7 +109,7 @@ export function vestirColecao(x, slot, d, direcao, balanço = 0) {
   x.save();
   if (direcao === 1) x.scale(-1, 1);
   if (slot === "elmo") {
-    const contornoElmo = elmos[corte[0]].map(([a, b]) => [a * (perfil ? 0.88 : 1), b]);
+    const contornoElmo = elmos[corte[0]].map(([a, b]) => [Math.max(-11, Math.min(11, a)) * (perfil ? 0.9 : 1), Math.max(-14,b)]);
     const capuz = ["arqueiro", "mago", "clerigo"].includes(classe) || classe === "assassino" && [2,3].includes(corte[0]);
     const aberto = capuz && !costas;
     const abertura = perfil ? [[1,-2],[8,-4],[13,-1],[13,6],[7,8],[2,6]]
@@ -182,6 +182,9 @@ export function vestirColecao(x, slot, d, direcao, balanço = 0) {
       if (classe === "arqueiro" && !perfil && lado === (costas ? 1 : -1) && t < 3) continue;
       x.save();
       x.scale(lado * (tecidoLeve ? 0.82 : 1), 1);
+      x.translate(7, -4);
+      x.scale(.58, .67);
+      x.translate(-7, 4);
       placa(x, ombreiras[corte[1]], metal);
       const ponta = ombreiras[corte[1]].reduce((p, atual) => atual[0] > p[0] ? atual : p);
       linha(x, [[8,-6],[12,-6],[ponta[0]-2,ponta[1]+1]], luz);
@@ -193,7 +196,12 @@ export function vestirColecao(x, slot, d, direcao, balanço = 0) {
   x.restore();
 }
 
+export const proporcaoForja = (d) =>
+  d.tipo === "arco" ? [.85, .77] : d.tipo === "adaga" ? [.84, .89] : [.72, .82];
+
 export function forjarArma(x, d, puxada = 0) {
+  x.save();
+  x.scale(...proporcaoForja(d));
   const [sombra, meio, face, luz, ornamento, tecido] = d.metal;
   const topo = Math.min(...d.pontos.map(([, b]) => b));
   const arco = d.tipo === "arco";
@@ -247,6 +255,7 @@ export function forjarArma(x, d, puxada = 0) {
     pixel(x, -2, fundo - 4, 4, 2, meio);
     pixel(x, -2, fundo - 3, 3, 1, luz);
   }
+  x.restore();
 }
 
 const recortes = new Map();

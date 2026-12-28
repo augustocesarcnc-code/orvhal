@@ -192,7 +192,7 @@ function desenhar(t) {
           ),
           runtime.h,
         ]
-      : [...runtime.ms, ...(runtime.treino ? [] : companhia), runtime.h];
+      : [...runtime.ms, ...(runtime.treino ? [] : companhia), ...(runtime.vestigio ? [runtime.vestigio] : []), runtime.h];
   if (s.cfg.part)
     for (const e of runtime.efeitos) {
       if (!e.fantasma) continue;
@@ -218,7 +218,9 @@ function desenhar(t) {
         pintarAura(o, o === runtime.h ? meuRank() : o.rank, t);
       boneco(
         o,
-        o === runtime.h ? heroi : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
+        o === runtime.h ? heroi : o.vestigio
+          ? ["corpo|#8768bb", "calca", "peito3", "minotaur|#ba8fff"]
+          : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
         o === runtime.h
           ? null
           : (o.utensilio ?? (o.aliado ? perfilNpc(o.n)?.utensilio : null)),

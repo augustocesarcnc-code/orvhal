@@ -1,5 +1,20 @@
 import { COLECOES, PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 export const PECAS = {
+  "vinco-rubro": {
+    nome: "Vinco de Varkel", slot: "arma", tipo: "lança", desenho: "vinco-rubro",
+    t: 2, chance: .08, origem: "Fenda Vermelha · Varkel, Rei da Cicatriz",
+    historia: "O fio cor de brasa segue as estrias da cicatriz que mantinha a Fenda selada.",
+  },
+  "elmo-cicatriz": {
+    nome: "Elmo da Cicatriz", slot: "elmo", desenho: "elmo-cicatriz",
+    conjunto: "cicatriz", t: 2, chance: .045, origem: "Fenda Vermelha · Varkel, Rei da Cicatriz",
+    historia: "Lâminas de aço escurecido protegem as faces sob uma viseira rebitada.",
+  },
+  "peito-cicatriz": {
+    nome: "Couraça da Cicatriz", slot: "peito", desenho: "peito-cicatriz",
+    conjunto: "cicatriz", t: 2, chance: .055, origem: "Fenda Vermelha · Varkel, Rei da Cicatriz",
+    historia: "Sobreposições de aço temperado distribuem o golpe entre as costelas.",
+  },
   estandarte: {
     nome: "Fio do Estandarte",
     slot: "arma",
@@ -181,6 +196,7 @@ Object.assign(PECAS, {
 });
 
 export const CONJUNTOS = {
+  cicatriz: { nome: "Cicatriz de Varkel", ataque: 2, defesa: 3 },
   guerreiro: {
     nome: "Estandarte Partido",
     tom: ["#38505f", "#a6c9d5", "#daaf68"],

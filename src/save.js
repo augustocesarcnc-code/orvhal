@@ -58,7 +58,7 @@ export function migrar(dados) {
     guilda: Object.hasOwn(GUILDAS, fonte.guilda) ? fonte.guilda : null,
     doado: contadores(fonte.doado, Object.keys(GUILDAS)),
     gemas: contadores(fonte.gemas, Object.keys(GEMAS)),
-    materiais: contadores(fonte.materiais, ["fragmento", "mana", "essencia"]),
+    materiais: contadores(fonte.materiais, ["fragmento", "mana", "essencia", "retorno", "runa"]),
     comercio:
       typeof fonte.comercio?.dia === "string"
         ? { dia: fonte.comercio.dia, itens: registro(fonte.comercio.itens) }
@@ -185,6 +185,11 @@ export function migrar(dados) {
       !["Concluída", "Parcial", "Retirada"].includes(s.exp.plano.resultado))
   )
     s.exp = null;
+  s.fendaRubra = fonte.fendaRubra === true;
+  s.rotasRubras = inteiro(fonte.rotasRubras);
+  s.segundoDespertar = typeof fonte.segundoDespertar === "number" &&
+    Number.isSafeInteger(fonte.segundoDespertar) && fonte.segundoDespertar > 0
+    ? fonte.segundoDespertar : null;
   s.avaliacoes = Array.isArray(fonte.avaliacoes)
     ? fonte.avaliacoes
         .filter(

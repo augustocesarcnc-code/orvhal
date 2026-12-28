@@ -1,3 +1,4 @@
+import { temVestigio, invocarVestigio, usarEgide } from "./reliquias.js";
 import { telaBau } from "./vault.js";
 import { telaEmbarque, telaPresidente, telaRotas } from "./primordiais.js";
 import { REFUGIOS } from "./primordiais-mapas.js";
@@ -43,9 +44,11 @@ import { usa } from "./equipment.js";
 import { nomeComForja, val } from "./items.js";
 import { runtime } from "./runtime.js";
 import { mochila } from "./inventory.js";
-import { RK, TEMAS, entrar, fim, pocao } from "./dungeons.js";
+import { RK, TEMAS, entrar, fim, pocao, podeUsarRetorno, usarPedraRetorno } from "./dungeons.js";
 import {
   medirEnergia,
+  leituraDePoder,
+  elegivelSegundoDespertar,
   REQ,
   REQN,
   feitos,
@@ -323,6 +326,10 @@ function menu() {
       () => (k === "sair" ? fim("Você fugiu.") : abrir(k)),
       ["sair", "inv", "quests", "sistema", "portal", "config"].includes(k) ? acesso : extras,
     );
+    if (k === "sair" && s.fendaRubra) {
+      b.disabled = true;
+      MI[k][0] = "Retirada selada";
+    }
     b.title = MI[k][0];
     b.setAttribute("aria-label", MI[k][0]);
     b.innerHTML = svg(MI[k][1]);
@@ -439,6 +446,10 @@ function menu() {
       8,
       "Y",
     ).classList.add("intervalo-pulso");
+  if (runtime.ativo && s.sistema.egide)
+    slot(iconeCombate("escudo"), "Égide Rúnica", usarEgide, null, "K").title = "Égide Rúnica · 22 de mana · recarga de 15 s";
+  if (runtime.ativo && temVestigio())
+    slot(iconeCombate("pulso"), "Vestígio de Varkel", invocarVestigio, null, "L").title = "Vestígio de Varkel · 25 de mana · recarga de 36 s";
   const editar = bt("", () => abrir("editarBarra"), dock);
   editar.className = "acao editar-barra";
   editar.type = "button";
@@ -517,6 +528,7 @@ function menu() {
       abrir("menuJogo");
     }, d);
     bt("Tela cheia · F10", alternarTelaCheia, d);
+    if (runtime.ativo) bt("Usar Pedra de Retorno", usarPedraRetorno, d, !podeUsarRetorno());
   }
   if (runtime.aba === "config") config(d);
   if (runtime.aba === "editarBarra") editarHabilidades(d);
@@ -555,6 +567,9 @@ function menu() {
     el("h3", "Treinamento de campo", d);
     const b = bt("E · Cripta", () => entrar(0), d);
     b.title = "Acesso individual à rota da Cripta para reconhecimento.";
+    el("h3", "Incursão selada", d);
+    el("p", "Rank C · a saída convencional e as Pedras de Retorno ficam bloqueadas. Derrote Varkel para abrir a passagem.", d);
+    bt("Entrar na Fenda Vermelha", () => void entrar(2, "vermelha"), d, meuRank() < 2);
   }
   p.scrollTop = y;
 }
@@ -734,6 +749,16 @@ function atualizarRecursosStatus() {
 
 function abaDespertar(d) {
   const r = meuRank();
+  const leituras = el("dl", "", d);
+  leituras.className = "status-valores";
+  for (const [rotulo, valor] of [
+    ["Nível", s.lv], ["Reserva de mana", energiaMax()],
+    ["Poder de combate", leituraDePoder()], ["Rank oficial", RK[r]],
+  ]) {
+    const cartao = el("div", "", leituras);
+    el("dt", rotulo, cartao);
+    el("dd", String(valor), cartao);
+  }
   const faixa = el("div", "", d);
   faixa.className = "rank-faixa";
   for (let i = 0; i <= 6; i++) {
@@ -754,6 +779,11 @@ function abaDespertar(d) {
     proximo,
   );
   if (runtime.aba === "avaliacao") {
+    const instrumento = el("div", "", proximo);
+    instrumento.className = "cristal-avaliacao";
+    instrumento.dataset.ativo = String(runtime.medindoEnergia === true);
+    instrumento.setAttribute("aria-hidden", "true");
+    el("i", "", instrumento);
     bt(
       "Medir energia",
       () => {
@@ -765,7 +795,7 @@ function abaDespertar(d) {
       proximo,
       runtime.medindoEnergia,
     ).className = "primario";
-    if (runtime.medindoEnergia) el("p", "Medição em andamento…", proximo);
+    if (runtime.medindoEnergia) el("p", "Medição em andamento…", proximo).setAttribute("role", "status");
     const ultima = s.avaliacoes[0];
     if (ultima)
       el(
@@ -780,6 +810,10 @@ function abaDespertar(d) {
       proximo,
     );
   }
+  if (s.segundoDespertar)
+    el("p", "Segundo Despertar confirmado · +12 de mana permanente.", proximo);
+  else if (elegivelSegundoDespertar())
+    el("p", "A cicatriz de Varkel emite uma segunda assinatura. Auren precisa medi-la.", proximo);
   if (r === 6) return;
   feitos(r + 1).forEach((v, j) => {
     const q = REQ[r + 1][j];

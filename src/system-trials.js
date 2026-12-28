@@ -13,7 +13,14 @@ export const PROVAS = {
   dupla: { nome: "Fenda dupla · Duas Margens", minutos: 12, penalidade: 0 },
   vigilia: { nome: "Sobrevivência · A Vigília", minutos: 3, penalidade: 2 },
   classe: { nome: "Prova de mudança de classe", minutos: 8, penalidade: 2 },
+  penalidade: { nome: "Câmara de Compensação", minutos: 3, penalidade: 0 },
+  evolucao: { nome: "Provação do Pulso Duplo", minutos: 4, penalidade: 2 },
 };
+
+export const podeEvoluirClasse = () => Boolean(s.segundoDespertar && s.classe &&
+  !s.sistema.evolucoes.includes(s.classe) && s.sistema.sigilos >= 4);
+
+export const provaDeOndas = (tipo) => ["vigilia", "penalidade", "evolucao"].includes(tipo);
 
 export function resolverProva(sucesso) {
   const sistema = s.sistema;
@@ -37,6 +44,12 @@ export function resolverProva(sucesso) {
         `Mudança de classe concluída · ${CLASSES[alvo][0]}.`,
         { nivel: "cinema" },
       );
+    } else if (tipo === "evolucao") {
+      if (!sistema.evolucoes.includes(alvo)) sistema.evolucoes.push(alvo);
+      notificar("classe", `Especialização confirmada · ${CLASSES[alvo][0]}.`, { nivel: "cinema" });
+    } else if (tipo === "penalidade") {
+      sistema.penalidade = false;
+      notificar("concluida", "A Câmara de Compensação liberou sua assinatura.");
     } else {
       premiarProva(tipo);
       const exclusivo =
@@ -50,6 +63,7 @@ export function resolverProva(sucesso) {
   } else {
     const penalidade = Math.min(sistema.sigilos, PROVAS[tipo].penalidade);
     sistema.sigilos -= penalidade;
+    if (["vigilia", "classe", "evolucao"].includes(tipo)) sistema.penalidade = true;
     // An interrupted campaign run refunds the story key until the chapter is complete.
     if (tipo === "dupla" && sistema.capitulo === 3)
       sistema.chaves.dupla = Math.min(99, sistema.chaves.dupla + 1);
@@ -82,11 +96,17 @@ export async function iniciarProva(tipo, alvo = "") {
       s.lv < 6
     )
       return false;
+  } else if (tipo === "evolucao") {
+    if (!podeEvoluirClasse()) return false;
+    alvo = s.classe;
+  } else if (tipo === "penalidade") {
+    if (!sistema.penalidade) return false;
   } else if (!sistema.chaves[tipo]) return false;
   if (tipo === "vigilia" && sistema.ecos < 15) return false;
 
   if (!(await entrar(0, tipo))) return false;
-  if (tipo !== "classe") sistema.chaves[tipo]--;
+  if (tipo === "vigilia" || tipo === "dupla") sistema.chaves[tipo]--;
+  if (tipo === "evolucao") sistema.sigilos -= 4;
   sistema.prova = {
     tipo,
     alvo,
@@ -96,11 +116,11 @@ export async function iniciarProva(tipo, alvo = "") {
     tipo,
     etapa: 1,
     aliados: aliados.splice(0),
-    restante: 45,
+    restante: tipo === "penalidade" ? 32 : tipo === "evolucao" ? 48 : 45,
     reforco: 0,
     trocando: false,
   };
-  if (tipo === "vigilia") {
+  if (provaDeOndas(tipo)) {
     runtime.h.x = 600;
     runtime.h.y = 648;
   }
@@ -146,19 +166,21 @@ export function passoProva(dt) {
     fim("O prazo da prova terminou.");
     return;
   }
-  if (prova.tipo !== "vigilia" || runtime.saidaCripta) return;
+  if (!provaDeOndas(prova.tipo) || runtime.saidaCripta) return;
   prova.restante = Math.max(0, prova.restante - dt);
   prova.reforco -= dt;
   if (prova.restante > 0 && prova.reforco <= 0) {
-    prova.reforco = 9;
+    const evolução = prova.tipo === "evolucao";
+    prova.reforco = evolução ? 7 : 9;
     for (const [i, x] of [548, 599, 651].entries())
       runtime.ms.push(
         criatura(
           x,
           579 + i * 6,
-          22 + 3 * Math.floor((45 - prova.restante) / 9),
-          6,
+          (evolução ? 68 : 22) + 3 * Math.floor(((evolução ? 48 : prova.tipo === "penalidade" ? 32 : 45) - prova.restante) / 9),
+          evolução ? 14 : 6,
           false,
+          evolução ? ["caveira", "esq"] : null,
         ),
       );
   }

@@ -18,10 +18,13 @@ const cls = (k) => s.classe === k,
 export const perfilClasse = (classe = s.classe) =>
   PERFIS_CLASSE[classe] ?? PERFIL_BASE;
 
+const especializado = (classe) =>
+  cls(classe) && s.sistema.evolucoes.includes(classe);
+
 export function energiaMax() {
   const arma = usa("arma");
   const foco = arma?.armaTipo === "cajado" ? 6 + 4 * arma.t : 0;
-  return perfilClasse().reserva + s.energia * 4 + foco;
+  return perfilClasse().reserva + s.energia * 4 + foco + (s.segundoDespertar ? 12 : 0) + (especializado("mago") || especializado("clerigo") ? 8 : 0);
 }
 
 export const regeneracaoEnergia = () =>
@@ -34,7 +37,7 @@ export const bonusCura = () =>
 export const bonusArco = () =>
   cls("arqueiro") ? Math.min(0.3, s.agil * 0.012) : 0;
 export const chanceCritica = () =>
-  (cls("assassino") ? 0.25 : 0) + (poder(1) ? 0.15 : 0);
+  (cls("assassino") ? 0.25 : 0) + (poder(1) ? 0.15 : 0) + (especializado("assassino") ? 0.03 : 0);
 export const fatorCadencia = (tipo) =>
   1 +
   Math.min(
@@ -72,6 +75,7 @@ const vidaMax = () =>
     Math.round(
       (1 + joias("rubi") * 0.04) *
         (perfilClasse().ataque +
+          (especializado("guerreiro") || especializado("arqueiro") ? 3 : 0) +
           bonusTitulo("ataque") +
           bonusConjunto("ataque") +
           2 * Math.min(3, imbuicoes("brasa")) +
@@ -82,6 +86,7 @@ const vidaMax = () =>
         perfilClasse().multiplicadorAtaque,
     ),
   defesa0 = () =>
+    (especializado("guardiao") ? 4 : 0) +
     bonusTitulo("defesa") +
     bonusConjunto("defesa") +
     2 * Math.min(3, imbuicoes("guarda")) +
@@ -104,6 +109,7 @@ const vidaMax = () =>
     );
 
 const novo = () => {
+  runtime.vestigio = null;
   runtime.h = {
     usou: 0,
     x: 600,

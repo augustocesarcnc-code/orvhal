@@ -48,3 +48,24 @@ Aplicação em Orvhal:
 - O primeiro veio de mana fica no Bosque Sombrio e usa o marcador persistente da exploração. A coleta única dá 9 Cristais de Mana e dois núcleos para a forja. Equipamentos conquistados continuam em +0.
 - Maelis foi deslocada para a esquerda do letreiro. Em áreas civis, nomes disputando o mesmo espaço buscam outra altura. Quando duas zonas de interação estão ao alcance, o personagem mais próximo assume o botão. A inspeção da malha confirmou piso e aproximação para 40 NPCs em Veyr, Associação, Presidência, Kaelthor, Aetheris e Valdrak.
 - Portais ganham bordas curvadas, textura e filamentos de fluxo, refração do cenário, interior com profundidade e menos faíscas. As formas e as transições reutilizam as entradas, saídas e tipos do próprio jogo.
+
+## Entrega da Etapa 2
+
+| Área | Entrega jogável |
+| --- | --- |
+| Veyr e Associação | Maelis ocupa o ponto (350, 282) e encaminha o jogador à Associação. Élia permanece disponível como curandeira nas equipes. Auren realiza a medição no interior, com um prisma animado e leituras separadas de nível, reserva de mana, poder estimado de combate e rank oficial. |
+| Segundo Despertar | Auren reconhece a segunda assinatura em caçadores de rank C ou superior que manifestaram o Sistema e completaram a Fenda Vermelha. O despertar concede 12 pontos de mana máxima uma única vez. |
+| Odran e operações | A Presidência apresenta a rota de Varkel. No Comando de Operações, mineração favorece Tanques e dá Núcleos de Mana e Essências. A coleta favorece Arqueiros e dá fragmentos. O pagamento de Cristais, XP e materiais usa o relatório do despacho existente. |
+| Fenda Vermelha | A incursão de rank C sela as saídas convencionais e impede a Pedra de Retorno. A recarga restaura o desafio desde o início. Derrotar Varkel e atravessar a saída rompe o selo. Na segunda fase, Varkel invoca reforços e acelera seus ataques de área. A vitória paga 130 Cristais, 175 XP, duas Essências e uma Pedra Rúnica. |
+| Sistema | A Pedra Rúnica desbloqueia Égide Rúnica em K por 22 de mana. O Segundo Despertar habilita a Provação do Pulso Duplo e a evolução passiva da classe-base. O Vestígio de Varkel evolui até grau 3 com Créditos e pode lutar ao lado do caçador em L. A Câmara de Compensação permite cumprir uma sequência de sobrevivência após falhar em provas elegíveis. |
+| Arsenal | Os elmos e ombros das coleções LPC ficaram menores. Armas foram ajustadas por tipo e o rastro usa a ponta da arma ajustada. Varkel tem três troféus lendários em +0, a lança Vinco de Varkel (8%), o Elmo da Cicatriz (4,5%) e a Couraça da Cicatriz (5,5%). Elmo e couraça dão bônus de conjunto quando equipados juntos. O inventário registra as novas silhuetas e distingue pedras, cristais e materiais. |
+| Economia | A Associação vende Pedras de Retorno e o mercado compra fragmentos, núcleos e essências por Cristais de Mana. A Pedra de Retorno funciona nas Criptas convencionais. O baú aceita as duas novas pedras usando o empilhamento existente. |
+
+As animações dos portais da Fenda Vermelha, da Câmara de Compensação e do Pulso Duplo usam o motor orgânico da etapa anterior. O teste de navegador cobre o bloqueio de retirada, a recuperação após recarregar, a segunda fase de Varkel, o pagamento único, a aprendizagem da runa, a avaliação de Auren e as transações do Sistema. A arte mantém criaturas e personagens LPC nos cenários 2.5D semirrealistas, com avisos acima da barra de habilidades.
+
+## Próximos desdobramentos
+
+- Variar objetivos, chefes e condições de saída nas Fendas duplas, secretas e individuais, ampliando as rupturas que já existem. O ciclo completo de Varkel pode servir como referência para o ritmo e a legibilidade.
+- Ligar os contratos de mineração e coleta diretamente à exploração regional do jogador. As primeiras operações técnicas são despachos de equipes NPC, com pagamento no Comando de Operações.
+- Expandir as manifestações de missões diárias, emergenciais e secretas. As evoluções atuais são passivas de classe e a invocação atual é uma entidade, o Vestígio de Varkel.
+- Completar o redesenho manual dos equipamentos avulsos e das coleções fora da bancada de refino. Esta etapa aplicou correções de proporção no catálogo e introduziu três troféus desenhados para Varkel.

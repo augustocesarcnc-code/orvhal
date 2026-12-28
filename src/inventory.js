@@ -17,7 +17,7 @@ import { el, bt } from "./dom.js";
 import { runtime } from "./runtime.js";
 import { somInterface } from "./audio.js";
 import { tinta } from "./assets.js";
-import { MATERIAIS, quantidade } from "./materiais.js";
+import { MATERIAIS, quantidade, iconeMaterial } from "./materiais.js";
 
 let mostrarMateriais = false;
 function retrato(d) {
@@ -107,6 +107,7 @@ function mochila(d) {
     lista.className = "itens";
     for (const [k, n] of Object.entries(MATERIAIS)) {
       const card = el("article", "", lista);
+      card.append(iconeMaterial(k));
       el("strong", n, card);
       el("p", quantidade(k), card);
     }

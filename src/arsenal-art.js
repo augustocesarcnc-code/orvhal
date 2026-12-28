@@ -1,6 +1,6 @@
 import { PILOTOS_LPC, RESOLUCAO_REFINO, armaRefino, vestirRefino, membrosRefino } from "./arsenal-refino.js";
 import { COLECAO_POR_PECA, desenhoAvulso } from "./arsenal-expansao.js";
-import { vestirColecao, vestirMembros, forjarArma, recorteMembroLPC } from "./arsenal-sprites.js";
+import { vestirColecao, vestirMembros, forjarArma, proporcaoForja, recorteMembroLPC } from "./arsenal-sprites.js";
 import {
   PECAS,
   CONJUNTOS,
@@ -31,6 +31,7 @@ const linha = (x, pontos, cor, largura = 1) => {
 };
 
 const PERFIS = {
+  "vinco-rubro": [[0,-31],[5,-22],[6,-16],[2,-11],[1,13],[-2,13],[-2,-11],[-7,-16],[-4,-22]],
   voz: [[-1,-38],[9,-28],[5,-25],[11,-20],[7,-15],[9,-9],[4,-5],[13,-4],[8,1],[3,2],[3,12],[-3,12],[-3,2],[-9,2],[-11,-4],[-3,-7],[-7,-13],[-4,-18],[-8,-25]],
   mandibula: [[-2,-33],[4,-31],[5,-18],[10,-29],[18,-26],[20,-16],[13,-7],[7,-3],[3,-12],[3,13],[-3,13],[-3,-11],[-12,-4],[-18,-12],[-16,-25],[-10,-22],[-7,-12]],
   caldeira: [[0,-40],[11,-36],[10,-29],[5,-25],[10,-19],[3,-12],[2,17],[-3,17],[-3,-13],[-10,-19],[-5,-25],[-11,-29],[-10,-37]],
@@ -213,6 +214,7 @@ const PERFIS = {
 const escudoArte = (id) => id === "escudo" || id === "egide";
 const arcoArte = (id) => id === "arco" || id === "silvestre" || id === "raizes" || COLECAO_POR_PECA[id]?.tipo === "arco";
 const PALETAS_RARAS = {
+  "vinco-rubro": ["#261922", "#704653", "#f7b8ad", "#ff7474"],
   voz: ["#203638", "#4f9082", "#aff2c9", "#dbbd71"],
   mandibula: ["#241619", "#7b3637", "#ffc08c", "#ff5834"],
   caldeira: ["#261926", "#5b3d78", "#ffc0bc", "#ff7b40"],
@@ -550,8 +552,39 @@ const ELMOS = {
   ],
 };
 
+function vestirCicatriz(x, slot, direcao) {
+  const contorno = "#15131c";
+  const aco = "#513744";
+  const chapa = "#86575a";
+  const fio = "#d09981";
+  if (slot === "elmo") {
+    forma(x, [[-9,4],[-9,-5],[-6,-10],[2,-11],[7,-8],[9,-3],[8,5],[4,8],[-4,8]], contorno);
+    forma(x, [[-8,3],[-8,-4],[-5,-9],[1,-10],[6,-7],[8,-2],[7,4],[3,7],[-3,7]], aco);
+    forma(x, [[-7,-4],[-4,-8],[1,-9],[5,-6],[3,-4],[-3,-3],[-6,2]], chapa);
+    linha(x, [[-7,-3],[-4,-8],[1,-9],[5,-6]], fio, .85);
+    if (direcao === 0) {
+      linha(x, [[2,-8],[2,-4],[0,6]], fio, .7);
+      return;
+    }
+    forma(x, [[-7,-1],[-3,-3],[3,-3],[7,-1],[5,2],[2,4],[0,3],[-3,4],[-6,2]], contorno);
+    linha(x, [[-6,-1],[-3,-2],[4,-2],[7,0]], fio, .9);
+    for (const px of [-5,5]) caixa(x, px, 3, 1, 1, fio);
+    return;
+  }
+  forma(x, [[-12,-8],[-7,-11],[-3,-8],[3,-8],[6,-11],[12,-8],[10,-1],[7,2],[7,9],[-7,9],[-7,2],[-10,-1]], contorno);
+  forma(x, [[-10,-7],[-7,-9],[-3,-6],[3,-6],[6,-9],[10,-7],[8,-1],[6,1],[6,8],[-6,8],[-6,1],[-9,-2]], aco);
+  linha(x, [[-10,-7],[-7,-9],[-4,-6]], fio, .95);
+  linha(x, [[5,-7],[7,-9],[10,-7]], chapa, 1.2);
+  for (const y of [-4,0,4]) {
+    forma(x, [[-6,y],[-1,y+2],[5,y-1],[5,y+2],[-1,y+5],[-6,y+3]], chapa);
+    linha(x, [[-5,y+1],[-1,y+3],[4,y]], fio, .72);
+  }
+  if (direcao !== 0) linha(x, [[-3,-5],[-1,1],[1,4],[1,7]], contorno, 1);
+}
+
 function veste(x, id, direcao) {
   const [slot, classe] = id.split("-");
+  if (classe === "cicatriz") return vestirCicatriz(x, slot, direcao);
   const especial = {
     colosso: ["guardiao", ["#223c39", "#5a8b6e", "#c4e7a4"]],
     coroa: ["guardiao", ["#372329", "#7a4942", "#ffc182"]],
@@ -991,11 +1024,13 @@ export function pontaArsenal(lin, col, pose, id) {
   const [tx, ty] = !id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a);
   const giro = giroArsenal(lin, col, pose, arco);
   const escala = id ? ESCALA_ARMA : 1;
+  const coleção = COLECAO_POR_PECA[id];
+  const [a, b] = coleção?.pontos ? proporcaoForja(coleção) : [1, 1];
   return {
     x,
     y,
-    pontaX: x + (Math.cos(giro) * tx - Math.sin(giro) * ty) * escala,
-    pontaY: y + (Math.sin(giro) * tx + Math.cos(giro) * ty) * escala,
+    pontaX: x + (Math.cos(giro) * tx * a - Math.sin(giro) * ty * b) * escala,
+    pontaY: y + (Math.sin(giro) * tx * a + Math.cos(giro) * ty * b) * escala,
   };
 }
 
