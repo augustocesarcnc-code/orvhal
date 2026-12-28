@@ -14,7 +14,7 @@ import { pintarPortal, pintarTravessia } from "./portais.js";
 import { eventoAtual } from "./incursoes.js";
 import { pintarExploracao, pintarNevoa } from "./expedicoes.js";
 import { pontosCripta, bauAtual, saidaAtual } from "./roteiro.js";
-import { ctx, brilho, forma } from "./canvas.js";
+import { $, ctx, brilho, forma } from "./canvas.js";
 import { s } from "./save.js";
 import { SLOTS, corBrilho, usa, camadas } from "./equipment.js";
 import { corClasse } from "./player.js";
@@ -23,25 +23,43 @@ import { npcsDaArea, areaCivil, trajeNpc, perfilNpc } from "./npcs.js";
 import { RK, TEMAS, fenda } from "./dungeons.js";
 import { meuRank, CORR } from "./progression.js";
 import { aliados } from "./party.js";
-import { VW, VH, W, H, fundo, cam, MATIZ } from "./maps.js";
+import { VW, VH, W, H, fundo, cam, MATIZ, enquadrar } from "./maps.js";
 import { boneco } from "./animation.js";
 import { movimentoReduzido } from "./vfx-textures.js";
 
-let escalaRaster = 2;
+let limiteRaster = 2;
 let quadrosMedidos = 0;
 let intervaloTotal = 0;
+let larguraTela = 0;
+let alturaTela = 0;
+
+function rasterizar() {
+  const teto = Math.sqrt(2_100_000 / (VW * VH));
+  const densidade = larguraTela / VW * Math.min(devicePixelRatio, 2);
+  const escala = Math.min(limiteRaster, teto, Math.max(1, densidade));
+  ctx.canvas.width = Math.round(VW * escala);
+  ctx.canvas.height = Math.round(VH * escala);
+}
+
+const observarTela = new ResizeObserver(([{ contentRect }]) => {
+  const { width, height } = contentRect;
+  if (!width || !height || (width === larguraTela && height === alturaTela)) return;
+  larguraTela = width;
+  alturaTela = height;
+  enquadrar(width, height);
+  rasterizar();
+});
+observarTela.observe(ctx.canvas);
 
 export function ajustarResolucao(intervalo) {
-  if (escalaRaster <= 1 || intervalo <= 0 || intervalo > 250 || document.hidden)
+  if (limiteRaster <= 1 || intervalo <= 0 || intervalo > 250 || document.hidden)
     return;
   quadrosMedidos++;
   intervaloTotal += intervalo;
   if (quadrosMedidos < 45) return;
   if (intervaloTotal / quadrosMedidos > 28) {
-    // A câmera e os comandos continuam no mesmo espaço lógico de 720 × 480.
-    escalaRaster -= 0.5;
-    ctx.canvas.width = VW * escalaRaster;
-    ctx.canvas.height = VH * escalaRaster;
+    limiteRaster -= 0.5;
+    rasterizar();
   }
   quadrosMedidos = 0;
   intervaloTotal = 0;
@@ -70,11 +88,13 @@ function inimigo(o) {
 
 function desenhar(t) {
   const C = cam();
-  ctx.setTransform(escalaRaster, 0, 0, escalaRaster, 0, 0);
+  ctx.setTransform(ctx.canvas.width / VW, 0, 0, ctx.canvas.height / VH, 0, 0);
+  ctx.fillStyle = "#090e1a";
+  ctx.fillRect(0, 0, VW, VH);
   ctx.imageSmoothingEnabled = false;
   ctx.save();
   ctx.scale(C.zoom, C.zoom);
-  ctx.translate(-Math.round(C.x), -Math.round(C.y));
+  ctx.translate(-C.x, -C.y);
   if (runtime.tremor > 0 && s.cfg.tremor && !movimentoReduzido.matches)
     ctx.translate(Math.random() * 6 - 3, Math.random() * 6 - 3);
   const arte = pintarAmbiente();
@@ -206,46 +226,41 @@ function desenhar(t) {
     });
   ctx.textAlign = "center";
   ctx.font = "12px Georgia";
-  ctx.fillStyle = "#fff";
-  ctx.fillText(s.nome || "", runtime.h.x, runtime.h.y - 40);
-  if (!areaCivil()) {
-    ctx.fillStyle = "#d9a6ff";
-    if (!runtime.treino)
+  if (!s.cfg.hudOculto) {
+    ctx.fillStyle = "#fff";
+    ctx.fillText(s.nome || "", runtime.h.x, runtime.h.y - 40);
+    if (!areaCivil() && !runtime.treino) {
+      ctx.fillStyle = "#d9a6ff";
       for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
-  }
-  if (areaCivil())
-    for (const n of npcsDaArea()) {
-      if (runtime.local === "associacao") {
-        ctx.fillStyle = "#0a1325d9";
-        const largura = ctx.measureText(n.setor).width + 16;
-        ctx.fillRect(n.x - largura / 2, n.y - 66, largura, 17);
-        ctx.fillStyle = "#ebdbaa";
-        ctx.fillText(n.setor, n.x, n.y - 54);
-      }
-      ctx.fillStyle = "#9fe4ff";
-      ctx.fillText(
-        n.n + (Number.isInteger(n.rank) ? " · " + RK[n.rank] : ""),
-        n.x,
-        n.y - 40,
-      );
     }
-  else {
+    if (areaCivil())
+      for (const n of npcsDaArea()) {
+        if (runtime.local === "associacao") {
+          ctx.fillStyle = "#0a1325d9";
+          const largura = ctx.measureText(n.setor).width + 16;
+          ctx.fillRect(n.x - largura / 2, n.y - 66, largura, 17);
+          ctx.fillStyle = "#ebdbaa";
+          ctx.fillText(n.setor, n.x, n.y - 54);
+        }
+        ctx.fillStyle = "#9fe4ff";
+        ctx.fillText(
+          n.n + (Number.isInteger(n.rank) ? " · " + RK[n.rank] : ""),
+          n.x,
+          n.y - 40,
+        );
+      }
+  }
+  if (!areaCivil()) {
     for (const o of runtime.ms) {
-      if (o.treino) {
-        ctx.fillStyle = "#c7daeb";
-        ctx.fillText(o.nome, o.x, o.y - 48);
-        continue;
+      if (!s.cfg.hudOculto) {
+        if (o.treino) {
+          ctx.fillStyle = "#c7daeb";
+          ctx.fillText(o.nome, o.x, o.y - 48);
+        } else {
+          barra(o.x - 16 * o.esc, o.y - 44 * o.esc, 32 * o.esc, o.vida / o.max, "#f0616b");
+        }
       }
-      barra(
-        o.x - 16 * o.esc,
-        o.y - 44 * o.esc,
-        32 * o.esc,
-        o.vida / o.max,
-        "#f0616b",
-      );
-      if (o.gelo > 0) {
-        brilho(ctx, o.x, o.y - 8, 26 * o.esc, "#bff4ffaa");
-      }
+      if (o.gelo > 0) brilho(ctx, o.x, o.y - 8, 26 * o.esc, "#bff4ffaa");
     }
     pintarProtecao(ctx, runtime.h, t, runtime.barreira, runtime.furia, s.classe);
     pintarPreparacao(ctx, runtime.h);
@@ -318,59 +333,59 @@ function desenhar(t) {
   }
   pintarTravessia(t, VW, VH);
   pintarClimax(ctx, runtime.h, VW, VH);
-  const janela = (x, y, w, a) => {
-    ctx.fillStyle = "#080e21ed";
-    ctx.fillRect(x, y, w, a);
-    ctx.strokeStyle = "#5367b3";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, a - 1);
-  };
-  const m = 104,
-    mx = VW - m - 8,
-    my = VH - (m * H) / W - 8;
-  janela(mx, my, m, (m * H) / W);
-  pintarPlanta(mx, my, m / W);
-  pintarNevoa(mx, my, m / W);
+  atualizarMinimapa(t);
+  ctx.textAlign = "start";
+}
+
+const minimapa = $("minimapa").getContext("2d");
+let ultimoMapa = -Infinity;
+function atualizarMinimapa(t) {
+  if (!s.criado || s.cfg.hudOculto || t - ultimoMapa < 50) return;
+  ultimoMapa = t;
+  const m = 120, mx = 0, my = 0;
+  minimapa.setTransform(2, 0, 0, 2, 0, 0);
+  minimapa.clearRect(0, 0, m, m * H / W);
+  pintarPlanta(0, 0, m / W, minimapa);
+  pintarNevoa(0, 0, m / W, minimapa);
   const rotaMar = pontoMar();
   if (rotaMar) {
     const [x, y] = rotaMar;
-    ctx.fillStyle = "#ffd77e";
-    ctx.fillRect(mx + x * m / W - 2, my + y * m / W - 2, 4, 4);
+    minimapa.fillStyle = "#ffd77e";
+    minimapa.fillRect(mx + x * m / W - 2, my + y * m / W - 2, 4, 4);
   }
 
   for (const ponto of pontosCripta()) {
     const px = mx + (ponto.x * m) / W;
     const py = my + (ponto.y * m) / W;
-    ctx.fillStyle = runtime.provaAtiva ? "#c0a1ff" : ponto.cor;
-    ctx.beginPath();
-    ctx.moveTo(px, py - 4);
-    ctx.lineTo(px + 4, py);
-    ctx.lineTo(px, py + 4);
-    ctx.lineTo(px - 4, py);
-    ctx.closePath();
-    ctx.fill();
+    minimapa.fillStyle = runtime.provaAtiva ? "#c0a1ff" : ponto.cor;
+    minimapa.beginPath();
+    minimapa.moveTo(px, py - 4);
+    minimapa.lineTo(px + 4, py);
+    minimapa.lineTo(px, py + 4);
+    minimapa.lineTo(px - 4, py);
+    minimapa.closePath();
+    minimapa.fill();
   }
   for (const o of areaCivil()
     ? npcsDaArea()
     : runtime.exploracao
       ? []
       : runtime.ms) {
-    ctx.fillStyle = o.p ? "#9fe4ff" : "#ff5a6a";
-    ctx.fillRect(mx + (o.x * m) / W - 2, my + (o.y * m) / W - 2, 4, 4);
+    minimapa.fillStyle = o.p ? "#9fe4ff" : "#ff5a6a";
+    minimapa.fillRect(mx + (o.x * m) / W - 2, my + (o.y * m) / W - 2, 4, 4);
   }
-  ctx.save();
-  ctx.translate(mx + (runtime.h.x * m) / W, my + (runtime.h.y * m) / W);
-  ctx.rotate(runtime.h.ang);
-  ctx.fillStyle = "#ffe08a";
-  ctx.beginPath();
-  ctx.moveTo(5, 0);
-  ctx.lineTo(-3, 3);
-  ctx.lineTo(-2, 0);
-  ctx.lineTo(-3, -3);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-  ctx.textAlign = "start";
+  minimapa.save();
+  minimapa.translate(mx + (runtime.h.x * m) / W, my + (runtime.h.y * m) / W);
+  minimapa.rotate(runtime.h.ang);
+  minimapa.fillStyle = "#ffe08a";
+  minimapa.beginPath();
+  minimapa.moveTo(5, 0);
+  minimapa.lineTo(-3, 3);
+  minimapa.lineTo(-2, 0);
+  minimapa.lineTo(-3, -3);
+  minimapa.closePath();
+  minimapa.fill();
+  minimapa.restore();
 }
 
 function pintarAura(o, rank, t) {
@@ -436,7 +451,7 @@ function efeitosDesenhar() {
       ctx.beginPath();
       ctx.arc(...e.onda, 110 * (1 - e.t / 0.45) + 6, 0, 7);
       ctx.stroke();
-    } else {
+    } else if (!s.cfg.hudOculto) {
       ctx.fillStyle = e.c;
       ctx.font = "bold 13px Georgia";
       ctx.fillText(e.v, e.x, e.y - (0.7 - e.t) * 30);

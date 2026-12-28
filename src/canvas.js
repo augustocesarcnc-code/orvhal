@@ -1,5 +1,5 @@
 const $ = (i) => document.getElementById(i),
-  ctx = $("c").getContext("2d");
+  ctx = $("c").getContext("2d", { alpha: !$("jogo") });
 export { $, ctx };
 function ret(f, x, y, w, a, c) {
   f.fillStyle = c;

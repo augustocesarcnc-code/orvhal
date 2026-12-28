@@ -1,6 +1,6 @@
 import { moverNoPiso } from "./ambientes.js";
 import { $ } from "./canvas.js";
-import { s } from "./save.js";
+import { s, salvar } from "./save.js";
 import { ataque, direcao, vidaMax } from "./player.js";
 import { runtime } from "./runtime.js";
 import { el, bt } from "./dom.js";
@@ -40,31 +40,40 @@ function chat(k, quem, txt) {
   if (k === canal) chatUI();
 }
 
+export function ajustarChat(minimizado) {
+  if (s.cfg.chatMinimizado !== minimizado) {
+    s.cfg.chatMinimizado = minimizado;
+    salvar();
+  }
+  chatUI();
+}
+
 function chatUI() {
   const c = $("chat"),
     n = c.querySelector("nav"),
-    m = c.querySelector(".msgs");
-  n.innerHTML = "";
-  for (const k in CANAIS)
-    bt(
-      CANAIS[k][0],
-      () => {
+    m = c.querySelector(".msgs"),
+    minimizado = s.cfg.chatMinimizado;
+  c.classList.toggle("minimizado", minimizado);
+  n.replaceChildren();
+  if (!minimizado) {
+    for (const k in CANAIS) {
+      const b = bt(CANAIS[k][0].replace(" (NPC)", ""), () => {
         canal = k;
-        runtime.fechado = false;
         chatUI();
-      },
-      n,
-    ).className = k === canal ? "on" : "";
-  bt(
-    runtime.fechado ? "▲" : "▼",
-    () => {
-      runtime.fechado = !runtime.fechado;
-      chatUI();
-    },
-    n,
-  ).style.flex = ".4";
-  m.hidden = c.querySelector("input").hidden = runtime.fechado;
-  m.innerHTML = "";
+      }, n);
+      b.className = k === canal ? "on" : "";
+      b.title = CANAIS[k][0];
+      b.setAttribute("aria-label", b.title);
+    }
+  }
+  const alternar = bt(minimizado ? "Chat" : "−", () => ajustarChat(!minimizado), n);
+  alternar.className = "alternar-chat";
+  alternar.setAttribute("aria-label", minimizado ? "Expandir chat" : "Minimizar chat");
+  alternar.setAttribute("aria-expanded", !minimizado);
+  alternar.title = minimizado ? "Expandir chat · Enter" : "Minimizar chat";
+  m.hidden = c.querySelector("input").hidden = minimizado;
+  if (minimizado) return;
+  m.replaceChildren();
   for (const [q, x] of LOG[canal]) {
     const d = el("div", "", m);
     el("b", q + ": ", d).style.color = CANAIS[canal][1];

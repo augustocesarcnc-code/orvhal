@@ -11,14 +11,21 @@ import { runtime } from "./runtime.js";
 import { abrir, menu } from "./interface.js";
 import { pocao } from "./dungeons.js";
 import { habilidade, suprema, pulsoIntervalar } from "./skills.js";
-import { chatUI } from "./party.js";
 import { atacar } from "./combat.js";
 import { VW, VH, cam } from "./maps.js";
+import { alternarHUD, alternarTelaCheia } from "./hud.js";
+import { ajustarChat } from "./party.js";
 import { perto } from "./npcs.js";
 function lidarTecla(e) {
   if (!runtime.h) return;
   const k = e.key.toLowerCase();
   if (k === "tab" && tratarTabSaque(e)) return;
+  if (s.criado && !e.repeat && (k === "f8" || k === "f10")) {
+    e.preventDefault();
+    if (k === "f8") alternarHUD();
+    else alternarTelaCheia();
+    return;
+  }
   if (k === "escape" && s.criado && !e.repeat) {
     if (
       !runtime.aba &&
@@ -42,8 +49,8 @@ function lidarTecla(e) {
   if (k.startsWith("arrow") || (k === " " && runtime.ativo)) e.preventDefault();
   if (k === "enter" && e.target.tagName !== "BUTTON") {
     e.preventDefault();
-    runtime.fechado = false;
-    chatUI();
+    if (s.cfg.hudOculto) alternarHUD();
+    ajustarChat(false);
     $("chat").querySelector("input").focus();
     return;
   }

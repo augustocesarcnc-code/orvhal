@@ -31,7 +31,7 @@ export function tratarTabSaque(e) {
 
 export function atualizarRotulos() {
   const ativos = new Set();
-  if (runtime.ativo && !runtime.aba && runtime.lootVisivel) {
+  if (runtime.ativo && !runtime.aba && !s.cfg.hudOculto && runtime.lootVisivel) {
     const C = cam();
     const largura = camada.clientWidth;
     const altura = camada.clientHeight;

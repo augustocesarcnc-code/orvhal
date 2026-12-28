@@ -10,6 +10,7 @@ import {
   golpesPorSegundo,
 } from "./combat.js";
 import { telaSistema } from "./system-panel.js";
+import { alternarHUD, alternarTelaCheia } from "./hud.js";
 import { ordemBarra, trocarBarra } from "./barra.js";
 import { telaLicenca, telaInteligencia } from "./association.js";
 import { avisar, notificar, contarNaoLidas } from "./sistema.js";
@@ -242,6 +243,10 @@ function perso(d) {
   seletorClasse(campos);
 }
 
+let ultimoAvisoInterface = "";
+let ultimoAvisoSave = "";
+let operacoesAbertas = !matchMedia("(max-width: 840px)").matches;
+
 function menu() {
   if (runtime.aba === "perso" && s.criado && s.classe) runtime.aba = "";
   const topo = $("topo"),
@@ -290,6 +295,12 @@ function menu() {
     ],
     sair: ["Fugir", '<path d="M10 4H4v16h6M9 12h12M17 8l4 4-4 4"/>'],
   };
+  const acesso = el("div", "", topo);
+  acesso.className = "nav-principal";
+  const extras = el("div", "", topo);
+  extras.className = "nav-retratil";
+  extras.id = "operacoes-extras";
+  extras.hidden = !operacoesAbertas;
   for (const k of runtime.ativo
     ? ["sair", ...(s.sistema.manifesto ? ["sistema"] : []), "config"]
     : [
@@ -310,9 +321,11 @@ function menu() {
     const b = bt(
       "",
       () => (k === "sair" ? fim("Você fugiu.") : abrir(k)),
-      topo,
+      ["sair", "inv", "quests", "sistema", "portal", "config"].includes(k) ? acesso : extras,
     );
-    b.innerHTML = svg(MI[k][1]) + "<span>" + MI[k][0] + "</span>";
+    b.title = MI[k][0];
+    b.setAttribute("aria-label", MI[k][0]);
+    b.innerHTML = svg(MI[k][1]);
     b.dataset.operacao = k;
     if (k === "sistema") {
       const mensagens = contarNaoLidas();
@@ -324,16 +337,30 @@ function menu() {
     b.classList.toggle("nav-ativa", runtime.aba === k);
     if (k === "portal") b.classList.add("nav-fenda");
   }
-  const ficha = el("div", runtime.aviso, barra);
-  ficha.id = "ficha";
+  if (extras.childElementCount) {
+    const alternar = bt("", () => {
+      operacoesAbertas = !operacoesAbertas;
+      extras.hidden = !operacoesAbertas;
+      alternar.setAttribute("aria-expanded", operacoesAbertas);
+    }, topo);
+    alternar.title = "Mais operações";
+    alternar.setAttribute("aria-label", alternar.title);
+    alternar.setAttribute("aria-controls", extras.id);
+    alternar.setAttribute("aria-expanded", operacoesAbertas);
+    alternar.innerHTML = svg('<path d="M4 7h16M4 12h16M4 17h16"/>');
+  }
+  if (runtime.aviso && runtime.aviso !== ultimoAvisoInterface)
+    avisar("interface", runtime.aviso, "ORVHAL");
+  ultimoAvisoInterface = runtime.aviso;
+  if (avisoSave && s.criado && avisoSave !== ultimoAvisoSave)
+    avisar("interface", avisoSave, "SALVAMENTO");
+  ultimoAvisoSave = avisoSave;
   const recursos = el("div", "", barra);
   recursos.className = "recursos";
   el("span", "OURO", recursos);
   el("strong", s.ouro, recursos);
   const dock = el("div", "", barra);
   dock.className = "dock";
-  if (avisoSave && s.criado)
-    el("small", avisoSave, barra).setAttribute("role", "status");
   const slot = (ic, n, fn, tipo, num) => {
     const b = bt("", fn, dock);
     b.title =
@@ -341,11 +368,12 @@ function menu() {
         ? `${n} · ${custoHabilidade(tipo)} EN · ${formato(recargaHabilidade(tipo))} s de recarga`
         : n;
     b.classList.add("acao");
+    b.setAttribute("aria-label", n + (num ? " · " + num : ""));
     el("i", num, b);
     el("b", "", b).innerHTML = ic;
     const l = el("span", n, b);
     runtime.botoes.push({ b, l, n, tipo });
-    if (n.startsWith("Nv ")) b.style.opacity = 0.4;
+    if (n.startsWith("Nv ")) b.dataset.bloqueio = n;
     return b;
   };
   slot(iconeCombate(GOLPES[tipoGolpe()].efeito), "Atacar", atacar, null, "1");
@@ -482,6 +510,11 @@ function menu() {
     if (!s.classe)
       bt("Completar criação do personagem", () => abrir("perso"), d);
     bt("Áudio e vídeo", () => abrir("config"), d);
+    bt(s.cfg.hudOculto ? "Mostrar interface · F8" : "Ocultar interface · F8", () => {
+      alternarHUD();
+      abrir("menuJogo");
+    }, d);
+    bt("Tela cheia · F10", alternarTelaCheia, d);
   }
   if (runtime.aba === "config") config(d);
   if (runtime.aba === "editarBarra") editarHabilidades(d);
@@ -575,6 +608,9 @@ function barraViva() {
       const label = r > 0 ? Math.ceil(r) + "s" : o.n;
       if (o.l.textContent !== label) o.l.textContent = label;
       o.b.classList.toggle("recarregando", r > 0);
+      if (r > 0) {
+        if (o.b.dataset.recarga !== label) o.b.dataset.recarga = label;
+      } else if (o.b.dataset.recarga) delete o.b.dataset.recarga;
       o.b.classList.toggle("sem-energia", !energiaSuficiente(o.tipo));
     }
 }

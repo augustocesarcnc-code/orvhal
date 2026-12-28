@@ -151,6 +151,7 @@ test("equipamento e forja com save legado em tela móvel", async (t) => {
       tem: { botas: true },
     },
   });
+  await botao(page, "Mais operações").click();
   await botao(page, "Forja").click();
   await page.getByRole("button", { name: /Melhorar Botas de aço/ }).click();
   const estado = await ficha(page);
@@ -238,7 +239,7 @@ test("Cripta E atravessa três ondas, Rei Ossário, saque e retorno a Veyr", asy
   assert.equal(estado.tot.por[0], 1);
   assert.ok(estado.bag.length > 0);
   assert.ok(Object.values(estado.gemas).some((n) => n > 0));
-  assert.match(await page.locator("#ficha").textContent(), /Fenda fechada/);
+  assert.match(await page.evaluate(async () => (await import("/src/runtime.js")).runtime.aviso), /Fenda fechada/);
   await page.reload();
   await entrar(page);
   await botao(page, "Fendas").waitFor();
@@ -2054,8 +2055,9 @@ test("aviso importante toma o rodapé no celular sem ocultar avisos da Associaç
   assert.equal(await faixa.locator(".toast").count(), 1);
   assert.ok(await faixa.evaluate((e) => {
     const r = e.getBoundingClientRect();
-    const jogo = e.parentElement.getBoundingClientRect();
-    return r.left >= jogo.left && r.right <= jogo.right && r.bottom >= jogo.bottom - 16;
+    const jogo = document.querySelector("#jogo").getBoundingClientRect();
+    const barra = document.querySelector("#barra").getBoundingClientRect();
+    return r.left >= jogo.left && r.right <= jogo.right && barra.top - r.bottom >= 0 && barra.top - r.bottom <= 16;
   }));
   await page.evaluate(async () => {
     const { s } = await import("/src/save.js");
@@ -2305,4 +2307,69 @@ test("a amostra LPC compara seis classes sem alterar as coleções do jogo", asy
   } finally {
     await page.close();
   }
+});
+
+test("HUD ocupa a janela, mantém a geometria da câmera e salva preferências", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    viewport: { width: 1366, height: 768 },
+    save: { nome: "Selene", criado: 1, classe: "guerreiro", lv: 12, tutorial: 5 },
+  });
+  for (const [width, height] of [[1366,768], [1920,1080], [2560,1440], [1024,768], [3440,1440]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(async () => {
+      const { VW, VH } = await import("/src/maps.js");
+      return Math.abs(VW / VH - innerWidth / innerHeight) < 0.002;
+    });
+    const estado = await page.evaluate(async () => {
+      const { VW, VH, W, H, cam } = await import("/src/maps.js");
+      const { runtime } = await import("/src/runtime.js");
+      const caixa = (id) => document.getElementById(id).getBoundingClientRect();
+      const c = document.querySelector("#c"), r = caixa("c");
+      const medida = cam();
+      const topo = caixa("topo"), perfil = caixa("hud-personagem"), mapa = caixa("hud-objetivo");
+      const inferior = caixa("barra"), mini = caixa("minimapa");
+      const clickX = r.width * 0.42, clickY = r.height * 0.4;
+      c.setPointerCapture = () => {};
+      c.dispatchEvent(new PointerEvent("pointerdown", {
+        isPrimary: true, button: 0, clientX: clickX, clientY: clickY,
+      }));
+      const alvo = runtime.alvo;
+      runtime.alvo = null;
+      return {
+        cheio: r.x === 0 && r.y === 0 && r.width === innerWidth && r.height === innerHeight,
+        mapaVisivel: medida.x >= 0 && medida.y >= 0 && VW / medida.zoom <= W + 0.001 && VH / medida.zoom <= H + 0.001,
+        rasterProporcional: Math.abs(c.width / c.height - VW / VH) < 0.003,
+        semColisão: perfil.right < topo.left && topo.right < mapa.left && inferior.right < mini.left,
+        alvoCorreto: Math.abs(alvo.x - medida.x - VW * 0.42 / medida.zoom) < 1
+          && Math.abs(alvo.y - medida.y - VH * 0.4 / medida.zoom) < 1,
+      };
+    });
+    assert.ok(Object.values(estado).every(Boolean), JSON.stringify(estado));
+  }
+  await page.locator("#topo [aria-controls=operacoes-extras]").click();
+  assert.equal(await page.locator("#operacoes-extras").isHidden(), true);
+  await page.getByRole("button", {name:"Minimizar chat"}).click();
+  assert.equal(await page.locator("#chat .msgs").isHidden(), true);
+  await page.keyboard.press("F8");
+  assert.equal(await page.locator("#barra").isHidden(), true);
+  assert.equal(await page.locator("#c").isVisible(), true);
+  await page.locator("#mostrar-hud").click();
+  await page.getByRole("button", {name:"Ajustes",exact:true}).click();
+  await page.getByRole("slider", {name:"Escala do HUD"}).fill("1.1");
+  await page.getByRole("slider", {name:"Opacidade dos painéis"}).fill("0.65");
+  await page.getByLabel("Tamanho dos elementos").selectOption("compacto");
+  await page.getByRole("button", { name: "Tela cheia · F10", exact: true }).click();
+  await page.waitForFunction(() => Boolean(document.fullscreenElement));
+  await page.evaluate(() => document.exitFullscreen());
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await entrar(page);
+  const { cfg } = await ficha(page);
+  assert.equal(cfg.hudEscala, 1.1);
+  assert.equal(cfg.hudOpacidade, 0.65);
+  assert.equal(cfg.hudTamanho, "compacto");
+  assert.equal(cfg.chatMinimizado, true);
+  assert.equal(await page.locator("#orvhal").getAttribute("data-tamanho-hud"), "compacto");
+  assert.equal(await page.locator("#chat .msgs").isHidden(), true);
 });

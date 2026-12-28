@@ -1,3 +1,4 @@
+import { aplicarHUD, alternarHUD, alternarTelaCheia } from "./hud.js";
 import { sincronizarCampanha, alertaCampanha } from "./campaign-account.js";
 import { s, salvar, apagarSave, avisoSave } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -61,17 +62,52 @@ function config(d) {
       },
       video,
     );
-  bt(
-    "Tela cheia",
-    () => {
-      try {
-        document.fullscreenElement
-          ? document.exitFullscreen()
-          : document.documentElement.requestFullscreen().catch(() => {});
-      } catch (e) {}
-    },
-    video,
-  );
+  bt("Tela cheia · F10", alternarTelaCheia, video);
+  const interfaceHud = el("section", "", d);
+  interfaceHud.className = "ajustes-grupo ajustes-hud";
+  el("h3", "Interface", interfaceHud);
+  for (const [chave, título, mínimo, máximo] of [
+    ["hudEscala", "Escala do HUD", 0.8, 1.25],
+    ["hudOpacidade", "Opacidade dos painéis", 0.45, 1],
+  ]) {
+    const campo = el("label", "", interfaceHud);
+    el("span", título, campo);
+    const controle = el("input", "", campo);
+    controle.type = "range";
+    controle.min = mínimo;
+    controle.max = máximo;
+    controle.step = 0.01;
+    controle.value = c[chave];
+    controle.setAttribute("aria-label", título);
+    const valor = el("output", "", campo);
+    const atualizar = () => {
+      valor.textContent = `${Math.round(c[chave] * 100)}%`;
+    };
+    atualizar();
+    controle.oninput = () => {
+      c[chave] = Number(controle.value);
+      atualizar();
+      aplicarHUD();
+      salvar();
+    };
+  }
+  const tamanho = el("select", "", el("label", "Tamanho dos elementos ", interfaceHud));
+  for (const [valor, nome] of [["compacto", "Compacto"], ["padrao", "Padrão"], ["amplo", "Amplo"]])
+    el("option", nome, tamanho).value = valor;
+  tamanho.value = c.hudTamanho;
+  tamanho.onchange = () => {
+    c.hudTamanho = tamanho.value;
+    aplicarHUD();
+    salvar();
+  };
+  const visibilidade = bt("", () => {
+    alternarHUD();
+    atualizarVisibilidade();
+  }, interfaceHud);
+  const atualizarVisibilidade = () => {
+    visibilidade.textContent = c.hudOculto ? "Mostrar interface · F8" : "Ocultar interface · F8";
+  };
+  atualizarVisibilidade();
   const rotulos = el("label", "Rótulos de saque (Tab) ", d);
   const modo = el("select", "", rotulos);
   for (const [valor, nome] of [

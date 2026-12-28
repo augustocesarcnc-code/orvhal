@@ -9,7 +9,7 @@ const TEMPO = { comum: 3, importante: 5, cinema: 6.5, mundo: 4 };
 let ativa, ultimaFaixa;
 
 function permitido(nota) {
-  return nota.mundo || s.cfg.notificacoes === "todas" ||
+  return nota.mundo || nota.interface || s.cfg.notificacoes === "todas" ||
     (s.cfg.notificacoes === "essenciais" && nota.nivel !== "comum");
 }
 
@@ -34,9 +34,10 @@ export function avisar(
     texto,
     origem,
     mundo: tipo === "mundo",
+    interface: tipo === "interface",
     categoria: "geral",
     nivel: tipo === "mundo" ? "mundo" : tipo === "extraordinario" ? "importante" : "comum",
-    prioridade: 0,
+    prioridade: tipo === "interface" ? 2 : 0,
   });
 }
 
@@ -139,7 +140,7 @@ function desenharNota(area, nota) {
 
 function mostrar(dt) {
   const area = document.getElementById("notificacao");
-  if (runtime.aba) {
+  if (runtime.aba || s.cfg.hudOculto) {
     area.hidden = true;
     return;
   }

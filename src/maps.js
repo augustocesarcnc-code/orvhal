@@ -1,7 +1,7 @@
 import { ret, brilho, forma } from "./canvas.js";
 import { runtime } from "./runtime.js";
-const VW = 720,
-  VH = 480,
+let VW = 720;
+const VH = 480,
   W = 1200,
   H = 800,
   tela = () => {
@@ -12,12 +12,17 @@ const VW = 720,
   },
   fundo = tela();
 
+export function enquadrar(largura, altura) {
+  if (largura > 0 && altura > 0) VW = VH * largura / altura;
+}
+
 const cam = () => {
-  const zoom = runtime.viagem ? 1.04 : ["cidade", "associacao", "presidencia", "kaelthor", "aetheris", "valdrak"].includes(runtime.local)
+  const zoomArea = runtime.viagem ? 1.04 : ["cidade", "associacao", "presidencia", "kaelthor", "aetheris", "valdrak"].includes(runtime.local)
     ? 0.74
     : runtime.criptaNova || runtime.local === "expedicao"
       ? 0.83
       : 1;
+  const zoom = Math.max(zoomArea, VW / W, VH / H);
   const largura = VW / zoom;
   const altura = VH / zoom;
   return {

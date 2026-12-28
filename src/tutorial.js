@@ -38,7 +38,7 @@ export function atualizarTutorial() {
       atualizarTutorial();
     });
     caixa.append(texto, pular);
-    document.getElementById("jogo").append(caixa);
+    document.getElementById("centro-hud").prepend(caixa);
   }
   if (PASSOS[s.tutorial][1]()) {
     s.tutorial++;

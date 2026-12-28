@@ -463,7 +463,7 @@ export function pintarExploracao(t) {
 }
 
 let nevoa;
-export function pintarNevoa(x = 0, y = 0, escala = 1) {
+export function pintarNevoa(x = 0, y = 0, escala = 1, destino = ctx) {
   const e = runtime.exploracao;
   if (!e) return;
   if (escala === 1) {
@@ -491,13 +491,13 @@ export function pintarNevoa(x = 0, y = 0, escala = 1) {
       e.nevoa = nevoa;
       e.nevoaSuja = false;
     }
-    ctx.drawImage(e.nevoa, 0, 0);
+    destino.drawImage(e.nevoa, 0, 0);
     return;
   }
-  ctx.fillStyle = "#0a1026ee";
+  destino.fillStyle = "#0a1026ee";
   for (let i = 0; i < e.visitado.length; i++)
     if (!e.visitado[i]) {
-      ctx.fillRect(
+      destino.fillRect(
         x + (i % COLUNAS) * GRID * escala,
         y + Math.floor(i / COLUNAS) * GRID * escala,
         GRID * escala + 0.3,

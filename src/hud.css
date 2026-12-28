@@ -1,0 +1,292 @@
+/* As camadas da interface não alteram as dimensões da câmera. */
+#orvhal {
+  --escala-hud: 1;
+  --fonte-hud: clamp(13px, 10px + .24vw, 16px);
+  --opacidade-hud: .82;
+  --slot-hud: 3.05em;
+  --margem-hud: clamp(7px, 1.25vw, 22px);
+  --fundo-hud: linear-gradient(140deg, rgb(12 21 43 / var(--opacidade-hud)), rgb(22 17 45 / var(--opacidade-hud)));
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
+#orvhal[data-tamanho-hud="compacto"] { --slot-hud: 2.7em; }
+#orvhal[data-tamanho-hud="amplo"] { --slot-hud: 3.35em; }
+#jogo { position: absolute; inset: 0; width: auto; margin: 0; overflow: hidden; }
+#jogo::after { display: none; }
+#jogo > #c { position: absolute; inset: 0; width: 100%; height: 100%; }
+#jogo :is(#hud, #topo, #rodape-hud, #mostrar-hud) { font-size: calc(var(--fonte-hud) * var(--escala-hud)); }
+#orvhal:not([data-pronto="true"]) :is(#topo,#rodape-hud),
+#orvhal.hud-oculto :is(#hud,#topo,#rodape-hud,.rotulos-saque) { display: none; }
+
+#hud {
+  inset: max(var(--margem-hud), env(safe-area-inset-top)) max(var(--margem-hud), env(safe-area-inset-right)) auto max(var(--margem-hud), env(safe-area-inset-left));
+  gap: .45em;
+}
+#hud-personagem, #hud-objetivo {
+  background: var(--fundo-hud);
+  border: 0;
+  border-radius: .45em;
+  box-shadow: 0 .2em 1em #04071565;
+}
+#hud-personagem { width: min(15em, 46vw); padding: .45em .65em .5em; }
+.hud-titulo { min-height: 0; font-size: .94em; line-height: 1.25; gap: .4em; }
+.hud-titulo > span:not(.medalha) { font-size: .76em; color: #bbc9e5; }
+.hud-titulo .medalha {
+  margin-inline-start: auto;
+  min-width: 1.6em;
+  min-height: 1.5em;
+  padding-inline: .2em;
+  font-size: .83em;
+  line-height: 1;
+}
+#hud .medidor-bloco { margin: .24em 0 0; }
+#hud .medidor-legenda { font-size: .75em; line-height: 1.1; color: #d4ddf3; }
+#hud progress { height: .26em; margin-top: .12em; }
+#hud-objetivo {
+  justify-items: end;
+  text-align: end;
+  width: fit-content;
+  min-width: 0;
+  max-width: min(23em, 45vw);
+  padding: .45em .65em;
+}
+#hud-objetivo strong { font-size: 1em; line-height: 1.25; }
+#hud-objetivo > span { font-size: .77em; color: #c2ceeb; line-height: 1.25; }
+#hud-objetivo .medidor-bloco { width: 100%; }
+#hud-objetivo .chefe progress { accent-color: #e982ab; }
+
+#topo {
+  position: absolute;
+  z-index: 3;
+  top: max(var(--margem-hud), env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100% - 2 * var(--margem-hud));
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: .2em;
+  padding: .22em;
+  border-radius: .5em;
+  background: var(--fundo-hud);
+  box-shadow: 0 .2em 1em #05081865;
+}
+#topo :is(.nav-principal, .nav-retratil) { display: flex; align-items: center; gap: .15em; }
+#topo button {
+  width: 2.25em;
+  height: 2.15em;
+  padding: 0;
+  font-size: 1em;
+  justify-content: center;
+  color: #d4e1ff;
+  border: 0;
+}
+#topo svg { width: 1.25em; height: 1.25em; }
+#topo [data-mensagens-sistema] { inset: 0 0 auto auto; font-size: .67em; }
+
+#rodape-hud {
+  position: absolute;
+  z-index: 3;
+  inset: auto max(var(--margem-hud), env(safe-area-inset-right)) max(var(--margem-hud), env(safe-area-inset-bottom)) max(var(--margem-hud), env(safe-area-inset-left));
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,auto) minmax(0,1fr);
+  grid-template-areas: "chat centro mapa" "barra barra barra";
+  align-items: end;
+  column-gap: .65em;
+  row-gap: .38em;
+  pointer-events: none;
+}
+#chat {
+  grid-area: chat;
+  position: static;
+  justify-self: start;
+  width: min(17.5em, 100%);
+  min-width: 0;
+  background: var(--fundo-hud);
+  border: 0;
+  border-radius: .4em;
+  pointer-events: auto;
+}
+#chat.minimizado { width: auto; }
+#chat nav { padding: .25em; }
+#chat button { min-width: 0; font-size: .77em; line-height: 1.2; padding: .38em .24em; border: 0; background: #637eb322; }
+#chat button:not(.alternar-chat) { overflow: hidden; text-overflow: ellipsis; }
+#chat button.on { background: #54559775; }
+#chat .alternar-chat { flex: 0 0 auto; padding-inline: .55em; }
+#chat .msgs { height: 3.9em; font-size: .82em; padding: .18em .55em; overflow-wrap: anywhere; }
+#chat input { display: block; font-size: .8em; padding: .35em .55em; background: #060c2070; }
+
+#minimapa {
+  grid-area: mapa;
+  justify-self: end;
+  width: min(calc(var(--slot-hud) * 3.15), 100%);
+  height: auto;
+  background: var(--fundo-hud);
+  border: 1px solid #869bd45c;
+  border-radius: .4em;
+  box-shadow: 0 .25em .8em #03061580;
+}
+#centro-hud {
+  grid-area: centro;
+  display: grid;
+  justify-items: center;
+  gap: .3em;
+  width: min(34em, 49vw);
+  min-width: 0;
+}
+#jogo #interagir {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  white-space: normal;
+  padding: .35em .7em;
+  font-size: .86em;
+  line-height: 1.2;
+  background: var(--fundo-hud);
+  pointer-events: auto;
+}
+#jogo #tutorial {
+  position: static;
+  translate: none;
+  width: auto;
+  max-width: 100%;
+  padding: .35em .55em;
+  gap: .4em;
+  font-size: .83em;
+  line-height: 1.24;
+  border: 0;
+  border-inline-start: 2px solid #a88bff;
+  background: var(--fundo-hud);
+}
+#tutorial button { padding: .24em .4em; font-size: .91em; }
+#jogo #notificacao { position: static; transform: none; width: 100%; }
+#jogo #notificacao .toast {
+  gap: .12em;
+  background: var(--fundo-hud);
+  box-shadow: 0 .25em .7em #04061585;
+  border: 0;
+  border-inline-start: 2px solid var(--sinal, #ae9cff);
+  padding: .32em .65em .4em;
+  border-radius: .32em;
+  font-size: .95em;
+  line-height: 1.2;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+#jogo #notificacao :is(.toast strong, .toast p) { font-size: .92em; line-height: 1.25; }
+#jogo #notificacao :is(.toast small, .sistema-categoria) { font-size: .66em; letter-spacing: .08em; }
+#jogo #notificacao .toast button { padding: .22em .55em; font-size: .83em; }
+#jogo #notificacao .sistema-rastro { display: none; }
+
+#barra {
+  grid-area: barra;
+  justify-self: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: .25em .35em;
+  flex-wrap: nowrap;
+  gap: .35em;
+  border: 0;
+  border-radius: .5em;
+  background: var(--fundo-hud);
+  pointer-events: auto;
+  box-shadow: 0 .25em 1em #04061595;
+}
+#barra .recursos { min-width: 0; padding-inline: .25em; line-height: 1.15; align-self: stretch; align-content: center; }
+#barra .recursos span { font-size: .61em; letter-spacing: .12em; }
+#barra .recursos strong { font-size: .82em; }
+#barra .dock { min-width: 0; gap: .25em; }
+#barra .dock button {
+  grid-template-rows: 1fr;
+  align-content: center;
+  width: var(--slot-hud);
+  height: var(--slot-hud);
+  min-width: 0;
+  min-height: 0;
+  padding: .12em;
+  font-size: 1em;
+  border-color: #6c82b44a;
+  border-radius: .31em;
+  background: linear-gradient(145deg,#233559b0,#171938bf);
+}
+#barra .dock button:hover { border-color: #8ba5eb; }
+#barra .dock button.on { background: #385592; border-color: #92c1ff; }
+#barra .dock button.sup { border-color: #a992f4; background: #563b88a0; }
+#barra .dock button i { left: .22em; top: .19em; font-size: .77em; color: #e4eaff; text-shadow: 0 1px 3px #030615; }
+#barra .dock button b { display: grid; place-items: center; padding-top: .14em; }
+#barra .dock :is(svg,.icone-combate) { width: 1.73em; height: 1.73em; }
+#barra .dock button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#barra .dock button[data-recarga]::after {
+  content: attr(data-recarga);
+  position: absolute;
+  right: .15em;
+  bottom: .08em;
+  padding: 0 .16em;
+  border-radius: .2em;
+  background: #090d24f5;
+  color: #f7edff;
+  font-size: .73em;
+  font-weight: 750;
+}
+#mostrar-hud {
+  position: absolute;
+  z-index: 4;
+  bottom: max(var(--margem-hud),env(safe-area-inset-bottom));
+  right: max(var(--margem-hud),env(safe-area-inset-right));
+  padding: .3em .6em;
+  opacity: 0;
+}
+#mostrar-hud:hover, #mostrar-hud:focus-visible { opacity: .85; }
+@media (pointer: coarse) {
+  #mostrar-hud { opacity: .8; }
+}
+.ajustes-hud label { display: flex; align-items: center; flex-wrap: wrap; gap: .45em; margin: .35em 0; }
+.ajustes-hud output { min-width: 3em; color: #cbdafa; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1050px) {
+  #topo { top: calc(max(var(--margem-hud), env(safe-area-inset-top)) + 6.4em); }
+  #topo .nav-retratil { flex-wrap: wrap; }
+}
+@media (max-width: 680px) {
+  #orvhal { --margem-hud: 6px; }
+  #jogo :is(#hud,#topo,#rodape-hud) { font-size: calc(11.5px * var(--escala-hud)); }
+  #rodape-hud {
+    grid-template-columns: minmax(0,1fr) minmax(0,auto);
+    grid-template-areas: "chat mapa" "centro centro" "barra barra";
+    column-gap: .4em;
+  }
+  #centro-hud { width: min(32em, 100%); justify-self: center; }
+  #chat { width: min(18em, 100%); }
+  #chat.minimizado { width: auto; }
+  #minimapa { width: min(calc(var(--slot-hud) * 2.65), 24vw); }
+  #barra { width: auto; align-items: center; }
+  #barra .dock { justify-content: center; }
+}
+@media (max-width: 680px) and (max-height: 490px) {
+  #chat .msgs { height: 2.4em; }
+  #minimapa { width: 5.7em; }
+  #topo { top: calc(max(var(--margem-hud), env(safe-area-inset-top)) + 5.6em); }
+}
+#barra .dock button[data-bloqueio] b { opacity: .4; }
+#barra .dock button[data-bloqueio]::after {
+  content: attr(data-bloqueio);
+  position: absolute;
+  right: .2em;
+  bottom: .05em;
+  color: #ccd1e7;
+  font-size: .56em;
+  line-height: 1.1;
+  text-shadow: 0 1px 2px #000;
+}
+@media (min-width: 1230px) {
+  #orvhal:not([data-tamanho-hud="amplo"]) #minimapa {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: calc(var(--slot-hud) * 3.15);
+  }
+}

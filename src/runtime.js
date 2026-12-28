@@ -21,6 +21,5 @@ export const runtime = {
   drops: [],
   auto: false,
   correr: false,
-  fechado: false,
   brilhos: {},
 };

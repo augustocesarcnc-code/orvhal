@@ -81,6 +81,16 @@ export function migrar(dados) {
   )
     ? fonte.cfg.notificacoes
     : "todas";
+  for (const [chave, padrao, minimo, maximo] of [
+    ["hudEscala", 1, 0.8, 1.25],
+    ["hudOpacidade", 0.82, 0.45, 1],
+  ]) {
+    const valor = fonte.cfg?.[chave];
+    s.cfg[chave] = Number.isFinite(valor) ? Math.max(minimo, Math.min(maximo, valor)) : padrao;
+  }
+  s.cfg.hudTamanho = ["compacto", "amplo"].includes(fonte.cfg?.hudTamanho) ? fonte.cfg.hudTamanho : "padrao";
+  s.cfg.hudOculto = fonte.cfg?.hudOculto === true;
+  s.cfg.chatMinimizado = fonte.cfg?.chatMinimizado === true;
   s.cfg.somSistema = 0.6;
   for (const chave of ["mus", "sfx", "somSistema"]) {
     const valor = fonte.cfg?.[chave];

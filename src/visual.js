@@ -14,7 +14,7 @@ import { meuRank } from "./progression.js";
 import { vidaMax, energiaMax } from "./player.js";
 import { perto } from "./npcs.js";
 import { el } from "./dom.js";
-import { retrato } from "./inventory.js";
+import { aplicarHUD } from "./hud.js";
 
 const efeitos = [
   "avanco",
@@ -64,16 +64,14 @@ export function montarHUD() {
   const painel = $("hud-personagem");
   painel.replaceChildren();
   $("hud").hidden = !s.criado;
+  aplicarHUD();
   if (!s.criado) return;
-  const icone = el("div", "", painel);
-  icone.className = "hud-avatar";
-  retrato(icone);
   const dados = el("div", "", painel);
   dados.className = "hud-dados";
   const titulo = el("div", "", dados);
   titulo.className = "hud-titulo";
   el("strong", s.nome, titulo);
-  el("span", "Nível " + s.lv, titulo);
+  el("span", "Nv. " + s.lv, titulo);
   medalha(RK[meuRank()], titulo);
   vidaCalculada = vidaMax();
   hp = medidor("Vida", runtime.h.vida, vidaCalculada, dados, "vida");
@@ -147,25 +145,13 @@ export function atualizarHUD() {
                       : s.sistema.capitulo === 1
                         ? "Campanha · Enfrente o guardião da Cripta"
                         : "Centro dos caçadores");
-  const chave = local + detalhe;
+  const chave = [local, detalhe, runtime.ativo, chefe?.nome ?? Boolean(chefe)].join("|");
   if (objetivo.dataset.chave !== chave) {
     objetivo.dataset.chave = chave;
     objetivo.replaceChildren();
-    el(
-      "small",
-      runtime.treino
-        ? "EXERCÍCIO"
-        : runtime.defesaRuptura
-          ? "EMERGÊNCIA"
-          : runtime.exploracao
-            ? "EXPEDIÇÃO"
-            : runtime.ativo
-              ? "FENDA ATIVA"
-              : "REFÚGIO",
-      objetivo,
-    );
     el("strong", local, objetivo);
-    el("span", detalhe, objetivo);
+    if (detalhe !== "Centro dos caçadores" && !detalhe.startsWith("E ·"))
+      el("span", detalhe.replace(/^Campanha · /, ""), objetivo);
     vidaChefe = chefe
       ? medidor("Chefe", chefe.vida, chefe.max, objetivo, "chefe")
       : null;

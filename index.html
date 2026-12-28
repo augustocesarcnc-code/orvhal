@@ -12,6 +12,7 @@
     />
     <title>ORVHAL · A Cripta</title>
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/hud.css" />
   </head>
   <body>
     <section id="abertura" aria-label="Tela inicial">
@@ -25,12 +26,6 @@
       </div>
     </section>
     <main id="orvhal">
-      <header class="masthead">
-        <div class="marca">
-          <span class="sigilo" aria-hidden="true"></span><strong>ORVHAL</strong>
-        </div>
-        <nav id="topo" aria-label="Operações do caçador"></nav>
-      </header>
       <section id="jogo" aria-label="Campo de jogo">
         <canvas
           id="c"
@@ -42,19 +37,22 @@
           <div id="hud-personagem"></div>
           <div id="hud-objetivo"></div>
         </div>
-        <button id="interagir" hidden></button>
-        <div id="notificacao" role="status" aria-live="polite" hidden></div>
-        <div id="chat" aria-label="Comunicações locais">
-          <nav aria-label="Canais"></nav>
-          <div class="msgs"></div>
-          <input
-            maxlength="120"
-            placeholder="Mensagem local"
-            aria-label="Mensagem local"
-          />
+        <nav id="topo" aria-label="Operações do caçador"></nav>
+        <div id="rodape-hud">
+          <div id="chat" aria-label="Comunicações locais">
+            <nav aria-label="Canais"></nav>
+            <div class="msgs"></div>
+            <input maxlength="120" placeholder="Mensagem local" aria-label="Mensagem local" />
+          </div>
+          <div id="centro-hud">
+            <button id="interagir" hidden></button>
+            <div id="notificacao" role="status" aria-live="polite" hidden></div>
+          </div>
+          <canvas id="minimapa" width="240" height="160" aria-label="Minimapa" role="img"></canvas>
+          <div id="barra" aria-label="Ações de combate"></div>
         </div>
+        <button id="mostrar-hud" type="button" title="Mostrar interface · F8" aria-keyshortcuts="F8" hidden>HUD</button>
       </section>
-      <div id="barra" aria-label="Ações de combate"></div>
     </main>
     <div
       id="painel"

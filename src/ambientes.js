@@ -245,21 +245,21 @@ export function camadasFrente(entidades) {
   return camadas;
 }
 
-export function pintarPlanta(x, y, escala) {
+export function pintarPlanta(x, y, escala, destino = ctx) {
   const mapa = malha();
   if (!mapa) return;
-  ctx.fillStyle = "#516995";
+  destino.fillStyle = "#516995";
   for (const [x1, y1, x2, y2] of mapa.salas) {
-    ctx.fillRect(
+    destino.fillRect(
       x + x1 * escala,
       y + y1 * escala,
       (x2 - x1) * escala,
       (y2 - y1) * escala,
     );
   }
-  ctx.fillStyle = "#0f172a";
+  destino.fillStyle = "#0f172a";
   for (const [x1, y1, x2, y2] of mapa.obstaculos) {
-    ctx.fillRect(
+    destino.fillRect(
       x + x1 * escala,
       y + y1 * escala,
       (x2 - x1) * escala,
