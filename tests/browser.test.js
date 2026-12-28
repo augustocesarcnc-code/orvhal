@@ -1601,29 +1601,30 @@ test("costas e diagonais traseiras encobrem armas e escudos com o corpo", async 
     const { boneco } = await import("/src/animation.js");
     ctx.save();
     ctx.resetTransform();
-    const render = (ang, equipamento) => {
-      ctx.clearRect(0, 0, 100, 100);
+    const render = (ang, equipamento, fundo) => {
+      ctx.fillStyle = fundo;
+      ctx.fillRect(0, 0, 100, 100);
       boneco({ x: 50, y: 68, ang, anda: 0.3 }, [
-        "corpo",
-        "calca",
-        "camisa",
-        "cabeca",
-        "cab0",
-        ...equipamento,
+        "corpo", "calca", "camisa", "cabeca", "cab0", ...equipamento,
       ]);
       return ctx.getImageData(0, 0, 100, 100).data;
     };
+    // Dois fundos revelam a cobertura dos sprites mesmo no canvas opaco do jogo.
+    const duasCores = (ang, equipamento) =>
+      ["#000", "#fff"].map((fundo) => render(ang, equipamento, fundo));
     const resultados = [-3, -2, -1, 2].map((direcao) => {
       const ang = (direcao * Math.PI) / 4;
-      const corpo = render(ang, []);
+      const [corpo, corpoClaro] = duasCores(ang, []);
       return ["@silvestre", "@espada", "@escudo"].map((peca) => {
-        const equipado = render(ang, [peca]);
+        const [equipado, equipadoClaro] = duasCores(ang, [peca]);
         let sobreCorpo = 0;
         let foraCorpo = 0;
         for (let i = 0; i < corpo.length; i += 4) {
-          if (corpo[i + 3] === 0 && equipado[i + 3] === 255) foraCorpo++;
+          const opacidadeCorpo = 255 - corpoClaro[i] + corpo[i];
+          const opacidadeEquipado = 255 - equipadoClaro[i] + equipado[i];
+          if (opacidadeCorpo === 0 && opacidadeEquipado === 255) foraCorpo++;
           if (
-            corpo[i + 3] === 255 &&
+            opacidadeCorpo === 255 &&
             (corpo[i] !== equipado[i] ||
               corpo[i + 1] !== equipado[i + 1] ||
               corpo[i + 2] !== equipado[i + 2])
