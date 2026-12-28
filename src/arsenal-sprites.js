@@ -97,8 +97,54 @@ function timbre(x, y, colecao) {
   x.save();
   x.translate(0, y);
   linha(x, emblemas[corte[3]], metal[4], 1.2);
+  if (colecao.contraface) {
+    linha(x, [[-4,-2],[-5,1],[-2,4]], metal[3], .9);
+    linha(x, [[4,-2],[5,1],[2,4]], metal[2], .9);
+  }
   if (t >= 3) joia(x, 0, 0, 1.7, 2.4, metal);
   x.restore();
+}
+
+const couracas = [
+  [[-9,-7],[-6,-9],[0,-6],[6,-9],[9,-7],[7,5],[0,7],[-7,5]],
+  [[-8,-7],[-2,-9],[4,-8],[9,-5],[8,4],[3,7],[-7,5]],
+  [[-9,-6],[-6,-9],[-3,-9],[0,-5],[3,-9],[6,-9],[9,-6],[8,1],[4,6],[-4,6],[-8,1]],
+  [[-10,-7],[-6,-9],[-1,-7],[2,-8],[8,-9],[10,-6],[8,3],[1,8],[-7,5]],
+  [[-8,-7],[-5,-10],[0,-8],[5,-10],[8,-7],[10,-2],[7,5],[0,8],[-7,5],[-10,-2]],
+  [[-9,-7],[-6,-9],[-2,-7],[0,-4],[2,-7],[6,-9],[9,-7],[8,2],[4,7],[0,6],[-4,7],[-8,2]],
+];
+
+function acabamentoTorso(x, d, costas) {
+  const [sombra, meio, face, luz, ornamento, tecido] = d.metal;
+  const corte = d.corte[2];
+  const calcaLeve = ["arqueiro", "assassino", "clerigo", "mago"].includes(d.classe);
+  if (calcaLeve) {
+    const couro = d.classe === "arqueiro" || d.classe === "assassino";
+    forma(x, couracas[corte], tecido, .95);
+    linha(x, [[-7,-5],[-5,0],[-6,4]], face, .8);
+    linha(x, [[3,-7],[5,-3],[5,2],[3,6]], sombra, 1.5);
+    if (couro) {
+      linha(x, [[-6,-2],[-2,-.5],[4,-1],[7,-3]], face, .7);
+      linha(x, [[-6,2],[-1,3],[4,2],[7,0]], meio, 1.15);
+      for (const a of [-5,-2,1,4]) pixel(x,a,3-Math.abs(a)*.35,.75,.75,ornamento);
+    } else {
+      linha(x, [[-6,-6],[-3,-4],[-3,4],[-5,6]], ornamento + "a8", .9);
+      linha(x, [[4,-6],[2,-3],[3,4],[5,6]], face, .8);
+    }
+    return;
+  }
+  placa(x, couracas[corte], d.metal);
+  if (costas) {
+    linha(x, [[0,-6],[-1,0],[1,6]], sombra, 1.45);
+    linha(x, [[-6,-2],[-4,1],[-4,4]], luz, .65);
+    return;
+  }
+  for (let i = 0; i <= (corte > 1 ? 2 : 1); i++) {
+    const b = -3+i*3;
+    linha(x, [[-7+i,b-1],[-3,b+1],[0,b+1.5],[3,b+.6],[7-i,b-1.3]], sombra, 1.2);
+    linha(x, [[-6+i,b-1.5],[-2,b],[0,b+.5],[5-i,b-1]], i === 0 ? luz : face, .65);
+  }
+  if (d.t >= 2) for (const a of [-6,5]) pixel(x,a,1,.8,.9,ornamento);
 }
 
 export function vestirColecao(x, slot, d, direcao, balanço = 0) {
@@ -153,6 +199,8 @@ export function vestirColecao(x, slot, d, direcao, balanço = 0) {
     else x.transform(1, 0, balanço * 0.055, 1, 0, 0);
     placa(x, capas[corte[2]], [sombra, tecido, meio, face, ornamento]);
     const hem = capas[corte[2]].slice(2);
+    for (const [a,b] of [[-5,2],[-4,7],[-6,12],[4,3],[5,9],[3,14]])
+      pixel(x, a, b, .75, 1.8, face + "72");
     linha(x, hem.map(([a,b]) => [a * 0.87,b - 1]), ornamento + "c0", 1);
     linha(x, [[-7,-3],[-4,7],[-6,15]], face + "90");
     linha(x, [[5,-4],[3,7],[5,17]], sombra, 2);
@@ -162,9 +210,7 @@ export function vestirColecao(x, slot, d, direcao, balanço = 0) {
     const tecidoLeve = ["arqueiro", "assassino", "mago", "clerigo"].includes(classe);
     const saia = corte[2] === 4 ? 13 : tecidoLeve ? 9 : 7;
     forma(x, [[-10,-8],[-12,1],[-9,saia],[0,saia+2],[9,saia],[12,1],[10,-8]], tecido, 1.4);
-    placa(x, [[-10,-8],[-6,-10],[0,-6],[6,-10],[10,-8],[9,3],[0,7],[-9,3]], metal);
-    linha(x, [[-8,-4],[-4,-1],[0,-2],[4,-1],[8,-4]], luz);
-    linha(x, [[-8,2],[-4,4],[0,4],[4,4],[8,2]], face);
+    acabamentoTorso(x, d, costas);
     if (corte[2] > 1) {
       linha(x, [[-8,5],[-7,saia],[0,saia-2],[7,saia],[8,5]], ornamento);
     }
@@ -191,7 +237,7 @@ export function vestirColecao(x, slot, d, direcao, balanço = 0) {
       pixel(x, 10, -5, 1 + (t >= 2), 1, ornamento);
       x.restore();
     }
-    timbre(x, 1, d);
+    if (d.t >= 1 || costas) timbre(x, 1, d);
   }
   x.restore();
 }
@@ -247,8 +293,11 @@ export function forjarArma(x, d, puxada = 0) {
   }
   x.restore();
   pixel(x, -2, arco ? -4 : -3, 4, arco ? 8 : 11, tecido);
-  for (const y of arco ? [-3, 0, 3] : [-2, 2, 6])
-    linha(x, [[-2,y+2],[2,y]], face, 1.1);
+  for (const y of arco ? [-3, 0, 3] : [-2, 2, 6]) {
+    const largura = d.tipo === "adaga" ? 1.6 : 2.1;
+    linha(x, [[-largura,y+1.6],[largura,y]], face, .88);
+    pixel(x, -largura, y + 1, .8, .85, sombra);
+  }
   if (!arco) {
     linha(x, [[-3,-4],[0,-5],[3,-4]], ornamento, 1.25);
     const fundo = Math.max(...d.pontos.map(([, b]) => b));

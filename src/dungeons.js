@@ -1,3 +1,4 @@
+import { ESPECIALIZACOES } from "./especializacoes.js";
 import { ganharExclusivo, nome } from "./items.js";
 import { quantidade } from "./materiais.js";
 import { encerrarMar } from "./primordiais.js";
@@ -7,7 +8,7 @@ import { concluirCapitulo, observarRetorno } from "./system-journey.js";
 import { atravessarProva, resolverProva } from "./system-trials.js";
 import { avisar } from "./sistema.js";
 import { alterarMaterial } from "./materiais.js";
-import { finalizarIncursao } from "./incursoes.js";
+import { finalizarIncursao, restaurarDefesa } from "./incursoes.js";
 import { CAMPOS } from "./territorios.js";
 import { ativarAmbiente, prepararBau } from "./ambientes.js";
 import { transicaoPortal } from "./portais.js";
@@ -68,7 +69,24 @@ function chamar() {
       chefe,
       rubra ? chefe ? ["minotaur", "#ab5064"] : ["orc", "#914655"] : null,
     );
-    if (rubra && chefe) Object.assign(monstro, { nome: "Varkel, Rei da Cicatriz", rubro: true });
+    if (rubra && !chefe && i === 0) monstro.essencia = "brasa";
+    if (!rubra && chefe && fenda === 0 && !runtime.provaAtiva) monstro.essencia = "ossario";
+    if (rubra && chefe) Object.assign(monstro, { nome: "Varkel, Rei da Cicatriz", rubro: true, reincidente: s.rotasRubras > 0 });
+    if (chefe && runtime.portalAtual?.tipo === "oculta") {
+      Object.assign(monstro, { nome: "Ocultador das Raízes", tema: ["wolf", "#8caf92"], desafio: "assassino", essencia: "raiz" });
+    }
+    const prova = runtime.provaAtiva?.tipo;
+    const alvo = s.sistema.prova?.alvo;
+    if (chefe && prova === "dupla" && runtime.provaAtiva.margemAvancada && runtime.provaAtiva.etapa === 2) {
+      Object.assign(monstro, { nome: "Vigia do Espelho", tema: ["troll", "#90b7d7"], desafio: "mago",
+        vida: monstro.max * 1.4, max: monstro.max * 1.4 });
+    }
+    if (chefe && prova === "classe" && Object.hasOwn(ESPECIALIZACOES, alvo)) {
+      const desafio = ESPECIALIZACOES[alvo];
+      monstro.nome = desafio.perfil;
+      monstro.tema = desafio.inimigos;
+      monstro.desafio = alvo;
+    }
     return monstro;
   });
 }
@@ -164,7 +182,7 @@ function fim(t, destino = "cidade", desfecho = "") {
   perderOcorrencia();
   if (runtime.provaAtiva) resolverProva(false);
   runtime.mandatoGuilda = false;
-  runtime.defesaRuptura = false;
+  restaurarDefesa();
   if (runtime.incursaoAtiva) finalizarIncursao(false);
   chat("sis", "Sistema", t);
   runtime.ativo = false;
@@ -190,7 +208,8 @@ function fim(t, destino = "cidade", desfecho = "") {
 
 export function concluirFenda() {
   if (!runtime.ativo || runtime.carregando ||
-      (s.fendaRubra && (!runtime.guardiaoDerrotado || !runtime.saidaCripta || runtime.ms.length)))
+      ((s.fendaRubra || runtime.provaAtiva?.tipo === "individual") &&
+       (!runtime.guardiaoDerrotado || !runtime.saidaCripta || runtime.ms.length)))
     return;
   if (s.fendaRubra) {
     s.rotasRubras++;
@@ -203,6 +222,10 @@ export function concluirFenda() {
     avisar("mundo", raros.length
       ? `Selo rompido · ${raros.map(item => nome(item) + " +0").join(", ")}`
       : "Selo rompido · 130 Cristais, duas Essências e uma Pedra Rúnica.");
+  }
+  if (runtime.portalAtual?.tipo === "oculta" && runtime.guardiaoDerrotado) {
+    const trofeu = ganharExclusivo("capa-raizes");
+    if (trofeu) avisar("mundo", `Tesouro oculto · ${nome(trofeu)} +0`);
   }
   recolherSaqueFinal();
   if (runtime.provaAtiva) return atravessarProva();

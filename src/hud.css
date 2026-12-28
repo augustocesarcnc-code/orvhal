@@ -330,3 +330,28 @@
   50% { transform: translateY(-13px) scale(1.14); filter: brightness(1.8); }
 }
 .icone-material { width: 30px; height: 30px; vertical-align: middle; margin-inline-end: 5px; image-rendering: pixelated; }
+
+.ecos-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: .65rem;
+}
+.ecos-grade > section {
+  min-width: 0;
+}
+.ecos-grade label {
+  display: grid;
+  gap: .25rem;
+  margin-top: .5rem;
+}
+.ecos-grade input {
+  min-width: 0;
+  width: 100%;
+}
+.intervalo-cartao ol {
+  display: grid;
+  gap: .5rem;
+}
+.intervalo-cartao ol small {
+  display: block;
+}

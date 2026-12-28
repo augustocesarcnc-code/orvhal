@@ -1,3 +1,4 @@
+import { alterarMaterial } from "./materiais.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
 import { dia } from "./quests.js";
@@ -44,7 +45,9 @@ const encerrar = (fase) => {
     );
     notificar(
       "recompensa",
-      "Protocolo de Contenção · 4 ecos e 2 Créditos do Sistema disponíveis.",
+      ocorrencia.avancada
+        ? "Contenção avançada · 7 ecos, 4 Créditos e uma Pedra Rúnica."
+        : "Protocolo de Contenção · 4 ecos e 2 Créditos do Sistema disponíveis.",
       { nivel: "importante", acao: abrirMissao },
     );
   } else {
@@ -84,17 +87,19 @@ export function atualizarOcorrencia(dt) {
     (m) =>
       m.nasce <= 0 &&
       m.vida > 0 &&
-      (m.elite || (m.chefe && fenda > meuRank() && fenda <= meuRank() + 2)),
+      (m.elite || (s.segundoDespertar && m.contraface >= 2) ||
+        (m.chefe && fenda > meuRank() && fenda <= meuRank() + 2)),
   );
   if (!ameaca) return;
-  const nome = ameaca.elite ? "Guardião da Capela" : TEMAS[fenda][1];
-  const limite = ameaca.elite ? 90 : 120;
-  s.sistema.ocorrencia = { nome, dia: dia().dia, fase: "ativa", limite };
+  const avancada = Boolean(s.segundoDespertar && ameaca.contraface >= 2);
+  const nome = ameaca.nome ?? (ameaca.elite ? "Guardião da Capela" : TEMAS[fenda][1]);
+  const limite = avancada ? 75 : ameaca.elite ? 90 : 120;
+  s.sistema.ocorrencia = { nome, dia: dia().dia, fase: "ativa", limite, avancada };
   runtime.ameacaSistema = { ameaca, restante: limite };
   notificar("emergencia", "Protocolo de Contenção ativado.", {
     nivel: "importante",
     acao: abrirMissao,
-    detalhe: `Derrote ${nome} em até ${limite} s de combate. Recompensa: 4 ecos e 2 Créditos do Sistema. Sem penalidade por falha.`,
+    detalhe: `Derrote ${nome} em até ${limite} s de combate. Recompensa: ${avancada ? "7 ecos, 4 Créditos e uma Pedra Rúnica" : "4 ecos e 2 Créditos do Sistema"}. Sem penalidade por falha.`,
   });
 }
 
@@ -107,10 +112,14 @@ export function receberContencao() {
   const registro = s.sistema.ocorrencia;
   if (registro?.fase !== "pronta") return false;
   registro.fase = "recebida";
-  premiarSistema({ ecos: 4, sigilos: 2 });
+  if (registro.avancada) {
+    premiarSistema({ ecos: 7, sigilos: 4 });
+    alterarMaterial("runa", 1);
+  } else premiarSistema({ ecos: 4, sigilos: 2 });
   notificar(
     "recompensa",
-    "Protocolo de Contenção resgatado · +4 ecos, +2 Créditos do Sistema.",
+    registro.avancada ? "Contenção avançada resgatada · +7 ecos, +4 Créditos e uma Pedra Rúnica."
+      : "Protocolo de Contenção resgatado · +4 ecos, +2 Créditos do Sistema.",
   );
   return true;
 }

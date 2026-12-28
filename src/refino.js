@@ -6,7 +6,7 @@ import { PILOTOS_LPC, refinarCamada, armaRefino } from "./arsenal-refino.js";
 import { arma } from "./arsenal-art.js";
 import { PECAS } from "./arsenal.js";
 import { CLASSES } from "./catalogs.js";
-import { GOLPES } from "./combat-motion.js";
+import { GOLPES, MOVIMENTOS } from "./combat-motion.js";
 import { camadasCom } from "./equipment.js";
 import { RARIDADES } from "./items.js";
 
@@ -21,7 +21,7 @@ $("direcao").replaceChildren(...direções.map((nome, i) => new Option(nome,i)))
 $("direcao").value = "2";
 
 let atual, tocando = false, tempo = 0, anterior = null;
-const quadros = { repouso: 1, caminhada: 28, corrida: 20, ataque: 26 };
+const quadros = { repouso: 1, caminhada: 28, corrida: 20, ataque: 26, habilidade: 32 };
 function moldura() {
   const y = 202;
   ctx.strokeStyle = "#8e77594f";
@@ -38,9 +38,9 @@ function moldura() {
 function pose(ação, quadro) {
   const esc = Number($("escala").value), ang = Number($("direcao").value) * Math.PI/4;
   const personagem = { x: 192, y: 200-esc*11, ang, esc, golpe: 0, anda: 0 };
-  if (ação === "ataque") {
-    const perfil = GOLPES[atual.coleção.tipo];
-    const decorrido = quadro / quadros.ataque * perfil.total;
+  if (ação === "ataque" || ação === "habilidade") {
+    const perfil = ação === "ataque" ? GOLPES[atual.coleção.tipo] : MOVIMENTOS[atual.coleção.classe];
+    const decorrido = quadro / quadros[ação] * perfil.total;
     personagem.golpe = perfil.total - decorrido;
     personagem.movimento = { perfil, decorrido };
   } else if (ação !== "repouso") {

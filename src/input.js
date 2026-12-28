@@ -1,3 +1,4 @@
+import { tecnicaSecreta } from "./skills.js";
 import { usarEgide, invocarVestigio } from "./reliquias.js";
 import { acaoMar } from "./primordiais.js";
 import { interagirNpc } from "./association-world.js";
@@ -93,6 +94,7 @@ function lidarTecla(e) {
   if (k === "y") pulsoIntervalar();
   if (!e.repeat && k === "k") usarEgide();
   if (!e.repeat && k === "l") invocarVestigio();
+  if (!e.repeat && k === "p") tecnicaSecreta();
   if (!runtime.ativo) {
     if (k === "e" && !e.repeat) {
       const npc = perto();

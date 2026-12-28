@@ -1,3 +1,4 @@
+import { GUILDAS } from "./catalogs.js";
 import { alertarEmergencia, resolverEmergencia } from "./system-journey.js";
 import { temLicenca } from "./association.js";
 import { s, salvar } from "./save.js";
@@ -259,19 +260,54 @@ async function responder() {
       ]),
     ),
   });
+  if (e.indice >= 2) {
+    runtime.invasao = { onda: 1, indice: e.indice };
+    if (s.guilda) {
+      const reforco = ["Kael", "Maelis", "Élia"].find(nome => !aliados.some(a => a.n === nome));
+      if (reforco) {
+        runtime.invasao.recruta = {
+          n: reforco, funcao: EQUIPE_NPC[reforco], aliado: true,
+          x: 795, y: 680, ang: 0, dir: 2, cd: 0, anda: 0, golpe: 0,
+        };
+        aliados.push(runtime.invasao.recruta);
+        avisar("mundo", `${GUILDAS[s.guilda][0]} enviou ${reforco} para defender Veyr.`);
+      }
+    }
+  }
   runtime.portalAtual = { rank: e.indice, tipo: "ruptura" };
   transicaoPortal(true, e.indice, "ruptura");
   avisar("mundo", "Emergência · proteja o pátio de Veyr");
   menu();
 }
 
+export function restaurarDefesa() {
+  const reforco = runtime.invasao?.recruta;
+  const indice = aliados.indexOf(reforco);
+  if (indice >= 0) aliados.splice(indice, 1);
+  runtime.invasao = null;
+  runtime.defesaRuptura = false;
+}
+
 export function concluirRuptura() {
+  if (!runtime.defesaRuptura || runtime.ms.length) return;
+  const invasao = runtime.invasao;
+  if (invasao?.onda === 1) {
+    invasao.onda++;
+    const { indice } = invasao;
+    const arauto = criatura(823, 590, 155 + 34 * indice, 15 + indice * 3, true, ["orc", "#bb7363"]);
+    Object.assign(arauto, { nome: "Arauto da Brecha", desafio: "guardiao" });
+    runtime.ms.push(arauto, ...[773, 873].map(x => criatura(x, 614, 40 + indice * 8, 9 + indice, false, ["orc", "#91966f"])));
+    avisar("mundo", "Associação · o Arauto da Brecha cruzou a ruptura. Defenda o pátio.");
+    return;
+  }
   s.rupturasContidas = (s.rupturasContidas ?? 0) + 1;
   resolverEmergencia(eventoAtual());
-  s.cristaisMana += 60;
-  alterarMaterial("essencia", 2);
+  const cristais = invasao ? 100 : 60;
+  const essencias = invasao ? 3 : 2;
+  s.cristaisMana += cristais;
+  alterarMaterial("essencia", essencias);
   transitar("concluida");
-  fim("Ruptura contida · 60 Cristais de Mana e duas essências.");
+  fim(`Ruptura contida · ${cristais} Cristais de Mana e ${essencias} essências.`);
 }
 
 export function quadroIncursao(pai) {

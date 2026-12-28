@@ -1,8 +1,12 @@
+import { COLECOES } from "./arsenal-expansao.js";
+import { PECAS } from "./arsenal.js";
+import { ESPECIALIZACOES } from "./especializacoes.js";
+import { alterarMaterial } from "./materiais.js";
 import { s, salvar } from "./save.js";
 import { runtime } from "./runtime.js";
 import { aliados } from "./party.js";
 import { entrar, criatura, fim } from "./dungeons.js";
-import { podeEquipar, ganharExclusivo, nome } from "./items.js";
+import { podeEquipar, ganhar, ganharExclusivo, nome } from "./items.js";
 import { CLASSES } from "./catalogs.js";
 import { menu } from "./interface.js";
 import { notificar, vozDoSistema } from "./sistema.js";
@@ -10,6 +14,7 @@ import { premiarProva, premiarSistema } from "./system-journey.js";
 import { vidaMax, energiaMax } from "./player.js";
 
 export const PROVAS = {
+  individual: { nome: "Fenda individual · Câmara da Contraface", minutos: 6, penalidade: 0 },
   dupla: { nome: "Fenda dupla · Duas Margens", minutos: 12, penalidade: 0 },
   vigilia: { nome: "Sobrevivência · A Vigília", minutos: 3, penalidade: 2 },
   classe: { nome: "Prova de mudança de classe", minutos: 8, penalidade: 2 },
@@ -20,7 +25,9 @@ export const PROVAS = {
 export const podeEvoluirClasse = () => Boolean(s.segundoDespertar && s.classe &&
   !s.sistema.evolucoes.includes(s.classe) && s.sistema.sigilos >= 4);
 
+export const podeAbrirContraface = () => Boolean(s.segundoDespertar && s.sistema.evolucoes.includes(s.classe));
 export const provaDeOndas = (tipo) => ["vigilia", "penalidade", "evolucao"].includes(tipo);
+export const provaDeArena = tipo => provaDeOndas(tipo) || tipo === "individual";
 
 export function resolverProva(sucesso) {
   const sistema = s.sistema;
@@ -30,7 +37,7 @@ export function resolverProva(sucesso) {
   if (partida) aliados.splice(0, aliados.length, ...partida.aliados);
   runtime.provaAtiva = null;
   sistema.prova = null;
-  if (sucesso) {
+  if (sucesso && (!["classe", "evolucao"].includes(tipo) || Object.hasOwn(CLASSES, alvo))) {
     if (tipo === "classe") {
       s.classe = alvo;
       if (!sistema.ramos.includes(alvo)) sistema.ramos.push(alvo);
@@ -47,11 +54,36 @@ export function resolverProva(sucesso) {
     } else if (tipo === "evolucao") {
       if (!sistema.evolucoes.includes(alvo)) sistema.evolucoes.push(alvo);
       notificar("classe", `Especialização confirmada · ${CLASSES[alvo][0]}.`, { nivel: "cinema" });
+    } else if (tipo === "individual") {
+      const nivel = partida?.etapa ?? 1;
+      if (nivel > sistema.camaraNivel) {
+        sistema.camaraNivel = nivel;
+        premiarSistema({ ecos: 7 + nivel * 3, sigilos: 2 + nivel, cura: .25 });
+        alterarMaterial("runa", 1);
+        if (nivel === 1) notificar("habilidade", "Pulso do Intervalo agora enfraquece alvos por mais tempo na borda de sua onda.");
+        if (nivel === 1) sistema.marcas.ressonancia = true;
+      }
+      const colecao = COLECOES[alvo || s.classe]?.find(kit => kit.contraface);
+      if (nivel === 3 && colecao && Math.random() < .28) {
+        const novos = colecao.modelos.filter(modelo => !s.bag.some(item => item.modelo === modelo));
+        const urnas = novos.length ? novos : colecao.modelos;
+        const modelo = urnas[Math.floor(Math.random() * urnas.length)];
+        const peca = PECAS[modelo];
+        const item = ganhar(peca.slot, peca.t, peca.tipo, modelo);
+        notificar("recompensa", `${nome(item)} · troféu de linhagem em +0.`);
+      }
+      const exclusivo = ganharExclusivo("elmo-contraface");
+      if (exclusivo) notificar("recompensa", `${nome(exclusivo)} encontrado · +0.`);
+      notificar("concluida", `Contraface vencida · profundidade ${nivel}.`);
     } else if (tipo === "penalidade") {
       sistema.penalidade = false;
       notificar("concluida", "A Câmara de Compensação liberou sua assinatura.");
     } else {
       premiarProva(tipo);
+      if (tipo === "dupla" && partida?.margemAvancada) {
+        alterarMaterial("runa", 1);
+        notificar("recompensa", "Segunda Margem estabilizada · Pedra Rúnica registrada.");
+      }
       const exclusivo =
         tipo === "dupla"
           ? ganharExclusivo("fratura")
@@ -99,6 +131,8 @@ export async function iniciarProva(tipo, alvo = "") {
   } else if (tipo === "evolucao") {
     if (!podeEvoluirClasse()) return false;
     alvo = s.classe;
+  } else if (tipo === "individual") {
+    if (!podeAbrirContraface()) return false;
   } else if (tipo === "penalidade") {
     if (!sistema.penalidade) return false;
   } else if (!sistema.chaves[tipo]) return false;
@@ -114,15 +148,23 @@ export async function iniciarProva(tipo, alvo = "") {
   };
   runtime.provaAtiva = {
     tipo,
-    etapa: 1,
+    margemAvancada: tipo === "dupla" && sistema.capitulo === 4,
+    etapa: tipo === "individual" ? Math.min(3, sistema.camaraNivel + 1) : 1,
     aliados: aliados.splice(0),
     restante: tipo === "penalidade" ? 32 : tipo === "evolucao" ? 48 : 45,
     reforco: 0,
     trocando: false,
   };
-  if (provaDeOndas(tipo)) {
+  if (provaDeArena(tipo)) {
     runtime.h.x = 600;
     runtime.h.y = 648;
+  }
+  if (tipo === "individual") {
+    const nivel = runtime.provaAtiva.etapa;
+    const guardiao = criatura(600, 581, 460 + nivel * 140, 19 + nivel * 7, true, ["vampire", "#74cabd"]);
+    Object.assign(guardiao, { nome: "Neral do Fio Partido", contraface: nivel, essencia: "neral" });
+    runtime.ms.push(guardiao);
+    vozDoSistema("Neral · Você trouxe sua assinatura. Eu trouxe o que ela esconde.", true);
   }
   notificar(
     "missao",
@@ -149,7 +191,9 @@ export function atravessarProva() {
       runtime.h.vida = Math.min(vida, vidaMax());
       runtime.h.energia = Math.min(energia, energiaMax());
       vozDoSistema(
-        "A segunda margem recebeu você. A vitalidade atravessou com o mesmo pulso.",
+        prova.margemAvancada
+          ? "A segunda margem endureceu. O Vigia do Espelho prepara sua resposta."
+          : "A segunda margem recebeu você. A vitalidade atravessou com o mesmo pulso.",
         true,
       );
     });
@@ -166,7 +210,15 @@ export function passoProva(dt) {
     fim("O prazo da prova terminou.");
     return;
   }
-  if (!provaDeOndas(prova.tipo) || runtime.saidaCripta) return;
+  if (runtime.saidaCripta) return;
+  if (prova.tipo === "individual") {
+    if (runtime.guardiaoDerrotado && !runtime.ms.length) {
+      runtime.saidaCripta = true;
+      vozDoSistema("Neral cedeu. Volte ao portal e feche a Contraface.");
+    }
+    return;
+  }
+  if (!provaDeOndas(prova.tipo)) return;
   prova.restante = Math.max(0, prova.restante - dt);
   prova.reforco -= dt;
   if (prova.restante > 0 && prova.reforco <= 0) {
@@ -180,7 +232,7 @@ export function passoProva(dt) {
           (evolução ? 68 : 22) + 3 * Math.floor(((evolução ? 48 : prova.tipo === "penalidade" ? 32 : 45) - prova.restante) / 9),
           evolução ? 14 : 6,
           false,
-          evolução ? ["caveira", "esq"] : null,
+          evolução ? ESPECIALIZACOES[s.classe]?.inimigos ?? null : null,
         ),
       );
   }

@@ -584,6 +584,28 @@ function vestirCicatriz(x, slot, direcao) {
 
 function veste(x, id, direcao) {
   const [slot, classe] = id.split("-");
+  if (id === "capa-raizes") {
+    const perfil = direcao % 2;
+    if (perfil) x.transform(.67, 0, direcao === 1 ? .3 : -.3, 1, direcao === 1 ? 3 : -3, 0);
+    forma(x, [[-8,-8],[8,-8],[10,3],[9,12],[6,16],[2,13],[-1,17],[-4,14],[-8,16],[-11,9]], "#101b1c");
+    forma(x, [[-7,-7],[7,-7],[9,4],[7,12],[6,14],[2,11],[-1,15],[-4,12],[-8,14],[-9,8]], "#384b37");
+    linha(x, [[-6,-5],[-2,1],[-5,5],[-3,9],[-5,12]], "#8e9460", 1);
+    linha(x, [[4,-5],[2,0],[5,3],[3,9],[5,11]], "#708662", 1.25);
+    linha(x, [[-1,-6],[0,-2],[-3,4],[-1,7],[-2,13]], "#192a25", 1.3);
+    return;
+  }
+  if (id === "elmo-contraface") {
+    forma(x, [[-9,2],[-8,-6],[-4,-10],[2,-11],[7,-8],[9,-3],[7,5],[3,9],[-4,8]], "#101927");
+    forma(x, [[-8,1],[-7,-6],[-4,-9],[2,-10],[6,-7],[7,-3],[5,5],[2,7],[-3,7]], "#344557");
+    forma(x, [[-7,-3],[-4,-8],[1,-9],[3,-6],[0,-3],[-3,-2],[-6,2]], "#6c8590");
+    linha(x, [[3,-9],[1,-4],[3,-1],[0,2],[2,7]], "#a2f1d7", .9);
+    if (direcao !== 0) {
+      forma(x, [[-7,-1],[-3,-2],[0,-1],[-3,1],[-6,1]], "#101927");
+      forma(x, [[3,-1],[6,-2],[6,1],[3,1]], "#142430");
+      linha(x, [[-6,3],[-4,6],[-2,6]], "#969aab", .8);
+    }
+    return;
+  }
   if (classe === "cicatriz") return vestirCicatriz(x, slot, direcao);
   const especial = {
     colosso: ["guardiao", ["#223c39", "#5a8b6e", "#c4e7a4"]],
@@ -1017,15 +1039,22 @@ export function giroArsenal(lin, col, pose, arco) {
   return GIROS[lin][col];
 }
 
-export function pontaArsenal(lin, col, pose, id) {
+export function pilotoDoDesenho(id) {
+  const colecao = COLECAO_POR_PECA[id];
+  const piloto = PILOTOS_LPC[colecao?.classe];
+  return piloto && piloto.id === colecao.id ? piloto : null;
+}
+
+export function pontaArsenal(lin, col, pose, id, refinado = false) {
   const [x, y] = MAOS[lin][col];
   const arco = arcoArte(id);
   const pontos = COLECAO_POR_PECA[id]?.pontos ?? PERFIS[id] ?? PERFIS.espada;
-  const [tx, ty] = !id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a);
+  const piloto = refinado ? pilotoDoDesenho(id) : null;
+  const [tx, ty] = piloto?.ponta ?? (!id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a));
   const giro = giroArsenal(lin, col, pose, arco);
-  const escala = id ? ESCALA_ARMA : 1;
+  const escala = id && !piloto ? ESCALA_ARMA : 1;
   const coleção = COLECAO_POR_PECA[id];
-  const [a, b] = coleção?.pontos ? proporcaoForja(coleção) : [1, 1];
+  const [a, b] = coleção?.pontos && !piloto ? proporcaoForja(coleção) : [1, 1];
   return {
     x,
     y,
@@ -1038,8 +1067,7 @@ export function folhaArsenal(camada, pose) {
   const [id, ...opcoes] = camada.slice(1).split(":");
   const lado = opcoes.includes("esq") ? "esq" : "";
   const colecao = COLECAO_POR_PECA[id];
-  const candidato = PILOTOS_LPC[colecao?.classe];
-  const piloto = opcoes.includes("refino") && candidato?.id === colecao?.id ? candidato : null;
+  const piloto = opcoes.includes("refino") ? pilotoDoDesenho(id) : null;
   const cache = piloto ? atlasRefino : atlas;
   const chave = camada + ":" + pose;
   if (cache.has(chave)) {
@@ -1181,6 +1209,7 @@ export function pintarIconeArsenal(x, desenho) {
   const colecao = COLECAO_POR_PECA[desenho];
   if (colecao) {
     const slot = desenho.split("-")[0];
+    const piloto = pilotoDoDesenho(desenho);
     if (slot === "arma") {
       const minimo = Math.min(...colecao.pontos.map(([, b]) => b));
       const maximo = Math.max(...colecao.pontos.map(([, b]) => b));
@@ -1189,10 +1218,12 @@ export function pintarIconeArsenal(x, desenho) {
       const escala = Math.min(0.98, 40 / (maximo - minimo));
       x.scale(escala, escala);
       x.translate(0, -(maximo + minimo) / 2);
-      arma(x, desenho);
+      if (piloto) armaRefino(x, piloto);
+      else arma(x, desenho);
     } else {
-      const a = folhaArsenal("@" + desenho, "walk");
-      const t = a.height / 4;
+      const a = folhaArsenal("@" + desenho + (piloto ? ":refino" : ""), "walk");
+      const res = Number(a.dataset.resolucao);
+      const t = a.height / (4 * res);
       const m = (t - 64) / 2;
       const [sx, sy, largura, altura] = {
         elmo: [13,4,38,34], peito: [6,25,52,34], capa: [9,26,46,39],
@@ -1201,7 +1232,7 @@ export function pintarIconeArsenal(x, desenho) {
       const fator = 44 / Math.max(largura, altura);
       const frente = slot === "capa" ? 0 : 2;
       x.imageSmoothingEnabled = false;
-      x.drawImage(a, m+sx, frente*t+m+sy, largura, altura,
+      x.drawImage(a, (m+sx)*res, (frente*t+m+sy)*res, largura*res, altura*res,
         (48-largura*fator)/2, (48-altura*fator)/2, largura*fator, altura*fator);
     }
     x.restore();

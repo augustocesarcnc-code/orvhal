@@ -99,7 +99,7 @@ function boneco(o, partes, utensilio) {
     else ctx.drawImage(atlas, etapa * t, lin * t, t, t, x, y, d, d);
   };
   for (const [ordem, p] of camadas.entries()) {
-    const u = o === runtime.h && runtime.brilhos[p];
+    const u = o === runtime.h && (runtime.brilhos[p] ?? runtime.brilhos[p.replace(":refino", "")]);
     ctx.shadowColor = u && s.cfg.brilho ? u[0] : "transparent";
     ctx.shadowBlur = u
       ? u[1] * (1 + 0.35 * Math.sin(performance.now() / 200))

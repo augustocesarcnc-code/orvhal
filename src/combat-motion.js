@@ -153,6 +153,7 @@ function amostrarRastro(o) {
     col,
     a.perfil.pose,
     a.arma,
+    a.refinoArma,
   );
   const e = o.esc || 1;
   const converter = (u, v) => {

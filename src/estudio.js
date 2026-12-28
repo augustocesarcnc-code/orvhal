@@ -2,7 +2,7 @@ import { COLECOES } from "./arsenal-expansao.js";
 import { $, ctx } from "./canvas.js";
 import { spritesProntos } from "./assets.js";
 import { boneco } from "./animation.js";
-import { camadasCom, corBrilho } from "./equipment.js";
+import { aplicarRefino, camadasCom, corBrilho } from "./equipment.js";
 import { desenhoItem, camadaArsenal } from "./arsenal-art.js";
 import { PECAS, AMOSTRAS } from "./arsenal.js";
 import { CLASSES } from "./catalogs.js";
@@ -76,6 +76,7 @@ opcoes(
     oculta: "Fenda oculta",
     dupla: "Fenda dupla",
     vermelha: "Fenda Vermelha",
+    individual: "Câmara da Contraface",
     evolucao: "Provação do Pulso Duplo",
     penalidade: "Câmara de Compensação",
     classe: "Prova individual",
@@ -334,7 +335,7 @@ function preparar() {
   }
   if (equipado.arma) equipado.arma.armaTipo = equipado.arma.tipo;
   const up = Number(valores.forja.value);
-  partes = camadasCom((slot) => equipado[slot]);
+  partes = aplicarRefino(camadasCom((slot) => equipado[slot]));
   const ang = (Number(valores.direcao.value) * Math.PI) / 4;
   heroi = runtime.h = {
     x: 236,

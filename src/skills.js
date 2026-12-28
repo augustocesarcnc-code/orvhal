@@ -1,10 +1,11 @@
-import { desenhoItem } from "./arsenal-art.js";
+import { ESPECIALIZACOES } from "./especializacoes.js";
+import { desenhoItem, pilotoDoDesenho } from "./arsenal-art.js";
 import { somVFX } from "./audio.js";
 import { avisar } from "./sistema.js";
 import { menu } from "./interface.js";
 import { grauPratica, registrarPratica } from "./system-journey.js";
 import { moverNoPiso } from "./ambientes.js";
-import { s } from "./save.js";
+import { s, salvar } from "./save.js";
 import { CLASSES } from "./characters.js";
 import {
   cls,
@@ -60,12 +61,27 @@ const DESCRICOES = [
   "Dano e lentidão em 115 unidades.",
 ];
 
+export const grauTalento = () => s.sistema.talentos[s.classe] ?? 0;
+export const custoTalento = () => [3, 6, 9][grauTalento()];
+export function podeAprenderTalento() {
+  const grau = grauTalento(), especialidade = ESPECIALIZACOES[s.classe];
+  return Boolean(especialidade && !runtime.ativo && s.sistema.evolucoes.includes(s.classe) &&
+    grau < 3 && grauPratica(especialidade.pratica) >= grau + 1 && s.sistema.sigilos >= custoTalento());
+}
+export function aprenderTalento() {
+  if (!podeAprenderTalento()) return false;
+  s.sistema.sigilos -= custoTalento();
+  s.sistema.talentos[s.classe]++;
+  salvar();
+  return true;
+}
+const supremaAscendente = () => grauTalento() >= 3;
 export const custoHabilidade = (n) => CUSTOS[n];
 export const energiaSuficiente = (n) => runtime.h.energia >= custoHabilidade(n);
 export function recargaHabilidade(n) {
   const base = HAB[n]?.[2] ?? BASE_RECARGA_ESPECIAL[n];
   const dominio = HAB[n] ? 1 - 0.06 * grau(n) - 0.025 * grauPratica(n) : 1;
-  return base * dominio * fatorRecargaEnergia();
+  return base * dominio * fatorRecargaEnergia() * (n === 6 && cls("guardiao") && grauTalento() ? .9 : 1);
 }
 const MULTIPLICADORES = { 0: 2, 1: 2.6, 4: 1.2, 5: 4, 8: 1.4 };
 const SUPREMAS = {
@@ -76,7 +92,8 @@ const SUPREMAS = {
   clerigo: 3,
 };
 const curaBase = (fracao) =>
-  vidaMax() * fracao * (1 + bonusCura()) * (passivoArma("cura") ? 1.12 : 1);
+  vidaMax() * fracao * (1 + bonusCura()) * (passivoArma("cura") ? 1.12 : 1) *
+  (cls("clerigo") && grauTalento() ? 1.10 : 1);
 const fracaoCura = () => (cls("clerigo") ? 0.5 : 0.35);
 
 export function danoHabilidade(n) {
@@ -85,20 +102,21 @@ export function danoHabilidade(n) {
       ? (1 + bonusArcano()) * (passivoArma("magia") ? 1.08 : 1)
       : 1;
     const arco = cls("arqueiro") ? 1 + bonusArco() : 1;
-    return ataque() * (SUPREMAS[s.classe] ?? 0) * arcano * arco;
+    return ataque() * (SUPREMAS[s.classe] ?? 0) * arcano * arco * (supremaAscendente() ? 1.12 : 1);
   }
   const potencia =
     n === 8
       ? 1
       : (cls("mago") ? 1.6 : 1) *
         (1 + 0.15 * grau(n) + 0.04 * grauPratica(n)) *
-        (passivoArma("magia") ? 1.08 : 1);
+        (passivoArma("magia") ? 1.08 : 1) *
+        (grauTalento() && ESPECIALIZACOES[s.classe]?.pratica === n ? 1.10 : 1);
   return ataque() * (MULTIPLICADORES[n] ?? 0) * potencia * (1 + bonusArcano());
 }
 export function descreverHabilidade(n) {
   if (n === 2) return `Cura até ${Math.round(curaBase(fracaoCura()))} de vida.`;
   if (n === 7 && cls("guardiao"))
-    return "Restaura toda a vida e bloqueia dano por 10 s.";
+    return `Restaura toda a vida e bloqueia dano por ${supremaAscendente() ? 12 : 10} s.`;
   const dano = danoHabilidade(n);
   if (!dano) return DESCRICOES[n];
   const valor = Math.round(dano).toLocaleString("pt-BR");
@@ -126,6 +144,7 @@ function gastarEnergia(n, silencioso = false) {
 const contexto = () => ({
   classe: s.classe,
   arma: desenhoItem(usa("arma")),
+  refinoArma: Boolean(pilotoDoDesenho(desenhoItem(usa("arma")))),
   habilidade: true,
 });
 
@@ -248,7 +267,15 @@ function habilidade(n, silencioso = false) {
   animarCombate(
     h,
     MOVIMENTOS[CHAVES_HABILIDADES[n]],
-    () => executar(n, h, dano, alvo),
+    () => {
+      executar(n, h, dano, alvo);
+      const dominio = grauPratica(n);
+      const perfil = ESPECIALIZACOES[s.classe];
+      if (dominio >= 3 && perfil) {
+        efeitoCombate(CHAVES_HABILIDADES[n], h.x, h.y - 9, 25 + dominio * 6, h.ang, .48);
+        if (dominio === 5) somVFX(perfil.efeito, 290, "impacto");
+      }
+    },
     contexto(),
   );
 }
@@ -284,7 +311,7 @@ const contatoSupremo = {
     }
   },
   guardiao(h) {
-    runtime.barreira = 10;
+    runtime.barreira = supremaAscendente() ? 12 : 10;
     h.vida = vidaMax();
     efeitoCombate("supGuardiao", h.x, h.y - 16, 103, 0, 1.02);
   },
@@ -334,9 +361,46 @@ function suprema() {
     () => {
       runtime.tremor = 0.5;
       contatoSupremo[c](h, v);
+      if (supremaAscendente()) {
+        efeitoCombate("pulso", h.x, h.y - 8, 133, h.ang, .88);
+        somVFX(ESPECIALIZACOES[c].efeito, 156, "impacto");
+      }
     },
     contexto(),
   );
+}
+
+export function tecnicaSecreta() {
+  const h = runtime.h, classe = s.classe, perfil = ESPECIALIZACOES[classe];
+  if (!perfil || grauTalento() < 2 || !runtime.ativo || h.golpe > 0 ||
+      h.energia < 28 || (h.tecnicaEm ?? 0) > performance.now()) return;
+  const dano = ataque() * 2.25 * (classe === "mago" ? 1 + bonusArcano() : 1);
+  const candidatos = aoRedor(h, perfil.raio).sort((a, b) => classe === "assassino"
+    ? a.vida / a.max - b.vida / b.max : distancia(a, h) - distancia(b, h));
+  if (!candidatos.length && !["guardiao", "clerigo"].includes(classe)) return;
+  h.energia -= 28;
+  h.tecnicaEm = performance.now() + 19_000;
+  animarCombate(h, MOVIMENTOS[classe], () => {
+    efeitoCombate(perfil.efeito, h.x, h.y - 10, Math.min(120, perfil.raio), h.ang, .82);
+    if (classe === "guardiao") runtime.barreira = Math.max(runtime.barreira, 5);
+    if (classe === "clerigo") restaurar(.30);
+    const total = classe === "assassino" ? 1 : classe === "arqueiro" ? 3 : candidatos.length;
+    for (const m of candidatos.slice(0, total)) {
+      if (!runtime.ms.includes(m) || m.vida <= 0) continue;
+      if (classe === "arqueiro") {
+        lancar("flecha", maoCombate(h), { x: m.x, y: m.y - 9 }, 500, p => {
+          if (runtime.ms.includes(m) && Math.hypot(p.x - m.x, p.y - (m.y - 9)) < 31 * m.esc) {
+            ferir(m, dano);
+            efeitoCombate("flecha", p.x, p.y, 27, p.ang, .35);
+          }
+        });
+      } else {
+        ferir(m, dano * (classe === "assassino" && m.vida < m.max * .4 ? 1.55 : 1));
+        if (classe !== "assassino") m.gelo = Math.max(m.gelo ?? 0, m.chefe ? .4 : 1.3);
+      }
+    }
+  }, contexto());
+  return true;
 }
 
 export function pulsoIntervalar() {
@@ -356,7 +420,7 @@ export function pulsoIntervalar() {
     () => {
       efeitoCombate("pulso", h.x, h.y - 7, 115, 0, 0.62);
       for (const m of aoRedor(h, 115)) {
-        m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : 1.8);
+        m.gelo = Math.max(m.gelo ?? 0, m.chefe ? 0.6 : s.sistema.camaraNivel ? 2.7 : 1.8);
         ferir(m, danoHabilidade(8));
       }
     },

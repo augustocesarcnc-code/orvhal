@@ -1,5 +1,15 @@
 import { COLECOES, PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 export const PECAS = {
+  "capa-raizes": {
+    nome: "Véu das Raízes", slot: "capa", desenho: "capa-raizes",
+    t: 2, chance: .075, origem: "Fenda oculta · Ocultador das Raízes",
+    historia: "Tecido resinoso revestido de lâminas de casca, colhido sob o Bosque Sombrio.",
+  },
+  "elmo-contraface": {
+    nome: "Máscara do Fio Partido", slot: "elmo", desenho: "elmo-contraface",
+    t: 3, chance: .09, origem: "Câmara da Contraface · Neral",
+    historia: "Duas metades de lúnula escurecida guardam uma costura de vidro verde.",
+  },
   "vinco-rubro": {
     nome: "Vinco de Varkel", slot: "arma", tipo: "lança", desenho: "vinco-rubro",
     t: 2, chance: .08, origem: "Fenda Vermelha · Varkel, Rei da Cicatriz",

@@ -2103,21 +2103,21 @@ test("aviso importante toma o rodapé no celular sem ocultar avisos da Associaç
   assert.equal(await faixa.getByText("Progresso rotineiro.").count(), 0);
 });
 
-test("galeria veste as 30 coleções e mostra as peças do mesmo arsenal do jogo", async () => {
+test("galeria veste as 36 coleções e mostra as peças do mesmo arsenal do jogo", async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
   try {
     const erros = [];
     page.on("pageerror", (erro) => erros.push(erro.message));
     await page.goto(url + "/src/galeria.html");
     await page.locator('#colecoes[aria-busy="false"]').waitFor();
-    assert.equal(await page.locator("article").count(), 30);
-    assert.equal(await page.locator("article canvas").count(), 60);
+    assert.equal(await page.locator("article").count(), 36);
+    assert.equal(await page.locator("article canvas").count(), 72);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     await page.getByRole("link", { name: "Inspecionar conjunto" }).last().click();
     await page.waitForFunction(() => document.querySelector("#estado").textContent.includes("Repouso"));
     assert.equal(await page.locator("#classe").inputValue(), "clerigo");
-    assert.equal(await page.locator("#colecao").inputValue(), "clerigo-5");
-    assert.equal(await page.locator("#arma").inputValue(), "arma-clerigo-5");
+    assert.equal(await page.locator("#colecao").inputValue(), "clerigo-contraface");
+    assert.equal(await page.locator("#arma").inputValue(), "arma-clerigo-contraface");
     await page.selectOption("#direcao", "5");
     await page.selectOption("#acao", "corrida");
     await page.waitForFunction(() => document.querySelector("#estado").textContent.includes("Corrida"));
@@ -2152,7 +2152,7 @@ test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição"
     const erros = [];
     const origens = new Set();
     for (const kits of Object.values(COLECOES)) {
-      if (kits.length !== 5) erros.push("progressão");
+      if (kits.length !== 6) erros.push("progressão");
       for (const kit of kits) {
         if (!ARMAS[kit.tipo].classes.includes(kit.classe)) erros.push(kit.arma);
         if (kit.modelos.length !== 7 || kit.modelos.some((m) => PECAS[m]?.t !== kit.t))
@@ -2228,7 +2228,7 @@ test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição"
   });
   assert.deepEqual(auditoria, {
     erros: [], completa: 5, incompleta: 0, antes: true, nivelBaixo: false, outraClasse: false,
-    requisitos: [29, 4], origens: 5, armaAtrás: true,
+    requisitos: [29, 4], origens: 6, armaAtrás: true,
     saques: [null, "arma-guerreiro-3", "arma-guerreiro-4", "arma-guerreiro-3", "arma-guerreiro-4", "arma-guerreiro-5", null],
   });
   await page.reload();
@@ -2337,7 +2337,7 @@ test("a amostra LPC compara seis classes sem alterar as coleções do jogo", asy
       }
       return { checagens, coleções: Object.values(COLECOES).flat().length };
     });
-    assert.deepEqual(verificação, { checagens: [], coleções: 30 });
+    assert.deepEqual(verificação, { checagens: [], coleções: 36 });
     assert.deepEqual(erros, []);
   } finally {
     await page.close();
@@ -2543,5 +2543,136 @@ test("A prova de evolução e a compensação reutilizam o saldo e o portal do S
   assert.deepEqual(prova, {
     entrou: true, vínculo: true, ganho: 4, repetiu: false, vigilia: true,
     registrada: true, entrouCamara: true, penalidade: false, créditos: 20,
+  });
+});
+
+test("o Exército extrai uma essência, preserva o Vestígio da Etapa 2 e salva nome e grau", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      versao: 2, nome: "Saori", criado: 1, classe: "mago", lv: 25, rankOficial: 2,
+      forca: 38, energia: 45, vigor: 30, segundoDespertar: 1000, rotasRubras: 1,
+      sistema: { manifesto: true, capitulo: 4, sigilos: 30, vestigioGrau: 2 },
+    },
+  });
+  await page.evaluate(async () => {
+    const { entrar, criatura } = await import("/src/dungeons.js");
+    const { runtime } = await import("/src/runtime.js");
+    await entrar(2, "vermelha");
+    const sentinela = criatura(600, 574, 85, 14, false, ["orc", "#ef9383"]);
+    Object.assign(sentinela, { vida: 0, essencia: "brasa" });
+    runtime.ms = [sentinela];
+    window.avancarFrames(2);
+    Math.random = () => 0;
+    (await import("/src/system-panel.js")).abrirSecaoSistema("Exército");
+  });
+  await page.getByRole("button", { name: /Extrair Sentinela de Brasa/ }).click();
+  const sentinela = page.locator(".ecos-grade section").filter({ hasText: "Sentinela de Brasa" });
+  await sentinela.getByRole("textbox").fill("Farpa");
+  await sentinela.getByRole("button", { name: "Salvar nome" }).click();
+  const farpa = page.locator(".ecos-grade section").filter({ has: page.getByRole("heading", { name: "Farpa" }) });
+  await farpa.getByRole("button", { name: "Evoluir · 4 Créditos" }).click();
+  await farpa.getByRole("button", { name: "Convocar" }).click();
+  const convocadas = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { invocarEntidade } = await import("/src/reliquias.js");
+    return [invocarEntidade("varkel"), invocarEntidade("brasa"), runtime.invocacoes.map(a => [a.n, a.grau])];
+  });
+  assert.deepEqual(convocadas, [true, false, [["Farpa", 1], ["Vestígio de Varkel", 2]]]);
+  await farpa.getByRole("button", { name: "Dispensar" }).click();
+  assert.equal(await farpa.getByRole("button", { name: "Convocar" }).isDisabled(), true);
+  await page.reload();
+  await entrar(page);
+  const x = await ficha(page);
+  assert.deepEqual(x.sistema.entidades.brasa, { nome: "Farpa", grau: 1 });
+  assert.equal(x.sistema.vestigioGrau, 2);
+  assert.equal(x.sistema.sigilos, 26);
+});
+
+test("Contraface exige especialização, aplica três fases e concede o prêmio de profundidade uma vez", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      versao: 2, nome: "Saori", criado: 1, classe: "guerreiro", lv: 25, rankOficial: 2,
+      forca: 32, vigor: 25, segundoDespertar: 1000, rotasRubras: 1,
+      sistema: { manifesto: true, capitulo: 4, sigilos: 30, evolucoes: ["guerreiro"],
+        usos: [0,30,0,0,0,0,0] },
+    },
+  });
+  await page.evaluate(async () => (await import("/src/system-panel.js")).abrirSecaoSistema("Habilidades"));
+  for (const custo of [3, 6, 9]) await botao(page, `Desbloquear · ${custo} Créditos`).click();
+  assert.equal(await page.getByText("Aprendido", { exact: true }).count(), 3);
+  await botao(page, "Provas").click();
+  await botao(page, "Abrir Câmara da Contraface").click();
+  await page.waitForFunction(async () => (await import("/src/runtime.js")).runtime.provaAtiva?.tipo === "individual");
+  const estado = await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { runtime } = await import("/src/runtime.js");
+    const { atualizarChefes } = await import("/src/bosses.js");
+    const { concluirFenda } = await import("/src/dungeons.js");
+    const { invocarEntidade } = await import("/src/reliquias.js");
+    const chefe = runtime.ms[0];
+    concluirFenda();
+    const travada = runtime.ativo;
+    const fases = [];
+    for (const fracao of [1, .55, .22]) {
+      chefe.nasce = 0;
+      chefe.vida = chefe.max * fracao;
+      atualizarChefes(.01);
+      atualizarChefes(1);
+      fases.push([chefe.faseContraface ?? 0, chefe.areas?.length ?? 0]);
+    }
+    const bloqueiaInvocacao = !invocarEntidade("varkel");
+    chefe.vida = 0;
+    window.avancarFrames(1);
+    const portal = runtime.saidaCripta;
+    concluirFenda();
+    concluirFenda();
+    return { travada, fases, bloqueiaInvocacao, portal, nivel: s.sistema.camaraNivel,
+      runa: s.materiais.runa, creditos: s.sistema.sigilos, talento: s.sistema.talentos.guerreiro };
+  });
+  assert.deepEqual(estado.fases.map(fase => fase[0]), [0, 1, 2]);
+  assert.equal(estado.fases[1][1] > 0 && estado.fases[2][1] > 0, true);
+  assert.deepEqual({ ...estado, fases: undefined }, {
+    travada: true, fases: undefined, bloqueiaInvocacao: true, portal: true,
+    nivel: 1, runa: 1, creditos: 15, talento: 3,
+  });
+});
+
+test("ruptura de rank C mobiliza reforço de guilda e paga só após o Arauto cair", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      versao: 2, nome: "Iara", criado: 1, classe: "clerigo", lv: 25, rankOficial: 2,
+      cristaisMana: 30, guilda: "vigias",
+    },
+  });
+  await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    s.incursao = { id: 123, abriu: Date.now(), indice: 2, fase: "ruptura", fila: false, cacadores: [], rup: true };
+  });
+  await botao(page, "Fendas").click();
+  await botao(page, "Responder à ruptura em Veyr").click();
+  await botao(page, "Fugir").waitFor();
+  const resultado = await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { runtime } = await import("/src/runtime.js");
+    const { aliados } = await import("/src/party.js");
+    const { concluirRuptura } = await import("/src/incursoes.js");
+    const reforco = aliados.some(a => a === runtime.invasao.recruta);
+    for (const m of runtime.ms) m.vida = 0;
+    window.avancarFrames(1);
+    const arauto = runtime.ms.find(m => m.nome === "Arauto da Brecha");
+    const saldoIntermediario = s.cristaisMana;
+    for (const m of runtime.ms) m.vida = 0;
+    window.avancarFrames(1);
+    concluirRuptura();
+    return {
+      reforco, arauto: Boolean(arauto), saldoIntermediario, saldo: s.cristaisMana,
+      retirouReforco: aliados.length === 0, contidas: s.rupturasContidas,
+    };
+  });
+  assert.deepEqual(resultado, {
+    reforco: true, arauto: true, saldoIntermediario: 30, saldo: 130, retirouReforco: true, contidas: 1,
   });
 });

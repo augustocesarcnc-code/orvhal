@@ -58,6 +58,15 @@ const projetos = {
   ],
 };
 
+const contrafaces = {
+  guerreiro: ["Aço da Segunda Voz", aço, [1,1,5,1,2], "Montante do Juramento Mudo", "montante", "0,-39 4,-32 5,-12 10,-8 8,-5 3,-4 2,11 -3,12 -3,-4 -9,-6 -8,-9 -5,-12 -5,-31", "fio"],
+  assassino: ["Limiar sem Pegadas", breu, [0,3,3,3,0], "Talho do Vidro Cego", "adaga", "10,-26 11,-20 7,-15 4,-6 10,-4 7,-1 3,-2 2,10 -3,11 -3,0 -8,2 -10,-2 -4,-5 -1,-13 4,-22", "veio"],
+  guardiao: ["Bastião da Contraface", latão, [7,2,1,5,3], "Prumo das Muralhas", "maça", "0,-34 5,-30 10,-29 14,-24 11,-18 5,-15 3,-11 2,13 -3,14 -4,-12 -10,-17 -12,-22 -9,-28 -4,-29", "rebite"],
+  mago: ["Observância de Mercúrio", vidro, [0,1,1,0,1], "Agulha dos Dois Céus", "cajado", "0,-46 5,-38 13,-35 13,-27 9,-20 4,-19 3,-12 3,17 -2,19 -3,-12 -7,-20 -4,-28 -3,-36", "vazio"],
+  arqueiro: ["Serrilha de Vidro Verde", jade, [5,1,0,2,2], "Costela do Meridiano", "arco", "-17,-34 -9,-29 -3,-23 5,-18 6,-11 3,0 6,11 3,22 -4,25 -10,33 -18,32 -12,23 -7,17 -4,9 -3,-3 -2,-12 -5,-18 -12,-24", "veio"],
+  clerigo: ["Ordem da Luz Velada", marfim, [2,0,5,4,4], "Lâmpada da Hora Vazia", "cajado", "-10,-37 -4,-39 0,-35 6,-40 12,-36 11,-27 5,-23 3,-14 2,18 -3,18 -3,-15 -9,-24 -12,-30", "núcleo"],
+};
+
 export const PARTES_DO_CONJUNTO = {
   elmo: "Elmo", peito: "Couraça", pernas: "Perneiras",
   luvas: "Manoplas", botas: "Botas", capa: "Capa",
@@ -73,13 +82,16 @@ const cidades = {
 
 export const COLECOES = Object.fromEntries(Object.entries(projetos).map(([classe, linhas]) => [
   classe,
-  linhas.map(([nome, metal, corte, arma, tipo, contorno, miolo], t) => {
-    const id = `${classe}-${t + 1}`;
+  [...linhas, contrafaces[classe]].map(([nome, metal, corte, arma, tipo, contorno, miolo], indice) => {
+    const contraface = indice === linhas.length;
+    const t = contraface ? 3 : indice;
+    const id = `${classe}-${contraface ? "contraface" : t + 1}`;
     return {
-      id, nome, arma, tipo, metal, corte, miolo, classe, t, origem: ORIGENS[t],
+      id, nome, arma, tipo, metal, corte, miolo, classe, t, contraface,
+      origem: contraface ? "Câmara da Contraface · profundidade III" : ORIGENS[t],
       pontos: contorno.split(" ").map((ponto) => ponto.split(",").map(Number)),
-      nivel: [1, 5, 10, 19, 29][t],
-      rank: [0, 0, 2, 4, 4][t],
+      nivel: contraface ? 24 : [1, 5, 10, 19, 29][t],
+      rank: contraface ? 2 : [0, 0, 2, 4, 4][t],
       local: t === 0 ? "cidade" : cidades[classe],
       modelos: Object.keys(PARTES_DO_CONJUNTO).concat("arma").map((slot) => `${slot}-${id}`),
     };

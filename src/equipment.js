@@ -1,9 +1,11 @@
+import { refinarCamada } from "./arsenal-refino.js";
 import { PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 import { PECAS, CONJUNTOS } from "./arsenal.js";
 import {
   camadaArsenal,
   desenhoItem,
   pintarIconeArsenal,
+  pilotoDoDesenho,
 } from "./arsenal-art.js";
 import { val, podeEquipar } from "./items.js";
 import { SLOTS } from "./catalogs.js";
@@ -133,7 +135,9 @@ export function camadasCom(
     desenho ? camadaArsenal(desenho) : null,
   ].filter(Boolean);
 }
-const camadas = () => camadasCom(usa);
+export const aplicarRefino = (camadas) => camadas.map(camada =>
+  camada.startsWith("@") && pilotoDoDesenho(camada.slice(1).split(":")[0]) ? refinarCamada(camada) : camada);
+const camadas = () => aplicarRefino(camadasCom(usa));
 
 export function bonusConjunto(campo) {
   const peito = PECAS[usa("peito")?.modelo];

@@ -1,4 +1,4 @@
-import { provaDeOndas } from "./system-trials.js";
+import { provaDeArena } from "./system-trials.js";
 import { runtime } from "./runtime.js";
 import { s, salvar } from "./save.js";
 import { chamar, concluirFenda } from "./dungeons.js";
@@ -23,7 +23,7 @@ export const bauAtual = () => runtime.campoFenda?.tesouro ?? tesouro;
 export function guiaCripta() {
   if (runtime.saidaCripta) return saidaAtual();
   if (runtime.ms.length) return null;
-  if (provaDeOndas(runtime.provaAtiva?.tipo)) return null;
+  if (provaDeArena(runtime.provaAtiva?.tipo)) return null;
   const sala = salasAtuais()[runtime.onda];
   if (!sala) return null;
   if (runtime.campoFenda) return sala;
@@ -36,7 +36,7 @@ export function guiaCripta() {
 
 export function avancarCripta() {
   if (!runtime.criptaNova || runtime.ms.length ||
-      (provaDeOndas(runtime.provaAtiva?.tipo) && !runtime.saidaCripta)) return;
+      (provaDeArena(runtime.provaAtiva?.tipo) && !runtime.saidaCripta)) return;
   if (runtime.saidaCripta) {
     if (runtime.auto && pertoDo(saidaAtual(), 44)) concluirFenda();
     return;

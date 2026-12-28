@@ -115,6 +115,7 @@ const RANKS = [
 ];
 
 const TIPOS = {
+  individual: { cor: [35,150,146], acento: [216,255,219], w: 31, h: 76, motivo: "raiz", ritmo: .83 },
   evolucao: { cor: [57,132,203], acento: [199,237,254], w: 29, h: 72, motivo: "raiz", ritmo: .93 },
   penalidade: { cor: [117,95,184], acento: [182,178,237], w: 26, h: 70, motivo: "eclipse" },
   vermelha: { cor: [202,42,68], acento: [255,156,147], w: 38, h: 70, motivo: "brasa", ritmo: -1.4, desvio: 18 },

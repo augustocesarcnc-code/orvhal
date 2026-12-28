@@ -1,5 +1,13 @@
-import { aprenderEgide, temVestigio, custoVestigio, desenvolverVestigio } from "./reliquias.js";
-import { quantidade } from "./materiais.js";
+import { ganhar } from "./items.js";
+import {
+  aprenderEgide, custoEvolucao, dispensarEntidade, evoluirEntidade,
+  extrairEssencia, invocarEntidade, limiteInvocacoes, nomearEntidade, nomeEntidade,
+  podeInvocar, preferirEntidade, registroEntidade,
+} from "./reliquias.js";
+import { ENTIDADES } from "./entidades-catalogo.js";
+import { ESPECIALIZACOES } from "./especializacoes.js";
+import { aprenderTalento, custoTalento, grauTalento, podeAprenderTalento } from "./skills.js";
+import { alterarMaterial, quantidade } from "./materiais.js";
 import { receberContencao, atualizarDiariaSistema } from "./system-missions.js";
 import { eventoAtual } from "./incursoes.js";
 import { s } from "./save.js";
@@ -8,7 +16,7 @@ import { runtime } from "./runtime.js";
 import { abrir, feito, menu, abaStatus, abaPoderes } from "./interface.js";
 import { CLASSES } from "./catalogs.js";
 import { CAPITULOS, grauPratica, premiarSistema } from "./system-journey.js";
-import { iniciarProva, PROVAS, podeEvoluirClasse } from "./system-trials.js";
+import { iniciarProva, PROVAS, podeEvoluirClasse, podeAbrirContraface } from "./system-trials.js";
 import { TITULOS_SISTEMA } from "./system-state.js";
 import { HAB } from "./skills.js";
 import { dia } from "./quests.js";
@@ -24,6 +32,7 @@ const abas = [
   "Habilidades",
   "Recompensas",
   "Arquivo dimensional",
+  "Exército",
   "Provas",
   "Histórico",
 ];
@@ -125,7 +134,7 @@ function ocorrencia(pai) {
   if (r.fase === "recebida") el("p", "Recompensa recebida.", painel);
   if (r.fase === "pronta")
     bt(
-      "Resgatar 4 ecos e 2 Créditos do Sistema",
+      r.avancada ? "Resgatar 7 ecos, 4 Créditos e uma Pedra Rúnica" : "Resgatar 4 ecos e 2 Créditos do Sistema",
       () => {
         if (receberContencao()) feito();
       },
@@ -164,6 +173,32 @@ function missoes(pai) {
       "O nome que faltava",
       "Proteja Veyr pela Central de Incursões. Recompensa: 8 ecos, 4 Créditos do Sistema e recuperação de vitalidade.",
     );
+  if (s.segundoDespertar) {
+    const hoje = dia();
+    const feitoHoje = sistema.avancadaDia === hoje.dia;
+    const objetivo = secao(pai, "MISSÃO DIÁRIA AVANÇADA", "Leitura em campo",
+      `Registre duas Fendas fechadas em um dia · ${Math.min(2, hoje.fendas)}/2 · 3 Créditos do Sistema e uma Pedra de Essência.`);
+    bt(feitoHoje ? "Leitura recebida" : "Receber leitura em campo", () => {
+      if (sistema.avancadaDia === hoje.dia || hoje !== dia() || hoje.fendas < 2) return;
+      sistema.avancadaDia = hoje.dia;
+      premiarSistema({ sigilos: 3 });
+      alterarMaterial("essencia", 1);
+      notificar("recompensa", "Leitura em campo confirmada · 3 Créditos e uma Essência.");
+      feito();
+    }, objetivo, feitoHoje || hoje.fendas < 2);
+    if (sistema.camaraNivel >= 3 && Object.keys(sistema.entidades).some(id => id !== "varkel")) {
+      const lacre = secao(pai, "MISSÃO OCULTA", "Os nomes que permanecem",
+        "Três Contrafaces vencidas e uma essência capturada. O Sistema reconheceu o vínculo.");
+      bt(sistema.concordancia ? "Lacre recebido" : "Receber lacre da Contraface", () => {
+        if (sistema.concordancia) return;
+        sistema.concordancia = true;
+        premiarSistema({ sigilos: 5 });
+        ganhar("elmo", 3, undefined, "elmo-contraface");
+        notificar("recompensa", "Lacre concedido · Máscara do Fio Partido +0.");
+        feito();
+      }, lacre, sistema.concordancia);
+    }
+  }
   tarefasDoSistema(pai);
 }
 
@@ -230,13 +265,6 @@ function arquivo(pai) {
       : "Absorva uma Pedra Rúnica da Fenda Vermelha para aprender uma barreira.");
   if (!sistema.egide)
     bt("Absorver Pedra Rúnica", () => { if (aprenderEgide()) feito(); }, runas, !quantidade("runa"));
-  if (temVestigio()) {
-    const vestigio = secao(pai, "INVOCAÇÃO", "Vestígio de Varkel",
-      `Grau ${sistema.vestigioGrau} de 3 · L em combate · 25 de mana · ${12 + sistema.vestigioGrau * 2} s de presença.`);
-    bt(`Desenvolver vestígio · ${custoVestigio()} Créditos`,
-      () => { if (desenvolverVestigio()) feito(); },
-      vestigio, sistema.vestigioGrau >= 3 || sistema.sigilos < custoVestigio());
-  }
   const titulos = secao(
     pai,
     "IDENTIDADE",
@@ -260,9 +288,66 @@ function arquivo(pai) {
   }
 }
 
+function exercito(pai) {
+  const cab = secao(pai, "CATÁLOGO DE ECOS", "Exército do Limiar",
+    `${runtime.invocacoes.length}/${limiteInvocacoes()} em campo · L convoca a primeira entidade disponível. As entidades retornam ao arquivo ao sair da área.`);
+  if (!s.segundoDespertar) el("p", "Auren pode reconhecer o Segundo Despertar após a Fenda Vermelha.", cab);
+  const grade = el("div", "", pai);
+  grade.className = "ecos-grade";
+  for (const [id, perfil] of Object.entries(ENTIDADES)) {
+    const registro = registroEntidade(id), eco = runtime.ecosCaptura[id];
+    const ativo = runtime.invocacoes.some(a => a.entidade === id);
+    const cartao = secao(grade, `RANK ${perfil.rank} · ${perfil.funcao}`, nomeEntidade(id),
+      perfil.texto);
+    if (!registro) {
+      if (eco) bt(`Extrair ${perfil.nome} · ${Math.round(eco.chance * 100)}%`, () => {
+        extrairEssencia(id);
+        menu();
+      }, cartao).className = "primario";
+      else el("p", "A assinatura ainda não foi encontrada.", cartao);
+      continue;
+    }
+    el("p", `Grau ${registro.grau}/3 · ${perfil.mana} de mana · ${12 + registro.grau * 2} s em campo · recarga de 36 s`, cartao);
+    const rotulo = el("label", "Nome da entidade ", cartao);
+    const nome = el("input", "", rotulo);
+    nome.maxLength = 24;
+    nome.value = registro.nome ?? "";
+    nome.placeholder = perfil.nome;
+    bt("Salvar nome", () => { if (nomearEntidade(id, nome.value)) menu(); }, cartao);
+    bt(ativo ? "Dispensar" : "Convocar", () => {
+      if (ativo ? dispensarEntidade(id) : invocarEntidade(id)) menu();
+    }, cartao, !ativo && !podeInvocar(id));
+    const preferida = s.sistema.entidadePreferida === id;
+    bt(preferida ? "Principal · L" : "Priorizar em L", () => {
+      if (preferirEntidade(id)) menu();
+    }, cartao, preferida);
+    if (registro.grau < 3) bt(`Evoluir · ${custoEvolucao(id)} Créditos`,
+      () => { if (evoluirEntidade(id)) menu(); }, cartao, s.sistema.sigilos < custoEvolucao(id));
+  }
+}
+
 function habilidades(pai) {
   const sistema = s.sistema;
   abaPoderes(pai);
+  const especialidade = ESPECIALIZACOES[s.classe];
+  if (especialidade) {
+    const arvore = secao(pai, "ÁRVORE DE ESPECIALIZAÇÃO", especialidade.nome,
+      `Habilidade-base: ${HAB[especialidade.pratica][0]} · prática ${grauPratica(especialidade.pratica)}/5.`);
+    const passos = el("ol", "", arvore);
+    const passivo = { guardiao: "recarga da Barreira reduzida", clerigo: "cura base +10%" };
+    const suprema = s.classe === "guardiao" ? "barreira suprema dura mais 2 s" : "dano base da suprema +12%";
+    [`Fundamento · ${passivo[s.classe] ?? "potência da habilidade-base +10%"}`,
+      `${especialidade.secreto} · P · ${especialidade.descricao}`, `Suprema Ascendente · ${suprema}`]
+      .forEach((nome, i) => {
+        const no = el("li", nome, passos);
+        if (i < grauTalento()) el("small", "Aprendido", no);
+        else if (i === grauTalento()) {
+          el("small", `Prática ${i + 1} e conclusão do Pulso Duplo`, no);
+          bt(`Desbloquear · ${custoTalento()} Créditos`, () => { if (aprenderTalento()) menu(); },
+            no, !podeAprenderTalento()).className = "primario";
+        }
+      });
+  }
   const pratica = secao(
     pai,
     "PRÁTICA",
@@ -331,6 +416,13 @@ function provas(pai) {
     bt(sistema.evolucoes.includes(s.classe) ? "Especialização registrada" : "Iniciar evolução de classe",
       () => void iniciarProva("evolucao"), evolucao, bloqueado || !podeEvoluirClasse());
   }
+  if (s.segundoDespertar) {
+    const nivel = Math.min(3, sistema.camaraNivel + 1);
+    const camara = secao(grade, "FENDA INDIVIDUAL", "Câmara da Contraface",
+      `Profundidade ${nivel}/3 · Neral ajusta o ataque à sua posição e muda de fase duas vezes. Requer concluir o Pulso Duplo. Entrada individual por até 6 min.`);
+    bt("Abrir Câmara da Contraface", () => void iniciarProva("individual"), camara,
+      bloqueado || !podeAbrirContraface()).className = "primario";
+  }
   if (sistema.penalidade) {
     const camara = secao(grade, "CONTENÇÃO", "Câmara de Compensação",
       "Persista por 32 segundos e alcance o portal após vencer os ecos restantes.");
@@ -340,7 +432,7 @@ function provas(pai) {
     grade,
     "MUDANÇA DE CLASSE",
     "A Outra Assinatura",
-    "Conclua a Cripta sozinho em até 8 min. A nova classe é concedida ao sair. Falha ou abandono consome até 2 Créditos do Sistema.",
+    "Conclua a Cripta sozinho em até 8 min. Cada classe escolhe o guardião e o padrão final de ataque. Falha ou abandono consome até 2 Créditos do Sistema.",
   );
   if (sistema.ramos.length)
     el(
@@ -353,6 +445,13 @@ function provas(pai) {
   for (const [id, [nome]] of Object.entries(CLASSES)) {
     if (id !== s.classe) el("option", nome, destino).value = id;
   }
+  const regras = el("p", "", classe);
+  const atualizarDesafio = () => {
+    const desafio = ESPECIALIZACOES[destino.value];
+    regras.textContent = desafio ? `${desafio.prova} · ${desafio.perfil}` : "";
+  };
+  destino.onchange = atualizarDesafio;
+  atualizarDesafio();
   bt(
     "Aceitar prova de classe",
     () => void iniciarProva("classe", destino.value),
@@ -413,6 +512,7 @@ export function telaSistema(pai) {
   }
   if (aba === "Arquivo dimensional") arquivo(pai);
   if (aba === "Provas") provas(pai);
+  if (aba === "Exército") exercito(pai);
   if (aba === "Histórico") {
     marcarHistoricoLido();
     historicoSistema(pai);

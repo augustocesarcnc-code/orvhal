@@ -1,4 +1,7 @@
-import { temVestigio, invocarVestigio, usarEgide } from "./reliquias.js";
+import { ESPECIALIZACOES } from "./especializacoes.js";
+import { ENTIDADES } from "./entidades-catalogo.js";
+import { grauTalento, tecnicaSecreta } from "./skills.js";
+import { registroEntidade, invocarVestigio, usarEgide } from "./reliquias.js";
 import { telaBau } from "./vault.js";
 import { telaEmbarque, telaPresidente, telaRotas } from "./primordiais.js";
 import { REFUGIOS } from "./primordiais-mapas.js";
@@ -448,8 +451,13 @@ function menu() {
     ).classList.add("intervalo-pulso");
   if (runtime.ativo && s.sistema.egide)
     slot(iconeCombate("escudo"), "Égide Rúnica", usarEgide, null, "K").title = "Égide Rúnica · 22 de mana · recarga de 15 s";
-  if (runtime.ativo && temVestigio())
-    slot(iconeCombate("pulso"), "Vestígio de Varkel", invocarVestigio, null, "L").title = "Vestígio de Varkel · 25 de mana · recarga de 36 s";
+  if (runtime.ativo && Object.keys(ENTIDADES).some(registroEntidade))
+    slot(iconeCombate("pulso"), "Convocar entidade", invocarVestigio, null, "L").title = "Convoca a primeira entidade disponível · gerencie no Exército";
+  if (runtime.ativo && grauTalento() >= 2) {
+    const especialidade = ESPECIALIZACOES[s.classe];
+    slot(iconeCombate(especialidade.efeito), especialidade.secreto, tecnicaSecreta, null, "P").title =
+      especialidade.secreto + " · 28 de mana · recarga de 19 s";
+  }
   const editar = bt("", () => abrir("editarBarra"), dock);
   editar.className = "acao editar-barra";
   editar.type = "button";

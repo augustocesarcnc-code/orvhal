@@ -1,3 +1,4 @@
+import { ENTIDADES, normalizarEntidades } from "./entidades-catalogo.js";
 import { EVENTOS } from "./system-events.js";
 import { CLASSES } from "./catalogs.js";
 
@@ -26,11 +27,17 @@ export function migrarSistema(fonte = {}) {
     ecos: numero(fonte.ecos),
     sigilos: numero(fonte.sigilos),
     egide: fonte.egide === true,
+    entidades: normalizarEntidades(fonte.entidades),
+    entidadePreferida: Object.hasOwn(ENTIDADES, fonte.entidadePreferida) ? fonte.entidadePreferida : null,
     vestigioGrau: numero(fonte.vestigioGrau, 3),
     penalidade: fonte.penalidade === true,
     evolucoes: Array.isArray(fonte.evolucoes)
       ? [...new Set(fonte.evolucoes.filter((id) => Object.hasOwn(CLASSES, id)))]
       : [],
+    talentos: Object.fromEntries(Object.keys(CLASSES).map(id => [id, numero(fonte.talentos?.[id], 3)])),
+    avancadaDia: typeof fonte.avancadaDia === "string" ? fonte.avancadaDia.slice(0, 32) : "",
+    concordancia: fonte.concordancia === true,
+    camaraNivel: numero(fonte.camaraNivel, 3),
     chaves: {
       dupla: numero(fonte.chaves?.dupla, 99),
       vigilia: numero(fonte.chaves?.vigilia, 99),
@@ -73,9 +80,10 @@ export function migrarSistema(fonte = {}) {
             dia: fonte.ocorrencia.dia,
             fase: fonte.ocorrencia.fase,
             limite: numero(fonte.ocorrencia.limite, 120),
+            avancada: fonte.ocorrencia.avancada === true,
           }
         : null,
-    prova: ["dupla", "vigilia", "classe", "penalidade", "evolucao"].includes(fonte.prova?.tipo)
+    prova: ["dupla", "vigilia", "classe", "penalidade", "evolucao", "individual"].includes(fonte.prova?.tipo)
       ? {
           tipo: fonte.prova.tipo,
           prazo: numero(fonte.prova.prazo),

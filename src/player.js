@@ -109,7 +109,9 @@ const vidaMax = () =>
     );
 
 const novo = () => {
-  runtime.vestigio = null;
+  runtime.invocacoes = [];
+  runtime.ecosCaptura = Object.create(null);
+  runtime.recInvocacoes = Object.create(null);
   runtime.h = {
     usou: 0,
     x: 600,

@@ -1,5 +1,6 @@
+import { observarEssencia } from "./reliquias.js";
 import { avancarMar, encerrarMar } from "./primordiais.js";
-import { desenhoItem } from "./arsenal-art.js";
+import { desenhoItem, pilotoDoDesenho } from "./arsenal-art.js";
 import { somVFX } from "./audio.js";
 import {
   GOLPES,
@@ -205,7 +206,7 @@ function atacar() {
     h,
     { ...pose, total: total / ritmo, impacto: impacto / ritmo },
     () => contatoBasico(h, tipo),
-    { classe: s.classe, arma: desenhoItem(usa("arma")) },
+    { classe: s.classe, arma: desenhoItem(usa("arma")), refinoArma: Boolean(pilotoDoDesenho(desenhoItem(usa("arma")))) },
   );
 }
 
@@ -281,6 +282,7 @@ function passo(dt) {
   const nivelAnterior = s.lv;
   const rankAnterior = meuRank();
   for (const m of derrotados) {
+    observarEssencia(m);
     if (s.fendaRubra) {
       if (m.rubro) runtime.guardiaoDerrotado = true;
       continue;

@@ -69,3 +69,21 @@ As animações dos portais da Fenda Vermelha, da Câmara de Compensação e do P
 - Ligar os contratos de mineração e coleta diretamente à exploração regional do jogador. As primeiras operações técnicas são despachos de equipes NPC, com pagamento no Comando de Operações.
 - Expandir as manifestações de missões diárias, emergenciais e secretas. As evoluções atuais são passivas de classe e a invocação atual é uma entidade, o Vestígio de Varkel.
 - Completar o redesenho manual dos equipamentos avulsos e das coleções fora da bancada de refino. Esta etapa aplicou correções de proporção no catálogo e introduziu três troféus desenhados para Varkel.
+
+## Entrega da Etapa 3
+
+| Área | Entrega jogável |
+| --- | --- |
+| Seis especializações | Após o Pulso Duplo, a árvore de cada classe tem um fundamento passivo, uma técnica secreta em P e a Suprema Ascendente. Os três nós exigem, respectivamente, graus 1, 2 e 3 de prática da habilidade-base e custam 3, 6 e 9 Créditos. A técnica usa 28 de mana e recarrega em 19 s. A prática alta reforça os efeitos visuais e sonoros usando o relógio de impacto das animações existentes. |
+| Prova de mudança de classe | A Outra Assinatura usa a Cripta existente. Cada classe de destino determina o guardião final, seus telegráficos, sua aparência LPC e o padrão de área. O Pulso Duplo usa criaturas diferentes por classe-base. |
+| Exército do Limiar | Após o Segundo Despertar, criaturas elegíveis deixam um eco temporário. O cálculo da chance compara a leitura de poder do caçador com a vida e o dano da criatura. A tentativa é consumida ao extrair e a captura fica salva. A aba Exército permite nomear, priorizar, convocar, dispensar e evoluir entidades. O Vestígio mantém seu grau anterior. A capacidade sobe de uma para duas entidades com poder 280 e 82 de mana máxima e para três com poder 430 e 120 de mana. |
+| Fendas | A Contraface abre depois do Pulso Duplo e tem três profundidades, sem apoio de NPCs ou entidades. Neral seleciona a área em função da distância do jogador e muda aos 66% e 29% da vitalidade. As Rotas Vermelhas revisitadas ganham um ataque à frente do jogador na segunda fase. Após a campanha, a Fenda Dupla ganha o Vigia do Espelho na segunda margem. O Bosque leva ao Ocultador das Raízes e ao Véu das Raízes. |
+| Missões | Leitura em Campo exige fechar duas Fendas no dia e usa o registro diário atual. A contenção avançada de Neral tem 75 segundos e paga 7 ecos, 4 Créditos e uma Pedra Rúnica. O contrato oculto Os Nomes que Permanecem aparece após três profundidades e uma extração e concede uma Máscara do Fio Partido em +0 uma vez. |
+| Rupturas | Uma ruptura de rank C ou superior tem duas ondas e o Arauto da Brecha. Uma guilda pode enviar um NPC temporário pelo mesmo sistema de grupo. O pagamento ocorre ao derrotar a segunda onda, e o reforço sai do grupo ao encerrar a defesa. |
+| Arsenal | Seis conjuntos míticos de Contraface incluem elmo, peito, perneiras, manoplas, botas, capa e arma com silhueta própria. Neral pode conceder uma peça da classe atual em +0 na terceira profundidade (28% por vitória). As 30 coleções anteriores mantêm seus IDs, requisitos e origens. As seis peças-piloto completas passam a usar suas artes a 2× no jogo. As outras coleções e equipamentos avulsos recebem novos cortes, materiais e detalhes no atlas existente. Os ícones usam as mesmas peças. |
+
+### Validação e escopo artístico
+
+- O comparativo usa o commit da Etapa 2 como referência. As pranchas mostram as seis classes, as oito direções e quadros de caminhada, corrida, ataque e habilidade. O Estúdio de efeitos continua permitindo inspeção em movimento.
+- O redesenho manual em alta definição foi aplicado aos seis conjuntos-piloto. Os seis conjuntos da Contraface têm novas armas e combinações próprias de peças. As demais coleções receberam melhorias no desenho compartilhado de couraças, tecidos, capas e empunhaduras. A revisão manual de cada equipamento avulso e de cada ícone legado segue pendente.
+- O escopo de balanceamento inclui os limiares de mana do exército, a economia de Créditos e as recompensas de profundidade. O servidor mantém o formato de save existente. O limite de progressão e aprimoramento de equipamento permanece +15.

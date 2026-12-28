@@ -1,3 +1,4 @@
+import { ENTIDADES } from "./entidades-catalogo.js";
 import { moverNoPiso } from "./ambientes.js";
 import { $ } from "./canvas.js";
 import { s, salvar } from "./save.js";
@@ -155,9 +156,9 @@ function convidar(n) {
 }
 
 function grupo(dt) {
-  const vestigio = runtime.vestigio;
-  if (vestigio && (vestigio.duracao -= dt) <= 0) runtime.vestigio = null;
-  const grupoAtivo = runtime.vestigio ? [...aliados, runtime.vestigio] : aliados;
+  if (runtime.invocacoes.length)
+    runtime.invocacoes = runtime.invocacoes.filter(a => (a.duracao -= dt) > 0);
+  const grupoAtivo = runtime.invocacoes.length ? [...aliados, ...runtime.invocacoes] : aliados;
   grupoAtivo.forEach((a, i) => {
     if (a.funcao) {
       a.assist = Math.max(0, (a.assist ?? 0) - dt);
@@ -207,7 +208,7 @@ function grupo(dt) {
     a.golpe -= dt;
     a.cd -= dt;
     if (l > alc) {
-      const v = Math.min(l, 135 * dt);
+      const v = Math.min(l, (a.entidade === "raiz" ? 164 : 135) * dt);
       moverNoPiso(a, (dx / l) * v, (dy / l) * v);
       a.anda += dt;
     } else {
@@ -215,14 +216,25 @@ function grupo(dt) {
       if (alvoA && a.cd <= 0) {
         a.cd = 1;
         a.golpe = 0.42;
-        const dano = ataque() * (a.vestigio ? .23 + s.sistema.vestigioGrau * .05 :
+        const dano = ataque() * (a.entidade ? ENTIDADES[a.entidade].dano + a.grau * .05 :
           runtime.viagem?.formacao === "raid" ? 0.22 : 0.35);
         if (a.funcao === "Arqueiro" || a.funcao === "Mago")
           runtime.efeitos.push({
             linha: [a.x, a.y - 12, alvoA.x, alvoA.y - 12],
             t: 0.3,
           });
-        if (runtime.viagem && a.funcao === "Assassino" && alvoA.vida < alvoA.max * 0.4) {
+        if (a.entidade && ENTIDADES[a.entidade].raro) {
+          a.ataques = (a.ataques ?? 0) + 1;
+          if (a.ataques % 3 === 0) {
+            for (const m of runtime.ms) {
+              if (m.vida <= 0 || m.nasce > 0 || Math.hypot(m.x - alvoA.x, m.y - alvoA.y) > 56) continue;
+              m.gelo = Math.max(m.gelo ?? 0, m.chefe ? .6 : 1.7);
+              ferir(m, dano * .6);
+            }
+            runtime.efeitos.push({ onda: [alvoA.x, alvoA.y], t: .53, c: ENTIDADES[a.entidade].cor });
+          }
+        }
+        if ((runtime.viagem || a.entidade === "raiz") && a.funcao === "Assassino" && alvoA.vida < alvoA.max * 0.4) {
           ferir(alvoA, dano * 1.66);
         } else ferir(alvoA, dano);
       }

@@ -1,3 +1,4 @@
+import { ENTIDADES } from "./entidades-catalogo.js";
 import { pintarMar, pontoMar } from "./primordiais.js";
 import { pintarArteCombate, pintarClimax, pintarPreparacao, pintarProtecao } from "./combat-art.js";
 import { desenhoItem, camadaArsenal } from "./arsenal-art.js";
@@ -86,6 +87,38 @@ function inimigo(o) {
   ];
 }
 
+function pintarTrama(a, tempo) {
+  const { x, y, r } = a;
+  const peso = Math.max(0, 1 - a.t / 1.1);
+  const halo = ctx.createRadialGradient(x, y, r * .12, x, y, r);
+  halo.addColorStop(0, "#377e6b09");
+  halo.addColorStop(.82, "#729f8028");
+  halo.addColorStop(1, "#8fe7be4a");
+  ctx.save();
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.clip();
+  ctx.fill();
+  ctx.strokeStyle = `rgba(157,238,200,${.34 + peso * .35})`;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  for (let i = 0; i < 6; i++) {
+    const direcao = i * Math.PI / 3 + tempo * .00041;
+    const sx = Math.cos(direcao), sy = Math.sin(direcao);
+    const v = .83 + .11 * Math.sin(tempo * .004 + i * 1.7);
+    ctx.beginPath();
+    ctx.moveTo(x + sx * r, y + sy * r);
+    ctx.quadraticCurveTo(
+      x + (sx * .56 - sy * .42) * r, y + (sy * .56 + sx * .42) * r,
+      x + sx * r * (1 - v), y + sy * r * (1 - v),
+    );
+    ctx.lineWidth = .9;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function desenhar(t) {
   const C = cam();
   ctx.setTransform(ctx.canvas.width / VW, 0, 0, ctx.canvas.height / VH, 0, 0);
@@ -150,6 +183,7 @@ function desenhar(t) {
     ...(runtime.treino?.impacto ? [runtime.treino.impacto] : []),
     ...runtime.meteoros.map((q) => ({ ...q, r: 100 })),
   ]) {
+    if (a.trama) { pintarTrama(a, t); continue; }
     ctx.fillStyle = "#ff2d5544";
     ctx.strokeStyle = "#ff6b85";
     ctx.lineWidth = 2;
@@ -192,7 +226,7 @@ function desenhar(t) {
           ),
           runtime.h,
         ]
-      : [...runtime.ms, ...(runtime.treino ? [] : companhia), ...(runtime.vestigio ? [runtime.vestigio] : []), runtime.h];
+      : [...runtime.ms, ...(runtime.treino ? [] : companhia), ...runtime.invocacoes, runtime.h];
   if (s.cfg.part)
     for (const e of runtime.efeitos) {
       if (!e.fantasma) continue;
@@ -218,8 +252,8 @@ function desenhar(t) {
         pintarAura(o, o === runtime.h ? meuRank() : o.rank, t);
       boneco(
         o,
-        o === runtime.h ? heroi : o.vestigio
-          ? ["corpo|#8768bb", "calca", "peito3", "minotaur|#ba8fff"]
+        o === runtime.h ? heroi : o.entidade
+          ? inimigo({ tema: ENTIDADES[o.entidade].tema })
           : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
         o === runtime.h
           ? null
@@ -234,6 +268,10 @@ function desenhar(t) {
     if (!areaCivil() && !runtime.treino) {
       ctx.fillStyle = "#d9a6ff";
       for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
+      for (const a of runtime.invocacoes) {
+        ctx.fillStyle = ENTIDADES[a.entidade].cor;
+        ctx.fillText(a.n, a.x, a.y - 37);
+      }
     }
     if (areaCivil()) pintarNomesCivis();
   }
