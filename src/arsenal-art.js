@@ -675,7 +675,7 @@ function veste(x, id, direcao) {
 }
 
 const atlas = new Map();
-export const MEDIDA_PECA = 104;
+export const MEDIDA_PECA = 112;
 // Punhos medidos no corpo_walk.png de 64 px: repouso + oito quadros de passada.
 // Cada quadro contém a mão principal e a mão de apoio.
 const MAOS_PASSO_OESTE = [
@@ -796,6 +796,26 @@ const MAOS_PASSO = [
   ],
   MAOS_PASSO_OESTE.map((quadro) => quadro.map(([x, y]) => [64 - x, y])),
 ];
+// Punho que segura cada peça: a arma na mão direita do personagem e o escudo na
+// esquerda, inclusive de frente e de perfil, quando os lados da tela se invertem.
+export function maoDoPasso(lin, col, apoio) {
+  let i = apoio ? 1 : 0;
+  if (lin === 1 || lin === 2) i = 1 - i;
+  const [x, y] = MAOS_PASSO[lin][col][i];
+  return lin % 2 ? [x, y] : [x < 32 ? x + 1.5 : x - 2, y + 1];
+}
+// A mão distante fica atrás do corpo. Em combate, a pose LPC orienta o golpe.
+export function ordemDasMaos(partes, lin, caminhando) {
+  if (lin !== 0 && !caminhando) return partes;
+  const fundo = [], corpo = [], frente = [];
+  for (const p of partes) {
+    if (!camadaNaMao(p)) corpo.push(p);
+    else if (lin === 0 || lin === 1 && !maoDeApoio(p) || lin === 3 && maoDeApoio(p))
+      fundo.push(p);
+    else frente.push(p);
+  }
+  return [...fundo, ...corpo, ...frente];
+}
 const BALANCO_PASSO = [0, 0, -0.13, -0.22, -0.13, 0, 0.13, 0.22, 0.13];
 const MAOS = [
   [
@@ -923,6 +943,10 @@ const desenhoNoCorpo = (id) =>
 export const camadaNaMao = (camada) =>
   camada.startsWith("@") && !desenhoNoCorpo(camada.slice(1));
 
+export const camadaEscudo = (camada) => escudoArte(camada.slice(1).split(":")[0]);
+export const maoDeApoio = (camada) => camadaEscudo(camada) || camada.endsWith(":esq");
+const ESCALA_ARMA = 1.14;
+
 export function giroArsenal(lin, col, pose, arco) {
   if (arco) return lin === 1 ? Math.PI : 0;
   if (pose === "estocada") return [0, -Math.PI / 2, Math.PI, Math.PI / 2][lin];
@@ -938,11 +962,12 @@ export function pontaArsenal(lin, col, pose, id) {
     ? -(arco ? 20 : Math.min(...(PERFIS[id] ?? PERFIS.espada).map((p) => p[1])))
     : 6;
   const giro = giroArsenal(lin, col, pose, arco);
+  const alcance = id ? ponta * ESCALA_ARMA : ponta;
   return {
     x,
     y,
-    pontaX: x + Math.sin(giro) * ponta,
-    pontaY: y - Math.cos(giro) * ponta,
+    pontaX: x + Math.sin(giro) * alcance,
+    pontaY: y - Math.cos(giro) * alcance,
   };
 }
 
@@ -952,17 +977,19 @@ export function folhaArsenal(camada, pose) {
   const [id, lado] = camada.slice(1).split(":");
   const n = pose === "walk" ? 9 : 6;
   const c = document.createElement("canvas");
-  c.width = MEDIDA_PECA * n;
-  c.height = MEDIDA_PECA * 4;
-  const x = c.getContext("2d");
   const roupa = desenhoNoCorpo(id);
+  const armaLonga = PERFIS[id]?.some(([, y]) => y < -34);
+  const t = pose === "walk" || roupa ? MEDIDA_PECA : armaLonga ? 144 : 128;
+  c.width = t * n;
+  c.height = t * 4;
+  const x = c.getContext("2d");
   for (let lin = 0; lin < 4; lin++)
     for (let col = 0; col < n; col++) {
       x.save();
-      x.translate(
-        col * MEDIDA_PECA + (MEDIDA_PECA - 64) / 2,
-        lin * MEDIDA_PECA + (MEDIDA_PECA - 64) / 2,
-      );
+      x.beginPath();
+      x.rect(col * t, lin * t, t, t);
+      x.clip();
+      x.translate(col * t + (t - 64) / 2, lin * t + (t - 64) / 2);
       if (roupa) {
         const pontos = id.startsWith("elmo-") ? CABECA : TORSO;
         const [a, b] = pontos[lin][pose === "walk" ? 0 : col];
@@ -1018,19 +1045,29 @@ export function folhaArsenal(camada, pose) {
       } else {
         const ataque = pose !== "walk";
         const apoio = lado === "esq" || escudoArte(id);
-        const [a, b] = ataque
+        // De frente a figura da arma é espelhada para a mão direita.
+        const espelho = !ataque && lin === 2;
+        let [a, b] = ataque
           ? apoio
             ? OUTRA[lin]
             : MAOS[lin][col]
-          : MAOS_PASSO[lin][col][apoio ? 1 : 0];
+          : maoDoPasso(lin, col, apoio);
+        if (espelho) {
+          x.translate(64, 0);
+          x.scale(-1, 1);
+          a = 64 - a;
+        }
         const eArco = arcoArte(id);
         const puxada = pose === "disparo" ? [0, 0.35, 1, 1, 0.18, 0][col] : 0;
         let giro = giroArsenal(lin, ataque ? col : 0, pose, eArco);
         if (escudoArte(id)) giro = ataque ? (col < 4 ? -0.18 : 0.3) : -0.08;
         if (!ataque) giro += BALANCO_PASSO[col];
+        // de costas a lâmina abre para fora e aparece ao lado do corpo
+        if (!ataque && lin === 0 && !eArco && !escudoArte(id)) giro += 0.65;
         x.translate(a, b);
         x.rotate(giro * (lado === "esq" && !escudoArte(id) ? -0.94 : 1));
-        if (escudoArte(id)) x.scale(lin % 2 ? 0.68 : 0.88, 0.88);
+        if (escudoArte(id)) x.scale(lin % 2 ? 0.56 : 0.74, 0.74);
+        else x.scale(ESCALA_ARMA, ESCALA_ARMA);
         if (!ataque && !escudoArte(id)) {
           // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.
           if (eArco) x.translate(id === "arco" ? -8.5 : -4.5, 0);

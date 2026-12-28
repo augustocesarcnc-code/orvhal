@@ -1,5 +1,12 @@
-import { camadaNaMao, folhaArsenal, MEDIDA_PECA } from "./arsenal-art.js";
-import { direcaoSprite, gestoCombate } from "./combat-motion.js";
+import {
+  camadaNaMao,
+  folhaArsenal,
+  camadaEscudo,
+  maoDeApoio,
+  maoDoPasso,
+  ordemDasMaos,
+} from "./arsenal-art.js";
+import { direcaoSprite, gestoCombate, xDiagonal } from "./combat-motion.js";
 import { ctx } from "./canvas.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -99,12 +106,10 @@ function boneco(o, partes, utensilio) {
     ctx.scale(1, gesto.escalaY);
     ctx.translate(-o.x, -pe);
   }
-  // De costas, o corpo encobre o que está nas mãos, inclusive nas diagonais.
-  const camadas =
-    lin === 0
-      ? [...partes.filter(camadaNaMao), ...partes.filter((p) => !camadaNaMao(p))]
-      : partes;
-  for (const p of camadas) {
+  const camadas = ordemDasMaos(partes, lin, !bate);
+  const noCorpo = !bate ? camadas.findIndex((p) => p.startsWith("corpo")) : -1;
+  const corpo = camadas[noCorpo];
+  for (const [ordem, p] of camadas.entries()) {
     const u = o === runtime.h && runtime.brilhos[p];
     ctx.shadowColor = u && s.cfg.brilho ? u[0] : "transparent";
     ctx.shadowBlur = u
@@ -112,7 +117,7 @@ function boneco(o, partes, utensilio) {
       : 0;
     if (p.startsWith("@")) {
       const atlas = folhaArsenal(p, pose);
-      const t = MEDIDA_PECA,
+      const t = atlas.height / 4,
         d = t * e;
       if (lado) {
         ctx.drawImage(
@@ -145,6 +150,23 @@ function boneco(o, partes, utensilio) {
         e,
         lado,
       );
+    // Redesenha o punho sobre o cabo, respeitando a projeção em diagonal.
+    if (corpo && ordem > noCorpo && camadaNaMao(p) && !camadaEscudo(p)) {
+      const [mx, my] = maoDoPasso(lin, etapa, maoDeApoio(p));
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(
+        o.x + xDiagonal(mx, lin, lado) * e,
+        o.y + resp + (my - 50) * e,
+        2.6 * e,
+        0,
+        Math.PI * 2,
+      );
+      ctx.clip();
+      quadro(corpo + "_walk", etapa, lin, o.x, o.y + resp, e, lado);
+      ctx.restore();
+    }
     if (u?.[2] === 15 && s.cfg.part && (/fg/.test(p) || p.startsWith("@"))) {
       ctx.save();
       ctx.shadowBlur = 3;

@@ -89,7 +89,7 @@ function config(d) {
   const canal = el("select", "", el("label", "Manifestações do Sistema ", d));
   for (const [id, nome] of [
     ["todas", "Todas"],
-    ["essenciais", "Apenas centrais"],
+    ["essenciais", "Somente importantes"],
     ["silenciosas", "Somente no histórico"],
   ])
     el("option", nome, canal).value = id;

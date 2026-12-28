@@ -133,6 +133,12 @@ export function gestoCombate(o) {
   };
 }
 
+export function xDiagonal(u, lin, lado) {
+  const a = u - 32;
+  const d = 4 * lado * (lin === 0 ? -1 : 1);
+  return a + d * Math.max(0, 1 - Math.abs(a) / 16);
+}
+
 function amostrarRastro(o) {
   const a = o.movimento;
   if (
@@ -148,11 +154,9 @@ function amostrarRastro(o) {
     a.perfil.pose,
     a.arma,
   );
-  const e = o.esc || 1,
-    d = 4 * lado * (lin === 0 ? -1 : 1);
+  const e = o.esc || 1;
   const converter = (u, v) => {
-    const a = u - 32;
-    const xx = (a + d * Math.max(0, 1 - Math.abs(a) / 16)) * e;
+    const xx = xDiagonal(u, lin, lado) * e;
     const yy = (v - 61) * e * escalaY;
     return [
       o.x + dx + xx * Math.cos(rotacao) - yy * Math.sin(rotacao),

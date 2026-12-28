@@ -4,26 +4,20 @@ import { el, bt } from "./dom.js";
 import { sfx, somNotificacao } from "./audio.js";
 import { EVENTOS } from "./system-events.js";
 
-const filas = { mundo: [], pessoal: [], centro: [] };
-const atuais = { mundo: null, pessoal: null, centro: null };
-const AREAS = {
-  mundo: "notificacao-mundo",
-  pessoal: "notificacao",
-  centro: "manifestacao",
-};
+const fila = [];
 const TEMPO = { comum: 3, importante: 5, cinema: 6.5, mundo: 4 };
-let ultimaFaixa;
+let ativa, ultimaFaixa;
+
+function permitido(nota) {
+  return nota.mundo || s.cfg.notificacoes === "todas" ||
+    (s.cfg.notificacoes === "essenciais" && nota.nivel !== "comum");
+}
 
 function enfileirar(nota) {
-  const fila = filas[nota.canal];
-  const ativa = atuais[nota.canal];
-  if (
-    nota.canal === "centro" &&
-    ativa &&
-    nota.prioridade >= ativa.nota.prioridade + 3
-  ) {
+  if (!permitido(nota)) return;
+  if (ativa && nota.prioridade >= ativa.nota.prioridade + 3) {
     fila.unshift({ ...ativa.nota, restante: Math.max(1.5, ativa.tempo) });
-    atuais.centro = null;
+    ativa = null;
   }
   fila.push(nota);
   fila.sort((a, b) => b.prioridade - a.prioridade);
@@ -35,25 +29,13 @@ export function avisar(
   texto,
   origem = tipo === "mundo" ? "ASSOCIAÇÃO" : "SISTEMA",
 ) {
-  if (!texto) return;
-  const canal =
-    tipo === "mundo"
-      ? "mundo"
-      : tipo === "extraordinario"
-        ? "centro"
-        : "pessoal";
-  if (
-    filas[canal].some((n) => n.texto === texto) ||
-    atuais[canal]?.nota.texto === texto
-  )
-    return;
+  if (!texto || fila.some((n) => n.texto === texto) || ativa?.nota.texto === texto) return;
   enfileirar({
-    canal,
     texto,
     origem,
+    mundo: tipo === "mundo",
     categoria: "geral",
-    nivel:
-      canal === "mundo" ? "mundo" : canal === "centro" ? "importante" : "comum",
+    nivel: tipo === "mundo" ? "mundo" : tipo === "extraordinario" ? "importante" : "comum",
     prioridade: 0,
   });
 }
@@ -93,16 +75,12 @@ export function notificar(
   if (arquivo.length > 60) arquivo.pop();
   salvar();
 
-  const canal = nivel === "comum" ? "pessoal" : "centro";
-  const fila = filas[canal];
-  const ativa = atuais[canal];
   if (ativa?.nota.registro === registro) {
     ativa.tempo = Math.max(ativa.tempo, 1.8);
     return;
   }
   if (fila.some((n) => n.registro === registro)) return;
   enfileirar({
-    canal,
     categoria,
     nivel,
     texto,
@@ -132,7 +110,7 @@ export function marcarHistoricoLido() {
 function desenharNota(area, nota) {
   area.replaceChildren();
   const cartao = el("div", "", area);
-  cartao.className = nota.canal === "mundo" ? "toast" : "toast sistema-toast";
+  cartao.className = nota.mundo ? "toast" : "toast sistema-toast";
   const [categoria, cor] = EVENTOS[nota.categoria];
   cartao.dataset.cor = cor;
   cartao.dataset.nivel = nota.nivel;
@@ -150,7 +128,7 @@ function desenharNota(area, nota) {
     bt(
       nota.acao.rotulo,
       () => {
-        atuais[nota.canal] = null;
+        ativa = null;
         area.hidden = true;
         nota.acao.executar();
       },
@@ -159,49 +137,40 @@ function desenharNota(area, nota) {
   return frase;
 }
 
-function mostrar(canal, dt, suspenso) {
-  const area = document.getElementById(AREAS[canal]);
-  const permitido =
-    canal === "mundo" ||
-    s.cfg.notificacoes === "todas" ||
-    (s.cfg.notificacoes === "essenciais" && canal === "centro");
-  if (!permitido) {
-    filas[canal].length = 0;
-    atuais[canal] = null;
-  }
-  if (suspenso || !permitido) {
+function mostrar(dt) {
+  const area = document.getElementById("notificacao");
+  if (runtime.aba) {
     area.hidden = true;
     return;
   }
-  let ativa = atuais[canal];
+  if (ativa && !permitido(ativa.nota)) ativa = null;
   if (ativa) {
-    area.hidden = false;
     ativa.tempo -= dt;
     if (ativa.tempo > 0) {
+      area.hidden = false;
       const { registro } = ativa.nota;
       if (registro) {
-        const texto =
-          registro.texto +
-          (registro.quantidade > 1 ? ` · ×${registro.quantidade}` : "");
+        const texto = registro.texto + (registro.quantidade > 1 ? ` · ×${registro.quantidade}` : "");
         if (ativa.frase.textContent !== texto) ativa.frase.textContent = texto;
       }
       area.classList.toggle("dissolvendo", ativa.tempo <= 0.35);
       return;
     }
   }
-  const nota = filas[canal].shift();
+  let nota = fila.shift();
+  while (nota && !permitido(nota)) nota = fila.shift();
   if (!nota) {
     area.hidden = true;
-    atuais[canal] = null;
+    ativa = null;
     return;
   }
   area.classList.remove("dissolvendo");
   const frase = desenharNota(area, nota);
-  atuais[canal] = { nota, tempo: nota.restante ?? TEMPO[nota.nivel], frase };
+  ativa = { nota, tempo: nota.restante ?? TEMPO[nota.nivel], frase };
   area.hidden = false;
-  if (canal === "mundo") sfx(225, 0.24, "sine", 490);
-  else if (nota.registro && !nota.restante)
-    somNotificacao(EVENTOS[nota.categoria][1], nota.nivel);
+  if (nota.restante) return;
+  if (nota.mundo) sfx(225, 0.24, "sine", 490);
+  else if (nota.registro) somNotificacao(EVENTOS[nota.categoria][1], nota.nivel);
 }
 
 export function atualizarSistema(dt) {
@@ -209,9 +178,7 @@ export function atualizarSistema(dt) {
     ultimaFaixa = runtime.faixa;
     if (!runtime.faixa.registrada) avisar("pessoal", runtime.faixa.txt);
   }
-  mostrar("mundo", dt, false);
-  mostrar("centro", dt, Boolean(runtime.aba));
-  mostrar("pessoal", dt, Boolean(runtime.aba || atuais.centro));
+  mostrar(dt);
   const selo = document.querySelector("[data-mensagens-sistema]");
   if (selo) {
     const n = contarNaoLidas();

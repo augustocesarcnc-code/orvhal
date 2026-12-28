@@ -1002,7 +1002,7 @@ test("0.4 abre a campanha com o registro, manifesta o Sistema e conclui as duas 
     window.avancarFrames(1);
   });
   await page
-    .locator("#manifestacao")
+    .locator("#notificacao")
     .getByText(/segunda inscrição/)
     .waitFor();
   await page.screenshot({
@@ -1222,7 +1222,7 @@ test("0.4.1 manifesta uma ameaça em combate, arquiva e resgata a recompensa uma
     runtime.onda = 4;
     window.avancarFrames(2);
   });
-  const painel = page.locator("#manifestacao");
+  const painel = page.locator("#notificacao");
   await painel.getByText("Protocolo de Contenção ativado.").waitFor();
   assert.equal(
     await painel.locator(".sistema-toast").getAttribute("data-cor"),
@@ -1296,8 +1296,7 @@ test("0.4.1 agrupa eventos, persiste o histórico e respeita o modo silencioso",
     });
     window.avancarFrames(2);
   });
-  assert.equal(await page.locator("#manifestacao").isVisible(), false);
-  assert.equal(await page.locator("#notificacao").isVisible(), false);
+  assert.equal(await page.locator("#notificacao .sistema-toast:visible").count(), 0);
   const salvo = await ficha(page);
   assert.equal(salvo.cfg.somSistema, 0.2);
   assert.equal(salvo.cfg.notificacoes, "silenciosas");
@@ -1524,7 +1523,8 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
     ].map((camada) => {
       const apoio = camada === "@adaga:esq" || camada === "@escudo";
       const imagem = folhaArsenal(camada, "walk").getContext("2d");
-      const punhos = apoio
+      // de perfil para a esquerda, a mão direita é a do lado de trás
+      const punhos = !apoio
         ? [
             [30, 46],
             [23, 47],
@@ -1543,6 +1543,24 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
     });
   });
   assert.ok(encaixes.every(Boolean), JSON.stringify(encaixes));
+  const recortes = await page.evaluate(async () => {
+    const { folhaArsenal } = await import("/src/arsenal-art.js");
+    return [["@raizes", "walk"], ["@voz", "slash"], ["@caldeira", "estocada"], ["@halita", "disparo"]].filter(([arma, pose]) => {
+      const imagem = folhaArsenal(arma, pose);
+      const { width, height } = imagem;
+      const t = height / 4;
+      const { data } = imagem.getContext("2d").getImageData(0, 0, width, height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if ((x % t === 0 || x % t === t - 1 || y % t === 0 || y % t === t - 1) &&
+              data[4 * (y * width + x) + 3] > 100)
+            return true;
+        }
+      }
+      return false;
+    });
+  });
+  assert.deepEqual(recortes, []);
 
   await page.evaluate(async () => {
     const { ctx } = await import("/src/canvas.js");
@@ -2008,4 +2026,39 @@ test("dois personagens da mesma conta guardam e retiram equipamento no jogo", as
   assert.equal(dados.characters[0].bag.length, 0);
   assert.equal(dados.characters[1].bag[0].up, 15);
   assert.deepEqual(dados.vault.items, []);
+});
+
+test("aviso importante toma o rodapé no celular sem ocultar avisos da Associação no modo silencioso", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    save: { nome: "Vale", classe: "mago", lv: 6, sistema: { manifesto: true, capitulo: 3 } },
+  });
+  await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { avisar, notificar } = await import("/src/sistema.js");
+    s.cfg.notificacoes = "essenciais";
+    notificar("atributo", "Progresso rotineiro.");
+    avisar("mundo", "Aviso de Valdrak.");
+    window.avancarFrames(1);
+    notificar("emergencia", "Ameaça em Nharok.", { nivel: "importante" });
+    window.avancarFrames(1);
+  });
+  const faixa = page.locator("#notificacao");
+  await faixa.getByText("Ameaça em Nharok.").waitFor();
+  assert.equal(await faixa.locator(".toast").count(), 1);
+  assert.ok(await faixa.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    const jogo = e.parentElement.getBoundingClientRect();
+    return r.left >= jogo.left && r.right <= jogo.right && r.bottom >= jogo.bottom - 16;
+  }));
+  await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    s.cfg.notificacoes = "silenciosas";
+    window.avancarFrames(1);
+  });
+  await faixa.getByText("Aviso de Valdrak.").waitFor();
+  assert.equal(await faixa.getByText("Progresso rotineiro.").count(), 0);
 });
