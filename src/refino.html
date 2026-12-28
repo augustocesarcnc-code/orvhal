@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Refinamento do arsenal LPC · Orvhal</title>
+  <link rel="stylesheet" href="./refino.css">
+</head>
+<body>
+  <main>
+    <header><a class="marca" href="../">ORVHAL</a><a href="./galeria.html">Galeria do arsenal</a></header>
+    <div class="intro">
+      <div>
+        <h1>Refinamento do arsenal LPC</h1>
+        <p>Seis conjuntos piloto. Compare a mesma pose, o mesmo personagem e a mesma animação antes e depois.</p>
+      </div>
+      <figure class="referencia">
+        <canvas id="elmo-aco" width="64" height="64" role="img" aria-label="Elmo de aço original, visto de frente"></canvas>
+        <figcaption>Referência<br><strong>Elmo de aço</strong></figcaption>
+      </figure>
+    </div>
+    <nav id="classes" class="classes" aria-label="Classes da amostra"></nav>
+    <section id="comparacao" aria-busy="true" aria-label="Comparativo de armaduras">
+      <div class="ficha">
+        <div><h2 id="conjunto"></h2><p id="materiais"></p></div>
+        <p id="raridade"></p>
+      </div>
+      <div class="controles">
+        <label>Ação <select id="acao">
+          <option value="repouso">Repouso</option><option value="caminhada">Caminhada</option>
+          <option value="corrida">Corrida</option><option value="ataque">Ataque básico</option>
+        </select></label>
+        <label>Direção <select id="direcao"></select></label>
+        <label>Escala <select id="escala"><option value="3">Detalhe ×3</option><option value="1">Tamanho LPC ×1</option></select></label>
+        <label>Velocidade <select id="velocidade"><option value="1">Normal</option><option value="0.35">Câmera lenta</option></select></label>
+        <button id="reproduzir" type="button">Reproduzir</button>
+      </div>
+      <div class="vistas">
+        <figure>
+          <figcaption>Antes <span>Arsenal atual</span></figcaption>
+          <canvas id="antes" width="384" height="258" role="img" aria-label="Equipamento atual no personagem LPC"></canvas>
+        </figure>
+        <figure>
+          <figcaption>Depois <span>Amostra refinada</span></figcaption>
+          <canvas id="depois" width="384" height="258" role="img" aria-label="Equipamento refinado no personagem LPC"></canvas>
+        </figure>
+      </div>
+      <label class="tempo">Quadro <input id="quadro" type="range" min="0" max="0" value="0"><output id="quadro-atual" for="quadro"></output></label>
+      <section class="armas" aria-labelledby="arma-nome">
+        <h3 id="arma-nome"></h3>
+        <div class="vistas">
+          <figure><figcaption>Antes</figcaption><canvas id="arma-antes" width="384" height="140" role="img" aria-label="Arma atual em detalhe"></canvas></figure>
+          <figure><figcaption>Depois</figcaption><canvas id="arma-depois" width="384" height="140" role="img" aria-label="Arma refinada em detalhe"></canvas></figure>
+        </div>
+      </section>
+    </section>
+  </main>
+  <canvas id="c" width="384" height="258" hidden></canvas>
+  <div id="chat" hidden><nav></nav><div class="msgs"></div><input aria-label="Chat inativo"></div>
+  <script type="module" src="./refino.js"></script>
+</body>
+</html>

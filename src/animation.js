@@ -18,8 +18,9 @@ function diagonal(nome, i, col, lin, lado, x, y, tamanho) {
   let c = DIAG.get(chave);
   if (c) DIAG.delete(chave);
   else {
-    const t = i.height / 4, meio = t / 2, R = 16;
-    const desvio = 4 * lado * (lin === 0 ? -1 : 1);
+    const resolução = Number(i.dataset.resolucao || 1);
+    const t = i.height / 4, meio = t / 2, R = 16 * resolução;
+    const desvio = 4 * resolução * lado * (lin === 0 ? -1 : 1);
     const origemX = col * t, origemY = lin * t;
     const esquerda = meio - R, direita = meio + R;
     c = document.createElement("canvas");
@@ -92,7 +93,7 @@ function boneco(o, partes, utensilio) {
   const luvas = camadas.find((p) => p.startsWith("@luvas-"));
   const pintarArsenal = (nome) => {
     const atlas = folhaArsenal(nome, pose);
-    const t = atlas.height / 4, d = t * e;
+    const t = atlas.height / 4, d = t * e / Number(atlas.dataset.resolucao || 1);
     const x = o.x - d / 2, y = o.y - d / 2 - 18 * e + resp;
     if (lado) diagonal(nome + pose, atlas, etapa, lin, lado, x, y, d);
     else ctx.drawImage(atlas, etapa * t, lin * t, t, t, x, y, d, d);

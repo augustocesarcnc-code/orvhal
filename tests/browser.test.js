@@ -2234,3 +2234,75 @@ test("a abertura protege o personagem legado enquanto os sprites carregam", asyn
     await page.close();
   }
 });
+
+test("a amostra LPC compara seis classes sem alterar as coleções do jogo", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 840 } });
+  const erros = [];
+  page.on("pageerror", (erro) => erros.push(erro.message));
+  try {
+    await page.goto(url + "/src/refino.html");
+    await page.locator('#comparacao[aria-busy="false"]').waitFor();
+    assert.equal(await page.locator("#classes button").count(), 6);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    for (const classe of ["guerreiro", "assassino", "guardiao", "mago", "arqueiro", "clerigo"]) {
+      await page.locator(`[data-classe="${classe}"]`).click();
+      await page.selectOption("#acao", "ataque");
+      await page.selectOption("#direcao", "5");
+      assert.equal(await page.locator("#quadro").getAttribute("max"), "25");
+      await page.locator("#quadro").evaluate((controle) => {
+        controle.value = 14;
+        controle.dispatchEvent(new Event("input"));
+      });
+      assert.equal(await page.locator("#quadro-atual").textContent(), "15 / 26");
+    }
+    const verificação = await page.evaluate(async () => {
+      const { PILOTOS_LPC, refinarCamada } = await import("/src/arsenal-refino.js");
+      const { COLECOES } = await import("/src/arsenal-expansao.js");
+      const { maoDoPasso, folhaArsenal } = await import("/src/arsenal-art.js");
+      const { GOLPES } = await import("/src/combat-motion.js");
+      const checagens = [];
+      for (const [classe, p] of Object.entries(PILOTOS_LPC)) {
+        const kit = COLECOES[classe].find((c) => c.id === p.id);
+        for (const modelo of kit.modelos) {
+          const normal = folhaArsenal("@" + modelo, "walk");
+          const camada = refinarCamada("@" + modelo);
+          const refinado = folhaArsenal(camada, "walk");
+          if (normal.dataset.resolucao !== "1" || refinado.dataset.resolucao !== "2")
+            checagens.push([modelo, "resolução"]);
+        }
+        const modelo = kit.modelos.at(-1);
+        const variantes = kit.tipo === "adaga" ? ["", ":esq"] : [""];
+        for (const mão of variantes) {
+          const camada = refinarCamada("@" + modelo + mão);
+          for (const pose of ["walk", GOLPES[kit.tipo].pose]) {
+            const folha = folhaArsenal(camada, pose);
+            const t = folha.height / 4, centro = (t - 128) / 2;
+            const { data } = folha.getContext("2d").getImageData(0,0,folha.width,folha.height);
+            const alfa = (x,y) => data[4*(folha.width*y+x)+3];
+            for (let lin = 0; lin < 4; lin++) {
+              for (let col = 0; col < folha.width/t; col++) {
+                const x = col*t, y = lin*t;
+                if (pose === "walk") {
+                  const [a,b] = maoDoPasso(lin,col,Boolean(mão));
+                  if (!alfa(x+centro+Math.round(a*2),y+centro+Math.round(b*2)))
+                    checagens.push([modelo,mão,lin,col,"empunhadura"]);
+                }
+                for (let i = 0; i < t; i++) {
+                  if (alfa(x+i,y) || alfa(x+i,y+t-1) || alfa(x,y+i) || alfa(x+t-1,y+i)) {
+                    checagens.push([modelo,mão,pose,lin,col,"recorte"]);
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      return { checagens, coleções: Object.values(COLECOES).flat().length };
+    });
+    assert.deepEqual(verificação, { checagens: [], coleções: 30 });
+    assert.deepEqual(erros, []);
+  } finally {
+    await page.close();
+  }
+});

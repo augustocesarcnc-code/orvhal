@@ -250,7 +250,7 @@ export function forjarArma(x, d, puxada = 0) {
 }
 
 const recortes = new Map();
-function membros(slot, pose, lin, col) {
+export function recorteMembroLPC(slot, pose, lin, col) {
   const base = pose === "walk" ? "walk" : "slash";
   const fonte = tinta((slot === "luvas" ? "corpo" : slot) + "_" + base);
   const id = [slot, base, lin, col].join(":");
@@ -265,7 +265,7 @@ function membros(slot, pose, lin, col) {
 }
 
 export function vestirMembros(x, slot, d, pose, lin, col, mãos = []) {
-  const { c, dados } = membros(slot, pose, lin, col);
+  const { c, dados } = recorteMembroLPC(slot, pose, lin, col);
   const [sombra, meio, face, luz, ornamento, tecido] = d.metal;
   const perfil = d.corte[4];
   if (slot === "luvas") {
