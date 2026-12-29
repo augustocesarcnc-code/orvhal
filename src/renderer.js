@@ -291,7 +291,7 @@ function desenhar(t) {
       }
       if (o === runtime.h || Number.isInteger(o.rank))
         pintarAura(o, o === runtime.h ? meuRank() : o.rank, t);
-      if (o.asas && !o.quedaAnimada) pintarAsas(o, t);
+      if ((o.asas || ENTIDADES[o.entidade]?.asas) && !o.quedaAnimada) pintarAsas(o, t);
       if (o.cena > 0 || o.categoria || o.comandante)
         brilho(ctx, o.x, o.y - 11, o.cena > 0 ? 74 * o.cena : 32, (o.cor ?? (o.categoria === "Raro" ? "#f5ca79" : "#c496e8")) + "63");
       boneco(

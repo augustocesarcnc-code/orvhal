@@ -37,7 +37,7 @@ export const ENTIDADES = {
   },
   abissal: {
     nome: "Asa Abissal", rank: "Z", funcao: "Mago", tema: ["vampire", "#9c99d0"],
-    cor: "#b8c5ff", mana: 43, dano: .33, raro: true, comando: true, técnica: "tormenta",
+    cor: "#b8c5ff", mana: 43, dano: .33, raro: true, comando: true, técnica: "tormenta", asas: true,
     vestes: ["@capa-lanterna", "@elmo-coroa"], texto: "Espalha uma tormenta sobre os inimigos agrupados. No grau 3, fortalece outras entidades.",
   },
   neral: {
