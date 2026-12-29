@@ -53,15 +53,25 @@ function icone(i) {
     return c;
   }
   if (i.slot === "anel" || i.slot === "amuleto") {
-    x.strokeStyle = TOM[i.t] || "#d5dbe2";
-    x.lineWidth = 5;
-    x.beginPath();
-    x.arc(24, i.slot === "anel" ? 26 : 20, 13, 0, 7);
-    x.stroke();
-    x.fillStyle = "#7fe0ff";
-    x.beginPath();
-    x.arc(24, i.slot === "anel" ? 12 : 37, 6, 0, 7);
-    x.fill();
+    const anel = i.slot === "anel";
+    const aro = new Path2D(anel
+      ? "M11 25Q12 17 24 18Q36 18 37 28Q36 38 24 40Q13 38 11 25Z"
+      : "M9 8Q10 24 24 30Q38 24 39 8");
+    for (const [cor, espessura] of [["#151725",6],[TOM[i.t] || "#d5dbe2",3.6],["#eddcc194",.8]]) {
+      x.strokeStyle = cor;
+      x.lineWidth = espessura;
+      x.stroke(aro);
+    }
+    x.save();
+    x.translate(24, anel ? 16 : 33);
+    const berco = new Path2D("M-8 -1L-4 -8L4 -8L8 -1L4 7L-4 7Z");
+    x.fillStyle = "#202338";
+    x.fill(berco);
+    x.fillStyle = ["#af7976","#81a6b7","#d3aa60","#b990e1","#86d8ca"][i.t] ?? "#81a6b7";
+    x.fill(new Path2D("M-6 -1L-3 -6L3 -6L6 -1L2 5L-2 5Z"));
+    x.fillStyle = "#f3efda";
+    x.fill(new Path2D("M-6 -1L-3 -6L0 -2L-2 2Z"));
+    x.restore();
     return c;
   }
   const DES = {
