@@ -572,9 +572,16 @@ function menu() {
   if (runtime.aba === "loja") telaLoja(d);
   if (runtime.aba === "portal") {
     quadroIncursao(d);
+    el("p", "Uma incursão acima do rank oficial tem inimigos reforçados. Cair pode custar até 16% do XP de um nível.", d);
     el("h3", "Treinamento de campo", d);
     const b = bt("E · Cripta", () => entrar(0), d);
     b.title = "Acesso individual à rota da Cripta para reconhecimento.";
+    const rankOficial = meuRank();
+    const desafio = rankOficial + 1;
+    if (rankOficial < 6 && s.lv >= 5) {
+      el("p", `Incursão de risco · acima do seu rank ${RK[rankOficial]}. Derrota custa até 4% do XP de um nível.`, d);
+      bt(`Desafiar Rank ${RK[desafio]} · incursão de risco`, () => void entrar(desafio), d);
+    }
     el("h3", "Incursão selada", d);
     el("p", "Rank C · a saída convencional e as Pedras de Retorno ficam bloqueadas. Derrote Varkel para abrir a passagem.", d);
     bt("Entrar na Fenda Vermelha", () => void entrar(2, "vermelha"), d, meuRank() < 2);

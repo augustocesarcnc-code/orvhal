@@ -1,3 +1,4 @@
+import { dissiparEntidade } from "./reliquias.js";
 import { ENTIDADES } from "./entidades-catalogo.js";
 import { moverNoPiso } from "./ambientes.js";
 import { $ } from "./canvas.js";
@@ -157,7 +158,13 @@ function convidar(n) {
 
 function grupo(dt) {
   if (runtime.invocacoes.length)
-    runtime.invocacoes = runtime.invocacoes.filter(a => (a.duracao -= dt) > 0);
+    runtime.invocacoes = runtime.invocacoes.filter(a => {
+      a.duracao -= dt;
+      if (a.duracao > 0) return true;
+      dissiparEntidade(a);
+      return false;
+    });
+  const comando = runtime.invocacoes.find(a => a.comandante);
   const grupoAtivo = runtime.invocacoes.length ? [...aliados, ...runtime.invocacoes] : aliados;
   grupoAtivo.forEach((a, i) => {
     if (a.funcao) {
@@ -173,14 +180,14 @@ function grupo(dt) {
           );
           runtime.efeitos.push({ aura: 1, t: 0.6 });
           if (runtime.viagem) runtime.viagem.raizes = 0;
-          a.assist = 10;
+          a.assist = a.entidade === "varn" ? 7 : 10;
         } else if (
           a.funcao === "Tanque" &&
           runtime.ms.some(
             (m) => Math.hypot(m.x - runtime.h.x, m.y - runtime.h.y) < 56,
           )
         ) {
-          runtime.barreira = Math.max(runtime.barreira, 1.4);
+          runtime.barreira = Math.max(runtime.barreira, a.entidade === "gorum" ? 2.1 : 1.4);
           a.assist = 12;
         }
       }
@@ -189,7 +196,7 @@ function grupo(dt) {
       d = 300;
     for (const m of runtime.ms) {
       const v = Math.hypot(m.x - a.x, m.y - a.y);
-      if (m.nasce <= 0 && v < d) {
+      if (m.vida > 0 && m.nasce <= 0 && v < d) {
         d = v;
         alvoA = m;
       }
@@ -216,25 +223,26 @@ function grupo(dt) {
       if (alvoA && a.cd <= 0) {
         a.cd = 1;
         a.golpe = 0.42;
-        const dano = ataque() * (a.entidade ? ENTIDADES[a.entidade].dano + a.grau * .05 :
+        const dano = ataque() * (a.entidade ? (ENTIDADES[a.entidade].dano + a.grau * .05) * (comando && comando !== a ? 1.14 : 1) :
           runtime.viagem?.formacao === "raid" ? 0.22 : 0.35);
         if (a.funcao === "Arqueiro" || a.funcao === "Mago")
           runtime.efeitos.push({
             linha: [a.x, a.y - 12, alvoA.x, alvoA.y - 12],
             t: 0.3,
           });
-        if (a.entidade && ENTIDADES[a.entidade].raro) {
+        const técnica = ENTIDADES[a.entidade]?.técnica;
+        if (técnica === "cristal" || técnica === "tormenta") {
           a.ataques = (a.ataques ?? 0) + 1;
           if (a.ataques % 3 === 0) {
             for (const m of runtime.ms) {
               if (m.vida <= 0 || m.nasce > 0 || Math.hypot(m.x - alvoA.x, m.y - alvoA.y) > 56) continue;
-              m.gelo = Math.max(m.gelo ?? 0, m.chefe ? .6 : 1.7);
-              ferir(m, dano * .6);
+              if (técnica === "cristal") m.gelo = Math.max(m.gelo ?? 0, m.chefe ? .6 : 1.7);
+              ferir(m, dano * (técnica === "tormenta" ? .85 : .6));
             }
             runtime.efeitos.push({ onda: [alvoA.x, alvoA.y], t: .53, c: ENTIDADES[a.entidade].cor });
           }
         }
-        if ((runtime.viagem || a.entidade === "raiz") && a.funcao === "Assassino" && alvoA.vida < alvoA.max * 0.4) {
+        if ((runtime.viagem || a.entidade === "raiz" || técnica === "execução") && a.funcao === "Assassino" && alvoA.vida < alvoA.max * 0.4) {
           ferir(alvoA, dano * 1.66);
         } else ferir(alvoA, dano);
       }

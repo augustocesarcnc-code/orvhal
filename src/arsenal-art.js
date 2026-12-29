@@ -1,3 +1,4 @@
+import { ARCOS_LEGADOS, ARMAS_LEGADAS, VESTES_LEGADAS, MEMBROS_LEGADOS, pintarArmaLegada, pintarMembroLegado, pintarVesteLegada } from "./arsenal-legado.js";
 import { PILOTOS_LPC, RESOLUCAO_REFINO, armaRefino, vestirRefino, membrosRefino } from "./arsenal-refino.js";
 import { COLECAO_POR_PECA, desenhoAvulso } from "./arsenal-expansao.js";
 import { vestirColecao, vestirMembros, forjarArma, proporcaoForja, recorteMembroLPC } from "./arsenal-sprites.js";
@@ -232,6 +233,7 @@ const paleta = (id) => PALETAS_RARAS[id] ?? (
 
 export function arma(x, id, puxada = 0) {
   const colecao = COLECAO_POR_PECA[id];
+  if (pintarArmaLegada(x, id, puxada)) return;
   if (colecao?.pontos) return forjarArma(x, colecao, puxada);
   if (arcoArte(id)) {
     const galho = id !== "arco";
@@ -584,6 +586,7 @@ function vestirCicatriz(x, slot, direcao) {
 
 function veste(x, id, direcao) {
   const [slot, classe] = id.split("-");
+  if (pintarVesteLegada(x, id, direcao)) return;
   if (id === "capa-raizes") {
     const perfil = direcao % 2;
     if (perfil) x.transform(.67, 0, direcao === 1 ? .3 : -.3, 1, direcao === 1 ? 3 : -3, 0);
@@ -1050,11 +1053,11 @@ export function pontaArsenal(lin, col, pose, id, refinado = false) {
   const arco = arcoArte(id);
   const pontos = COLECAO_POR_PECA[id]?.pontos ?? PERFIS[id] ?? PERFIS.espada;
   const piloto = refinado ? pilotoDoDesenho(id) : null;
-  const [tx, ty] = piloto?.ponta ?? (!id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a));
+  const [tx, ty] = piloto?.ponta ?? ARMAS_LEGADAS[id]?.[4] ?? (!id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a));
   const giro = giroArsenal(lin, col, pose, arco);
   const escala = id && !piloto ? ESCALA_ARMA : 1;
   const coleção = COLECAO_POR_PECA[id];
-  const [a, b] = coleção?.pontos && !piloto ? proporcaoForja(coleção) : [1, 1];
+  const [a, b] = coleção?.pontos && !piloto && !ARMAS_LEGADAS[id] ? proporcaoForja(coleção) : [1, 1];
   return {
     x,
     y,
@@ -1068,7 +1071,7 @@ export function folhaArsenal(camada, pose) {
   const lado = opcoes.includes("esq") ? "esq" : "";
   const colecao = COLECAO_POR_PECA[id];
   const piloto = opcoes.includes("refino") ? pilotoDoDesenho(id) : null;
-  const cache = piloto ? atlasRefino : atlas;
+  const cache = piloto || ARMAS_LEGADAS[id] || ARCOS_LEGADOS[id] || VESTES_LEGADAS[id] || MEMBROS_LEGADOS[id] ? atlasRefino : atlas;
   const chave = camada + ":" + pose;
   if (cache.has(chave)) {
     const folha = cache.get(chave);
@@ -1080,9 +1083,11 @@ export function folhaArsenal(camada, pose) {
   const c = document.createElement("canvas");
   const roupa = desenhoNoCorpo(id);
   const slot = id.split("-")[0];
-  const armaLonga = PERFIS[id]?.some(([, y]) => y < -34);
-  const resolução = piloto ? RESOLUCAO_REFINO : 1;
-  const t = piloto
+  const armaLonga = (ARMAS_LEGADAS[id]?.[4]?.[1] ?? 0) < -32 || PERFIS[id]?.some(([, y]) => y < -34);
+  const manual = Boolean(ARMAS_LEGADAS[id] || ARCOS_LEGADOS[id] || VESTES_LEGADAS[id] || MEMBROS_LEGADOS[id]);
+  const resolução = piloto || manual ? RESOLUCAO_REFINO : 1;
+  const arcoLongo = ["arma-arqueiro-4", "arma-arqueiro-5"].includes(id);
+  const t = manual ? roupa ? 76 : arcoLongo || pose !== "walk" && armaLonga ? 148 : 116 : piloto
     ? roupa ? 72 : pose === "walk" ? 104 : 128
     : !roupa && colecao ? 176 : pose === "walk" || roupa ? MEDIDA_PECA : armaLonga ? 144 : 128;
   c.dataset.resolucao = resolução;
@@ -1102,7 +1107,8 @@ export function folhaArsenal(camada, pose) {
         const mãos = pose === "walk"
           ? [maoDoPasso(lin, col, false), maoDoPasso(lin, col, true)]
           : [MAOS[lin][col], OUTRA[lin]];
-        if (piloto) membrosRefino(x, slot, piloto, recorteMembroLPC(slot, pose, lin, col), mãos);
+        if (MEMBROS_LEGADOS[id]) pintarMembroLegado(x, id, slot, recorteMembroLPC(slot, pose, lin, col), mãos);
+        else if (piloto) membrosRefino(x, slot, piloto, recorteMembroLPC(slot, pose, lin, col), mãos);
         else vestirMembros(x, slot, colecao, pose, lin, col, mãos);
       } else if (roupa) {
         const pontos = id.startsWith("elmo-") ? CABECA : TORSO;
@@ -1155,7 +1161,8 @@ export function folhaArsenal(camada, pose) {
               "#c5d6b2",
             );
           }
-        } else if (colecao) {
+        } else if (VESTES_LEGADAS[id]) veste(x, id, lin);
+        else if (colecao) {
           const balanço = pose === "walk" ? BALANCO_PASSO[col] * 8 : (col - 2) * 0.45;
           if (piloto) vestirRefino(x, slot, piloto, lin, balanço);
           else vestirColecao(x, slot, colecao, lin, balanço);
@@ -1189,7 +1196,8 @@ export function folhaArsenal(camada, pose) {
         x.rotate(giro * (lado === "esq" && !escudoArte(id) ? -0.94 : 1));
         if (escudoArte(id)) x.scale(lin % 2 ? 0.56 : 0.74, 0.74);
         else if (!piloto) x.scale(ESCALA_ARMA, ESCALA_ARMA);
-        if (!ataque && !escudoArte(id)) {
+        if (ARCOS_LEGADOS[id]) x.translate(id === "arma-arqueiro-5" ? -5 : -4, 0);
+        else if (!ataque && !escudoArte(id)) {
           // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.
           if (!colecao && eArco) x.translate(id === "arco" ? -8.5 : -4.5, 0);
           else if (!colecao) x.translate(0, -4);
@@ -1199,7 +1207,7 @@ export function folhaArsenal(camada, pose) {
       }
       x.restore();
     }
-  if (cache.size >= (piloto ? 24 : 72)) cache.delete(cache.keys().next().value);
+  if (cache.size >= (cache === atlasRefino ? 27 : 72)) cache.delete(cache.keys().next().value);
   cache.set(chave, c);
   return c;
 }
@@ -1211,8 +1219,10 @@ export function pintarIconeArsenal(x, desenho) {
     const slot = desenho.split("-")[0];
     const piloto = pilotoDoDesenho(desenho);
     if (slot === "arma") {
-      const minimo = Math.min(...colecao.pontos.map(([, b]) => b));
-      const maximo = Math.max(...colecao.pontos.map(([, b]) => b));
+      const arco = ARCOS_LEGADOS[desenho];
+      const armaManual = ARMAS_LEGADAS[desenho];
+      const minimo = arco?.[4]?.[1] ?? armaManual?.[4]?.[1] ?? Math.min(...colecao.pontos.map(([, b]) => b));
+      const maximo = arco?.[5]?.[1] ?? (armaManual ? colecao.tipo === "adaga" ? 12 : 17 : Math.max(...colecao.pontos.map(([, b]) => b)));
       x.translate(24, 24);
       x.rotate(0.44);
       const escala = Math.min(0.98, 40 / (maximo - minimo));

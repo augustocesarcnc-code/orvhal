@@ -78,13 +78,50 @@ function inimigo(o) {
     b = esq ? "esq1" : "corpo|" + T[3],
     c = esq ? "caveira1" : T[2] + "|" + T[3];
   return [
+    ...(o.vestes ?? []).filter(id => id.startsWith("@capa-")),
     b,
     ...(esq ? [] : ["calca"]),
-    ...(o.chefe ? ["peito" + Math.min(4, fenda >> 1)] : []),
+    ...(o.chefe && !o.vestes ? ["peito" + Math.min(4, fenda >> 1)] : []),
+    ...(o.vestes ?? []).filter(id => id.startsWith("@peito-")),
     ...(o.primordial === "nharok" ? ["@peito-colosso"] : []),
     c,
+    ...(o.vestes ?? []).filter(id => id.startsWith("@elmo-")),
     ...(o.primordial === "vortharys" ? ["@elmo-coroa"] : []),
   ];
+}
+
+function pintarAsas(o, t) {
+  ctx.save();
+  ctx.translate(o.x, o.y - 33 * o.esc);
+  const costas = Math.sin(o.ang) < -.3;
+  const abertura = .8 + .14 * Math.cos(t / 230) + (o.faseGuardião ?? 0) * .055;
+  for (const lado of [-1, 1]) {
+    ctx.save();
+    ctx.scale(lado * o.esc * abertura, o.esc);
+    ctx.beginPath();
+    ctx.moveTo(4, 4);
+    ctx.bezierCurveTo(11,-15, 27,-24, 42,-14);
+    ctx.quadraticCurveTo(33,-12,30,5);
+    ctx.quadraticCurveTo(24,-4,22,12);
+    ctx.quadraticCurveTo(16,5,13,15);
+    ctx.closePath();
+    ctx.fillStyle = costas ? "#39365b" : "#2a2546";
+    ctx.fill();
+    ctx.strokeStyle = "#948dcc";
+    ctx.lineWidth = .75;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(6,6);
+    ctx.quadraticCurveTo(19,-10,36,-15);
+    ctx.moveTo(15,3);
+    ctx.quadraticCurveTo(23,-5,27,-8);
+    ctx.moveTo(19,6);
+    ctx.lineTo(21,11);
+    ctx.strokeStyle = "#597d9f";
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function pintarTrama(a, tempo) {
@@ -93,14 +130,14 @@ function pintarTrama(a, tempo) {
   const halo = ctx.createRadialGradient(x, y, r * .12, x, y, r);
   halo.addColorStop(0, "#377e6b09");
   halo.addColorStop(.82, "#729f8028");
-  halo.addColorStop(1, "#8fe7be4a");
+  halo.addColorStop(1, a.cor ? a.cor + "47" : "#8fe7be4a");
   ctx.save();
   ctx.fillStyle = halo;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, 2 * Math.PI);
   ctx.clip();
   ctx.fill();
-  ctx.strokeStyle = `rgba(157,238,200,${.34 + peso * .35})`;
+  ctx.strokeStyle = a.cor ? a.cor + (peso > .72 ? "b3" : "70") : `rgba(157,238,200,${.34 + peso * .35})`;
   ctx.lineWidth = 1.5;
   ctx.stroke();
   for (let i = 0; i < 6; i++) {
@@ -180,6 +217,7 @@ function desenhar(t) {
     brilho(ctx, ponto.x, ponto.y, 22, ponto.cor + "4d");
   for (const a of [
     ...runtime.ms.flatMap((m) => m.areas || []),
+    ...(runtime.armadilhas ?? []),
     ...(runtime.treino?.impacto ? [runtime.treino.impacto] : []),
     ...runtime.meteoros.map((q) => ({ ...q, r: 100 })),
   ]) {
@@ -236,6 +274,9 @@ function desenhar(t) {
         heroi,
       );
     }
+  if (!areaCivil()) for (const e of runtime.efeitos) {
+    if (e.queda) lista.push({ ...e.queda, quedaAnimada: Math.max(0, 1 - e.t / .56), opacidade: Math.min(.9, e.t * 1.6), esc: e.queda.esc * (.83 + e.t * .23) });
+  }
   if (arte) lista.push(...camadasFrente(lista));
   lista
     .sort((a, b) => a.y - b.y)
@@ -250,10 +291,13 @@ function desenhar(t) {
       }
       if (o === runtime.h || Number.isInteger(o.rank))
         pintarAura(o, o === runtime.h ? meuRank() : o.rank, t);
+      if (o.asas && !o.quedaAnimada) pintarAsas(o, t);
+      if (o.cena > 0 || o.categoria || o.comandante)
+        brilho(ctx, o.x, o.y - 11, o.cena > 0 ? 74 * o.cena : 32, (o.cor ?? (o.categoria === "Raro" ? "#f5ca79" : "#c496e8")) + "63");
       boneco(
         o,
         o === runtime.h ? heroi : o.entidade
-          ? inimigo({ tema: ENTIDADES[o.entidade].tema })
+          ? inimigo(ENTIDADES[o.entidade])
           : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
         o === runtime.h
           ? null
@@ -282,6 +326,10 @@ function desenhar(t) {
           ctx.fillStyle = "#c7daeb";
           ctx.fillText(o.nome, o.x, o.y - 48);
         } else {
+          if (o.categoria) {
+            ctx.fillStyle = o.categoria === "Raro" ? "#ffe1a6" : "#e1cdff";
+            ctx.fillText(o.categoria + " · " + o.nome, o.x, o.y - 49 * o.esc);
+          }
           barra(o.x - 16 * o.esc, o.y - 44 * o.esc, 32 * o.esc, o.vida / o.max, "#f0616b");
         }
       }
@@ -299,6 +347,24 @@ function desenhar(t) {
       x - r <= C.x + VW / C.zoom &&
       y - r <= C.y + VH / C.zoom,
   );
+  for (const { tecelagem: fios, t: restante } of runtime.efeitos) {
+    if (!fios) continue;
+    const [x, y, cor, dispersa] = fios;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, restante * 1.7);
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = 1.35;
+    for (let ramo = 0; ramo < 8; ramo++) {
+      const giro = ramo * Math.PI / 4 + t * .002;
+      const raio = dispersa ? Math.max(6, (1 - restante) * 69) : Math.max(8, restante * 65);
+      const a = Math.cos(giro), b = Math.sin(giro);
+      ctx.beginPath();
+      ctx.moveTo(x + a * raio, y + b * raio * .68);
+      ctx.quadraticCurveTo(x + b * 32, y - a * 29, x + b * 3, y - a * 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   efeitosDesenhar();
   if (runtime.exploracao) pintarNevoa();
   ctx.restore();

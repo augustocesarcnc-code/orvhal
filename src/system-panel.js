@@ -307,7 +307,7 @@ function exercito(pai) {
       else el("p", "A assinatura ainda não foi encontrada.", cartao);
       continue;
     }
-    el("p", `Grau ${registro.grau}/3 · ${perfil.mana} de mana · ${12 + registro.grau * 2} s em campo · recarga de 36 s`, cartao);
+    el("p", `Grau ${registro.grau}/3${registro.grau === 3 && perfil.comando ? " · Comandante" : ""} · ${perfil.mana} de mana · ${12 + registro.grau * 2} s em campo · recarga de 36 s`, cartao);
     const rotulo = el("label", "Nome da entidade ", cartao);
     const nome = el("input", "", rotulo);
     nome.maxLength = 24;

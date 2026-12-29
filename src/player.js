@@ -109,6 +109,8 @@ const vidaMax = () =>
     );
 
 const novo = () => {
+  runtime.armadilhas = [];
+  runtime.camaraOculta = null;
   runtime.invocacoes = [];
   runtime.ecosCaptura = Object.create(null);
   runtime.recInvocacoes = Object.create(null);

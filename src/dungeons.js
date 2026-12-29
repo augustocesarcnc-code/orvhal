@@ -1,3 +1,4 @@
+import { FAUNA, GUARDIOES, RISCOS } from "./bestiario.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
 import { ganharExclusivo, nome } from "./items.js";
 import { quantidade } from "./materiais.js";
@@ -42,8 +43,10 @@ export function criatura(x, y, vida, dano, chefe = false, tema = null) {
 function chamar() {
   runtime.onda++;
   const chefe = runtime.onda === 4;
-  const fator = MULT[fenda];
-  const escala = Math.min(fator, 8) + Math.max(0, fator - 8) * 0.58;
+  const risco = Math.max(0, fenda - s.rankOficial);
+  const escala = RISCOS[fenda] * (1 + Math.min(risco, 4) * .11);
+  const perfil = GUARDIOES[fenda];
+  const fauna = FAUNA[fenda];
   const sala = salasAtuais()[runtime.onda - 1];
   runtime.ms = Array.from({ length: chefe ? 1 : runtime.onda + 4 }, (_, i) => {
     const x = sala
@@ -69,6 +72,24 @@ function chamar() {
       chefe,
       rubra ? chefe ? ["minotaur", "#ab5064"] : ["orc", "#914655"] : null,
     );
+    if (!chefe && !rubra) {
+      Object.assign(monstro, { ...fauna, flanco: i % 2 ? 1 : -1 });
+      if (fenda >= 2 && runtime.onda >= 2 && i === 0 && !runtime.provaAtiva) {
+        const raro = fenda >= 4 && Math.random() < .035;
+        const comandante = !raro && runtime.onda === 3 && fenda >= 4;
+        Object.assign(monstro, {
+          categoria: raro ? "Raro" : comandante ? "Comandante" : "Elite",
+          nome: raro ? `${fauna.nome} das Sete Marcas` : fauna.nome,
+          tema: raro ? [fauna.tema[0], "#d8b787"] : fauna.tema,
+          cor: raro ? "#ebc58a" : comandante ? "#c091ec" : "#9dbedc",
+          comandante, esc: raro ? 1.4 : 1.21,
+          vida: monstro.max * (raro ? 2.4 : 1.7), max: monstro.max * (raro ? 2.4 : 1.7),
+          dano: monstro.dano * (raro ? 1.65 : 1.29),
+        });
+      }
+    }
+    if (chefe && !rubra && !runtime.provaAtiva && runtime.portalAtual?.tipo === "comum")
+      Object.assign(monstro, { ...perfil, guardião: true, esc: fenda >= 5 ? 2.1 : 1.8 });
     if (rubra && !chefe && i === 0) monstro.essencia = "brasa";
     if (!rubra && chefe && fenda === 0 && !runtime.provaAtiva) monstro.essencia = "ossario";
     if (rubra && chefe) Object.assign(monstro, { nome: "Varkel, Rei da Cicatriz", rubro: true, reincidente: s.rotasRubras > 0 });
@@ -179,6 +200,12 @@ function fim(t, destino = "cidade", desfecho = "") {
   s.fendaRubra = false;
   if (runtime.viagem) return encerrarMar("abandono");
   const portal = runtime.portalAtual;
+  const risco = portal?.rank - s.rankOficial;
+  if (desfecho === "derrota" && portal?.tipo === "comum" && risco > 0 && !runtime.incursaoAtiva) {
+    const perda = Math.min(s.xp, Math.ceil(s.lv * 60 * Math.min(.16, .04 * risco)));
+    s.xp -= perda;
+    if (perda) t += ` · ${perda} XP perdidos pela diferença de rank.`;
+  }
   perderOcorrencia();
   if (runtime.provaAtiva) resolverProva(false);
   runtime.mandatoGuilda = false;

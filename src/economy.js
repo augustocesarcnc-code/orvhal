@@ -1,5 +1,5 @@
 import { selecionarSaqueArsenal } from "./arsenal-expansao.js";
-import { PECAS } from "./arsenal.js";
+import { PECAS, TROFÉUS_POR_FENDA } from "./arsenal.js";
 import { alterarMaterial, MATERIAIS } from "./materiais.js";
 import {
   gerarEquipamento,
@@ -32,7 +32,7 @@ function soltar(m) {
   if (Math.random() < (m.chefe ? 1 : 0.025))
     add("joia", Object.keys(GEMAS)[Math.floor(Math.random() * 4)]);
   if (m.chefe) add("material", fenda >= 3 ? "essencia" : "mana");
-  else if (Math.random() < 0.22) add("material", "fragmento");
+  else if (m.categoria || Math.random() < 0.22) add("material", "fragmento");
   if (m.chefe || Math.random() < 0.04) {
     const k = Object.keys(SLOTS);
     add(
@@ -43,14 +43,15 @@ function soltar(m) {
       ),
     );
   }
-  const exclusivo = m.chefe
+  if (m.categoria) add("material", m.categoria === "Raro" ? "runa" : "essencia");
+  const exclusivo = m.subchefe ? null : m.guardião ? TROFÉUS_POR_FENDA[fenda] : m.chefe
     ? fenda === 0
       ? "juramento"
       : fenda >= 6
         ? "abissal"
         : null
     : null;
-  if (m.chefe) {
+  if (m.chefe && !m.subchefe) {
     const modelo = selecionarSaqueArsenal(s.classe, fenda);
     const parte = PECAS[modelo];
     if (parte) add("item", gerarEquipamento(parte.slot, parte.t, parte.tipo, modelo));

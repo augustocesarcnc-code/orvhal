@@ -1548,9 +1548,7 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
     },
   });
   const encaixes = await page.evaluate(async () => {
-    const { folhaArsenal, MEDIDA_PECA } = await import("/src/arsenal-art.js");
-    const t = MEDIDA_PECA;
-    const margem = (t - 64) / 2;
+    const { folhaArsenal } = await import("/src/arsenal-art.js");
     return [
       "@espada",
       "@prisma",
@@ -1560,7 +1558,11 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
       "@escudo",
     ].map((camada) => {
       const apoio = camada === "@adaga:esq" || camada === "@escudo";
-      const imagem = folhaArsenal(camada, "walk").getContext("2d");
+      const folha = folhaArsenal(camada, "walk");
+      const imagem = folha.getContext("2d");
+      const t = folha.height / 4;
+      const res = Number(folha.dataset.resolucao ?? 1);
+      const margem = (t - 64 * res) / 2;
       // de perfil para a esquerda, a mão direita é a do lado de trás
       const punhos = !apoio
         ? [
@@ -1574,7 +1576,7 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
       return [1, 5].every((coluna, i) => {
         const [x, y] = punhos[i];
         return (
-          imagem.getImageData(coluna * t + margem + x, t + margem + y, 1, 1)
+          imagem.getImageData(coluna * t + margem + x * res, t + margem + y * res, 1, 1)
             .data[3] > 200
         );
       });
@@ -1602,11 +1604,11 @@ test("armas e escudo acompanham os quadros LPC ao andar e correr", async (t) => 
 
   await page.evaluate(async () => {
     const { ctx } = await import("/src/canvas.js");
-    const { folhaArsenal, MEDIDA_PECA } = await import("/src/arsenal-art.js");
+    const { folhaArsenal } = await import("/src/arsenal-art.js");
     const espada = folhaArsenal("@espada", "walk");
     const desenhar = ctx.drawImage;
     ctx.drawImage = function (imagem, ...args) {
-      if (imagem === espada) window.quadroEspada = args[0] / MEDIDA_PECA;
+      if (imagem === espada) window.quadroEspada = args[0] / (espada.height / 4);
       return desenhar.call(this, imagem, ...args);
     };
   });
@@ -2150,11 +2152,17 @@ test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição"
     const { gerarEquipamento, podeEquipar, requisitos } = await import("/src/items.js");
     const { s, salvar } = await import("/src/save.js");
     const erros = [];
+    const { ARMAS_LEGADAS, ARCOS_LEGADOS, VESTES_LEGADAS, MEMBROS_LEGADOS } = await import("/src/arsenal-legado.js");
+    const { PILOTOS_LPC } = await import("/src/arsenal-refino.js");
+    const manuais = { ...ARMAS_LEGADAS, ...ARCOS_LEGADOS, ...VESTES_LEGADAS, ...MEMBROS_LEGADOS };
     const origens = new Set();
     for (const kits of Object.values(COLECOES)) {
       if (kits.length !== 6) erros.push("progressão");
       for (const kit of kits) {
         if (!ARMAS[kit.tipo].classes.includes(kit.classe)) erros.push(kit.arma);
+        if (!kit.contraface && kit.id !== PILOTOS_LPC[kit.classe].id &&
+            !kit.modelos.every(modelo => Object.hasOwn(manuais, modelo)))
+          erros.push([kit.nome, "peça sem desenho individual"]);
         if (kit.modelos.length !== 7 || kit.modelos.some((m) => PECAS[m]?.t !== kit.t))
           erros.push(kit.nome);
         if (kit.t > 1 && kit.modelos.some((m) => PECAS[m].preco))
@@ -2167,14 +2175,15 @@ test("arsenal novo e legado respeitam empunhadura, sobreposição e aquisição"
         for (const movimento of ["walk", pose]) {
           const atlas = folhaArsenal(camada, movimento);
           const passo = atlas.width / (atlas.height / 4);
-          const l = atlas.height / 4, m = (l - 64) / 2;
+          const l = atlas.height / 4, res = Number(atlas.dataset.resolucao ?? 1);
+          const m = (l - 64 * res) / 2;
           const x = atlas.getContext("2d");
           const { data } = x.getImageData(0, 0, atlas.width, atlas.height);
           for (let lin = 0; lin < 4; lin++)
             for (let col = 0; col < passo; col++) {
               if (movimento === "walk") {
                 const [a,b] = maoDoPasso(lin,col,false);
-                const px = Math.round(col*l+m+a), py = Math.round(lin*l+m+b);
+                const px = Math.round(col*l+m+a*res), py = Math.round(lin*l+m+b*res);
                 if (!data[(py*atlas.width+px)*4+3]) erros.push([camada, "cabo", lin, col]);
               }
               const ladoComTinta = (b) =>
@@ -2674,5 +2683,75 @@ test("ruptura de rank C mobiliza reforço de guilda e paga só após o Arauto ca
   });
   assert.deepEqual(resultado, {
     reforco: true, arauto: true, saldoIntermediario: 30, saldo: 130, retirouReforco: true, contidas: 1,
+  });
+});
+
+test("incursão acima do rank aplica reforço e perda de XP somente em derrota", async (t) => {
+  const page = await abrir(t, { manual: true, save: {
+    versao: 2, nome: "Eva", criado: 1, lv: 10, xp: 250, classe: "guerreiro", rankOficial: 0,
+  } });
+  await botao(page, "Fendas").click();
+  await botao(page, "Desafiar Rank D · incursão de risco").click();
+  await botao(page, "Fugir").waitFor();
+  const teste = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { s } = await import("/src/save.js");
+    const { chamar, fim, entrar } = await import("/src/dungeons.js");
+    chamar();
+    const comRisco = runtime.ms[0].max;
+    fim("Retirada");
+    const xpRetirada = s.xp;
+    await entrar(1);
+    runtime.h.vida = 0;
+    window.avancarFrames(1);
+    const xpDerrota = s.xp;
+    s.rankOficial = 1;
+    await entrar(1);
+    chamar();
+    return { comRisco, comum: runtime.ms[0].max, xpRetirada, xpDerrota };
+  });
+  assert.equal(teste.xpRetirada, 250);
+  assert.equal(teste.xpDerrota, 226);
+  assert.ok(teste.comRisco > teste.comum);
+});
+
+test("Astério abre duas fases, prepara um enxame e pode deixar uma essência persistente", async (t) => {
+  const page = await abrir(t, { manual: true, save: {
+    versao: 2, nome: "Eva", criado: 1, lv: 26, classe: "guerreiro", rankOficial: 5, segundoDespertar: 1000,
+    sistema: { manifesto: true, capitulo: 4, sigilos: 35 },
+  } });
+  const teste = await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    const { s } = await import("/src/save.js");
+    const { entrar, chamar } = await import("/src/dungeons.js");
+    const { atualizarChefes } = await import("/src/bosses.js");
+    const { extrairEssencia, evoluirEntidade, invocarEntidade } = await import("/src/reliquias.js");
+    await entrar(5);
+    runtime.onda = 3;
+    chamar();
+    const chefe = runtime.ms[0];
+    chefe.nasce = 0;
+    atualizarChefes(.1);
+    chefe.vida = chefe.max * .59;
+    atualizarChefes(.2);
+    const reforços = runtime.ms.length - 1;
+    const intermediaria = chefe.faseGuardião;
+    chefe.vida = chefe.max * .26;
+    atualizarChefes(1);
+    const padrão = chefe.areas.length;
+    chefe.vida = 0;
+    window.avancarFrames(1);
+    const achou = extrairEssencia("asterio", () => 0);
+    const subiu = [1,2,3].every(() => evoluirEntidade("asterio"));
+    const chamou = invocarEntidade("asterio");
+    return {
+      intermediaria, final: chefe.faseGuardião, reforços, padrão, achou, subiu, chamou,
+      grau: s.sistema.entidades.asterio.grau,
+      comandante: runtime.invocacoes[0].comandante,
+    };
+  });
+  assert.deepEqual(teste, {
+    intermediaria: 1, final: 2, reforços: 2, padrão: 4,
+    achou: true, subiu: true, chamou: true, grau: 3, comandante: true,
   });
 });

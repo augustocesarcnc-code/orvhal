@@ -87,3 +87,18 @@ As animações dos portais da Fenda Vermelha, da Câmara de Compensação e do P
 - O comparativo usa o commit da Etapa 2 como referência. As pranchas mostram as seis classes, as oito direções e quadros de caminhada, corrida, ataque e habilidade. O Estúdio de efeitos continua permitindo inspeção em movimento.
 - O redesenho manual em alta definição foi aplicado aos seis conjuntos-piloto. Os seis conjuntos da Contraface têm novas armas e combinações próprias de peças. As demais coleções receberam melhorias no desenho compartilhado de couraças, tecidos, capas e empunhaduras. A revisão manual de cada equipamento avulso e de cada ícone legado segue pendente.
 - O escopo de balanceamento inclui os limiares de mana do exército, a economia de Créditos e as recompensas de profundidade. O servidor mantém o formato de save existente. O limite de progressão e aprimoramento de equipamento permanece +15.
+
+## Entrega da Etapa 4
+
+| Área | Entrega jogável |
+| --- | --- |
+| Monstros | As dez rotas têm fauna identificável. As patrulhas podem cercar, guardar um líder, recuar, preparar tiros e cargas ou aguardar uma aproximação. A posição do alvo fica registrada durante a preparação dos ataques à distância. O movimento e a queda reutilizam os quadros LPC. A partir de C entram elites e, nas rotas de A em diante, também comandantes e uma chance de 3,5% de criatura rara nas ondas intermediárias. |
+| Guardiões | Os dez guardiões das rotas convencionais têm apresentação, vestes, ataques e ritmos próprios. Aos 61% e 27% de vida aumentam a pressão. Gorum e Astério também chamam guarda de apoio. O Primordial Abissal ganha uma silhueta alada construída sobre o LPC. Nharok e Vortharys ganham apresentação e telegráficos refinados e preservam suas regras de expedição. |
+| Exército | Rikk, Gorum, Astério, Varn e Asa Abissal podem deixar ecos após o Segundo Despertar. Gorum protege, Astério explora inimigos feridos, Varn cura e Asa Abissal atinge grupos. Os quatro últimos tornam-se comandantes no grau 3 e dão 14% de dano às demais entidades. Extração, convocação e desaparecimento têm filamentos próprios e preservam as identidades LPC. |
+| Incursões | A partir do nível 5, a Central pode oferecer uma rota um rank acima. Cada rank de diferença aumenta a vida e o dano em 11%, até quatro ranks. Na derrota convencional perde-se XP corrente, limitado a 16% do custo de um nível. A partir de B, salas intermediárias armam selos de pressão e o baú lateral pode exigir o Zelador dos Lacres. |
+| Saque | Cada guardião das rotas convencionais tem um troféu de sua rota. O Juramento do Ossário continua ligado à Cripta. Os nove outros troféus entram em +0 com chance de 4,5% a 11% na vitória. Criaturas de categoria especial podem soltar materiais extras. |
+| Arsenal | Os desenhos da etapa foram feitos peça por peça em coordenadas de referência LPC, com contornos, facetas e ornamentação próprios. Os membros usam a máscara de cada quadro. Os ícones reaproveitam a mesma arte do jogo. O formato dos saves, os IDs e as regras de forja foram preservados. |
+
+A galeria compara o render da Etapa 3 com a Etapa 4. A [relação do arsenal](./ARSENAL-ETAPA-4.md) registra as peças cuja arte entrou nesta entrega. As 24 coleções antigas fora da bancada-piloto tiveram elmo, couraça, capa, perneiras, botas, manoplas e arma redesenhados. Armas, armaduras avulsas e peças já identificadas como legadas também estão na relação. O elmo de aço LPC original continua como referência de acabamento.
+
+Os testes cobrem encaixe e recorte do atlas em caminhada e ataque, retirada e derrota abaixo do rank recomendado, transições de fase, reforços e evolução de Astério. Personagens, NPCs e monstros permanecem LPC nos cenários 2.5D. Os avisos de apresentação usam a faixa acima das habilidades.

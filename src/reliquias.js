@@ -79,7 +79,9 @@ export function extrairEssencia(id, sortear = Math.random) {
   if (!eco || !runtime.ativo || registroEntidade(id)) return false;
   delete runtime.ecosCaptura[id];
   const h = runtime.h;
-  efeitoCombate("pulso", h.x, h.y - 14, 84, h.ang, .95);
+  const tema = ENTIDADES[id];
+  runtime.efeitos.push({ tecelagem: [h.x, h.y - 14, tema.cor, false], t: .89 });
+  efeitoCombate("pulso", h.x, h.y - 14, 57, h.ang, .71);
   const sucesso = sortear() < eco.chance;
   somVFX("pulso", sucesso ? 264 : 128, "impacto");
   if (sucesso) {
@@ -116,8 +118,9 @@ export function invocarEntidade(id) {
   runtime.invocacoes.push({
     entidade: id, n: nomeEntidade(id), x: h.x, y: h.y,
     ang: h.ang, golpe: 0, anda: 0, cd: .5, funcao: perfil.funcao,
-    duracao: 12 + grau * 2, opacidade: .78, grau,
+    duracao: 12 + grau * 2, opacidade: .82, grau, comandante: Boolean(perfil.comando && grau === 3),
   });
+  runtime.efeitos.push({ tecelagem: [h.x,h.y - 10,perfil.cor,false], t: .9 });
   efeitoCombate("pulso", h.x, h.y - 10, perfil.raro ? 79 : 56, h.ang, .83);
   somVFX("pulso", perfil.raro ? 332 : 224, "preparacao");
   return true;
@@ -126,10 +129,14 @@ export function invocarEntidade(id) {
 export function dispensarEntidade(id) {
   const i = runtime.invocacoes.findIndex(a => a.entidade === id);
   if (i < 0) return false;
+  dissiparEntidade(runtime.invocacoes[i]);
   runtime.invocacoes.splice(i, 1);
   return true;
 }
 
+export function dissiparEntidade(a) {
+  runtime.efeitos.push({ tecelagem: [a.x, a.y - 11, ENTIDADES[a.entidade].cor, true], t: .64 });
+}
 export function preferirEntidade(id) {
   if (!registroEntidade(id)) return false;
   s.sistema.entidadePreferida = id;

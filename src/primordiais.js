@@ -400,6 +400,15 @@ export function avancarMar() {
 }
 
 export function golpearPrimordial(m, dt) {
+  if (!m.apresentado) {
+    m.apresentado = true;
+    m.cena = 1.5;
+    m.cor = m.primordial === "nharok" ? "#94c29f" : "#f8a27e";
+    if (m.primordial === "vortharys") m.asas = true;
+    efeitoCombate("pulso", m.x, m.y - 18, 125, 0, 1.05);
+    somVFX("pulso", 116, "preparacao");
+  }
+  m.cena = Math.max(0, m.cena - dt);
   m.esp -= dt;
   if (m.esp <= 0) {
     const brasa = m.primordial === "vortharys";
@@ -410,7 +419,7 @@ export function golpearPrimordial(m, dt) {
       y = runtime.h.y;
     const enfurecido = m.vida < m.max * 0.45;
     m.esp = enfurecido ? 3.65 : 5.1;
-    const area = (x, y, r) => ({ x, y, r, t: enfurecido ? 0.9 : 1.2 });
+    const area = (x, y, r) => ({ x, y, r, t: enfurecido ? 0.9 : 1.2, trama: true, cor: m.cor });
     if (brasa) {
       m.areas =
         fase === 0

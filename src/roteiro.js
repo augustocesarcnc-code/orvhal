@@ -1,3 +1,8 @@
+import { pisoLivre } from "./ambientes.js";
+import { defesa } from "./player.js";
+import { avisar } from "./sistema.js";
+import { efeitoCombate } from "./combat-motion.js";
+import { criatura, fenda } from "./dungeons.js";
 import { provaDeArena } from "./system-trials.js";
 import { runtime } from "./runtime.js";
 import { s, salvar } from "./save.js";
@@ -44,6 +49,12 @@ export function avancarCripta() {
   const sala = salasAtuais()[runtime.onda];
   if (sala && pertoDo(sala, 97) && runtime.h.y <= sala.entrada) {
     chamar();
+    if (fenda >= 3 && runtime.onda >= 2 && runtime.onda <= 3 && !runtime.provaAtiva) {
+      const { x, y } = runtime.h;
+      runtime.armadilhas = [-39, 39].map(dx => ({ x: x + dx, y, r: 30, t: 1.35, trama: true, cor: "#e4b687" }))
+        .filter(a => pisoLivre(a.x,a.y));
+      avisar("mundo", "O piso cedeu · afaste-se dos selos de pressão.", "FENDA");
+    }
     runtime.faixa = { txt: sala.nome, t: 2 };
   } else if (runtime.onda === 4) {
     runtime.saidaCripta = true;
@@ -52,6 +63,19 @@ export function avancarCripta() {
       t: 3,
     };
   }
+}
+
+export function passoArmadilhas(dt) {
+  if (!runtime.armadilhas.length) return;
+  for (const a of runtime.armadilhas) {
+    a.t -= dt;
+    if (a.t > 0) continue;
+    efeitoCombate("impacto", a.x, a.y, 45, 0, .45);
+    sfx(119, .28, "triangle", 49);
+    if (pertoDo(a, a.r) && runtime.barreira <= 0)
+      runtime.h.vida -= Math.max(6, 16 + fenda * 6 - defesa() * .55);
+  }
+  runtime.armadilhas = runtime.armadilhas.filter(a => a.t > 0);
 }
 
 export function acaoCripta() {
@@ -64,14 +88,30 @@ export function acaoCripta() {
           : "Atravessar portal de saída",
       executar: concluirFenda,
     };
-  if (!s.fendaRubra && !runtime.bauCripta && runtime.onda >= 3 && pertoDo(bauAtual(), 44))
+  if (!s.fendaRubra && fenda >= 3 && !runtime.bauCripta && runtime.onda >= 3 &&
+      !runtime.provaAtiva && !runtime.ms.length && pertoDo(bauAtual(), 44) && !runtime.camaraOculta) {
+    return {
+      rotulo: "Romper selo da câmara oculta",
+      executar() {
+        if (runtime.camaraOculta) return;
+        const { x, y } = bauAtual();
+        const zelador = criatura(x, y, 116 + fenda * 38, 9 + fenda * 5, true, ["orc", "#ad8a6b"]);
+        Object.assign(zelador, { nome: "Zelador dos Lacres", categoria: "Chefe oculto", subchefe: true, tática: "carga", desafio: "guardiao", esc: 1.46 });
+        runtime.ms.push(zelador);
+        runtime.camaraOculta = zelador;
+        avisar("mundo", "O selo abriu · o Zelador dos Lacres protege o tesouro.", "FENDA");
+      },
+    };
+  }
+  if (!s.fendaRubra && !runtime.bauCripta && runtime.onda >= 3 &&
+      (fenda < 3 || runtime.provaAtiva || (runtime.camaraOculta && runtime.camaraOculta.vida <= 0)) && pertoDo(bauAtual(), 44))
     return {
       rotulo: "Abrir baú da passagem lateral",
       executar() {
         runtime.bauCripta = true;
-        s.cristaisMana += 24;
+        s.cristaisMana += runtime.camaraOculta ? 36 + 5 * fenda : 24;
         s.pocoes++;
-        runtime.faixa = { txt: "Baú dos Exilados · 24 Cristais de Mana e uma poção", t: 3 };
+        runtime.faixa = { txt: "Baú dos Exilados · Cristais de Mana e uma poção", t: 3 };
         sfx(290, 0.25, "triangle", 740);
         salvar();
       },

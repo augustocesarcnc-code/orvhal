@@ -1,3 +1,4 @@
+import { passoArmadilhas } from "./roteiro.js";
 import { observarEssencia } from "./reliquias.js";
 import { avancarMar, encerrarMar } from "./primordiais.js";
 import { desenhoItem, pilotoDoDesenho } from "./arsenal-art.js";
@@ -270,6 +271,7 @@ function passo(dt) {
   atualizarOcorrencia(dt);
   atualizarInimigos(dt);
   atualizarChefes(dt);
+  passoArmadilhas(dt);
   if (runtime.h.vida <= 0 && poder(4) && !runtime.h.usou) {
     runtime.h.usou = 1;
     runtime.h.vida = vidaMax() * 0.5;
@@ -283,6 +285,7 @@ function passo(dt) {
   const rankAnterior = meuRank();
   for (const m of derrotados) {
     observarEssencia(m);
+    if (s.cfg.part) runtime.efeitos.push({ queda: { ...m, golpe: 0, anda: 0, nasce: 0, dor: 0 }, t: .56 });
     if (s.fendaRubra) {
       if (m.rubro) runtime.guardiaoDerrotado = true;
       continue;
@@ -293,8 +296,8 @@ function passo(dt) {
       derrotaExpedicao(m);
       continue;
     }
-    if (m.chefe) runtime.guardiaoDerrotado = true;
-    observarDerrota(m, fenda, meuRank(), TEMAS[fenda][1]);
+    if (m.chefe && !m.subchefe) runtime.guardiaoDerrotado = true;
+    observarDerrota(m, fenda, meuRank(), m.nome ?? TEMAS[fenda][1]);
     dia().mortes++;
     s.tot.k++;
     soltar(m);

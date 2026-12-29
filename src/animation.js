@@ -50,7 +50,7 @@ function quadro(nome, col, lin, x, y, esc, lado) {
 function boneco(o, partes, utensilio) {
   const acao = o.movimento;
   const bate = o.golpe > 0,
-    dur = acao?.perfil.total ?? (o === runtime.h ? 0.42 : 0.6),
+    dur = acao?.perfil.total ?? o.cdGolpe ?? (o === runtime.h ? 0.42 : 0.6),
     col = bate
       ? Math.max(0, Math.min(5, Math.floor((1 - o.golpe / dur) * 6)))
       : o.anda
@@ -80,6 +80,12 @@ function boneco(o, partes, utensilio) {
   const etapa = gesto?.col ?? col;
   const pose = bate ? (acao?.perfil.pose ?? "slash") : "walk";
   ctx.save();
+  if (o.quedaAnimada) {
+    const pe = o.y + 9 * e;
+    ctx.translate(o.x, pe);
+    ctx.rotate((Math.cos(o.ang) < 0 ? -1 : 1) * o.quedaAnimada * 1.13);
+    ctx.translate(-o.x, -pe);
+  }
   if (gesto) {
     const pe = o.y + 11 * e;
     ctx.translate(o.x + gesto.dx, pe + gesto.dy);

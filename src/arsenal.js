@@ -205,6 +205,21 @@ Object.assign(PECAS, {
   "capa-valdrak": { nome: "Manto da Última Lanterna", slot: "capa", desenho: "capa-lanterna", t: 2, preco: 355, origem: "Mercado de Valdrak" },
 });
 
+const TROFÉUS_GUARDIÕES = [
+  ["capa-marulho", "Manto do Marulho", "capa", 1, .11, "O Afogado"],
+  ["elmo-rikk", "Viseira do Mineiro Cego", "elmo", 2, .10, "Chefe Rikk"],
+  ["peito-astrolabio", "Couraça do Astrolábio Partido", "peito", 2, .09, "Gorum"],
+  ["capa-lua-cinza", "Pele da Lua Cinzenta", "capa", 2, .085, "Alfa Cinzento"],
+  ["elmo-casulo", "Máscara do Casulo", "elmo", 3, .08, "Astério"],
+  ["peito-geleira", "Couraça do Passo Branco", "peito", 3, .075, "Gigante do Passo Branco"],
+  ["elmo-voto", "Voto de Varn", "elmo", 3, .07, "Conde Varn"],
+  ["peito-premonicao", "Couraça da Premonição Ígnea", "peito", 4, .055, "Senhor das Brasas"],
+  ["capa-abissal", "Asa da Vigília Abissal", "capa", 4, .045, "O Primordial Abissal"],
+];
+for (const [id, nome, slot, t, chance, chefe] of TROFÉUS_GUARDIÕES)
+  PECAS[id] = { nome, slot, t, chance, desenho: id, origem: `Fenda · ${chefe}` };
+export const TROFÉUS_POR_FENDA = ["juramento", ...TROFÉUS_GUARDIÕES.map(([id]) => id)];
+
 export const CONJUNTOS = {
   cicatriz: { nome: "Cicatriz de Varkel", ataque: 2, defesa: 3 },
   guerreiro: {
