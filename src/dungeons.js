@@ -1,4 +1,4 @@
-import { FAUNA, GUARDIOES, RISCOS } from "./bestiario.js";
+import { FAUNA, GUARDIOES, RISCOS, TÁTICAS_POR_ESPÉCIE } from "./bestiario.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
 import { ganharExclusivo, nome } from "./items.js";
 import { quantidade } from "./materiais.js";
@@ -30,6 +30,7 @@ export function criatura(x, y, vida, dano, chefe = false, tema = null) {
     dano,
     chefe,
     tema,
+    tática: !chefe && tema ? TÁTICAS_POR_ESPÉCIE[tema[0]] : undefined,
     dir: 2,
     anda: 0,
     golpe: 0,

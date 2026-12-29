@@ -27,6 +27,17 @@ export const GUARDIOES = [
   { nome: "O Primordial Abissal", título: "A asa que dobrou o horizonte", cor: "#b5baff", tema: ["vampire", "#8c87bb"], vestes: ["@capa-lanterna", "@peito-colosso", "@elmo-coroa"], padrão: "eclipse", asas: true, essencia: "abissal" },
 ];
 
+export const TÁTICAS_POR_ESPÉCIE = {
+  caveira: "guarda",
+  zombie: "cuspe",
+  goblin: "recuo",
+  orc: "guarda",
+  wolf: "flanco",
+  minotaur: "carga",
+  troll: "carga",
+  vampire: "emboscada",
+};
+
 export const PATRULHAS = {
   guarda: { velocidade: 54, alcance: 31, preparação: .64, recarga: 1.5 },
   cuspe: { velocidade: 43, alcance: 137, preparação: 1.02, recarga: 2.8 },
