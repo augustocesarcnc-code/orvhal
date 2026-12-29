@@ -1057,7 +1057,7 @@ export function pontaArsenal(lin, col, pose, id, refinado = false) {
   const giro = giroArsenal(lin, col, pose, arco);
   const escala = id && !piloto ? ESCALA_ARMA : 1;
   const coleção = COLECAO_POR_PECA[id];
-  const [a, b] = coleção?.pontos && !piloto && !ARMAS_LEGADAS[id] ? proporcaoForja(coleção) : [1, 1];
+  const [a, b] = coleção?.pontos && !piloto ? proporcaoForja(coleção) : [1, 1];
   return {
     x,
     y,
@@ -1196,6 +1196,7 @@ export function folhaArsenal(camada, pose) {
         x.rotate(giro * (lado === "esq" && !escudoArte(id) ? -0.94 : 1));
         if (escudoArte(id)) x.scale(lin % 2 ? 0.56 : 0.74, 0.74);
         else if (!piloto) x.scale(ESCALA_ARMA, ESCALA_ARMA);
+        if (colecao?.pontos && (ARMAS_LEGADAS[id] || ARCOS_LEGADOS[id])) x.scale(...proporcaoForja(colecao));
         if (ARCOS_LEGADOS[id]) x.translate(id === "arma-arqueiro-5" ? -5 : -4, 0);
         else if (!ataque && !escudoArte(id)) {
           // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.

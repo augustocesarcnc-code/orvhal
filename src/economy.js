@@ -44,21 +44,19 @@ function soltar(m) {
     );
   }
   if (m.categoria) add("material", m.categoria === "Raro" ? "runa" : "essencia");
-  const exclusivo = m.subchefe ? null : m.guardião ? TROFÉUS_POR_FENDA[fenda] : m.chefe
-    ? fenda === 0
-      ? "juramento"
-      : fenda >= 6
-        ? "abissal"
-        : null
-    : null;
   if (m.chefe && !m.subchefe) {
     const modelo = selecionarSaqueArsenal(s.classe, fenda);
     const parte = PECAS[modelo];
     if (parte) add("item", gerarEquipamento(parte.slot, parte.t, parte.tipo, modelo));
+
+    const anterior = fenda === 0 ? "juramento" : fenda >= 6 ? "abissal" : null;
+    const novo = m.guardião ? TROFÉUS_POR_FENDA[fenda] : null;
+    for (const exclusivo of new Set([anterior, novo])) {
+      const p = PECAS[exclusivo];
+      if (p && Math.random() < p.chance)
+        add("item", gerarEquipamento(p.slot, p.t, p.tipo, exclusivo));
+    }
   }
-  const p = PECAS[exclusivo];
-  if (p && Math.random() < p.chance)
-    add("item", gerarEquipamento(p.slot, p.t, p.tipo, exclusivo));
 }
 
 export function descricaoDrop(d) {

@@ -193,7 +193,13 @@ function contornar(x, svg, cor, largura) {
 function metal(x, arte) {
   const [[sombra, base, face, luz, ornamento], contorno, faceta, gravação] = arte;
   contornar(x, contorno, sombra, 1.55);
-  x.fillStyle = base;
+  const acabamento = x.createLinearGradient(-12, -2, 13, 5);
+  acabamento.addColorStop(0, sombra);
+  acabamento.addColorStop(.22, face);
+  acabamento.addColorStop(.45, base);
+  acabamento.addColorStop(.76, base);
+  acabamento.addColorStop(1, sombra);
+  x.fillStyle = acabamento;
   const peça = caminho(contorno);
   x.fill(peça);
   x.save();
