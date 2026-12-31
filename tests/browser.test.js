@@ -2650,6 +2650,49 @@ test("Contraface exige especialização, aplica três fases e concede o prêmio 
   });
 });
 
+test("a convocação privada da guilda abre o cárcere e premia a testemunha uma única vez", async (t) => {
+  const page = await abrir(t, {
+    manual: true,
+    save: {
+      versao: 2, nome: "Saori", criado: 1, classe: "guerreiro", lv: 25, rankOficial: 2,
+      cristaisMana: 0, segundoDespertar: 1000, rotasRubras: 1,
+      bag: [
+        { id: "ferro", slot: "arma", t: 0, up: 0, tipo: "espada" },
+        { id: "couraça", slot: "peito", t: 0, up: 0 },
+        { id: "perneiras", slot: "pernas", t: 0, up: 0 },
+      ],
+      eq: { arma: "ferro", peito: "couraça", pernas: "perneiras" },
+      sistema: { manifesto: true, capitulo: 4, sigilos: 10, evolucoes: ["guerreiro"],
+        marcas: { testemunha: true } },
+    },
+  });
+  await page.evaluate(async () => (await import("/src/system-panel.js")).abrirSecaoSistema("Provas"));
+  await botao(page, "Seguir a assinatura").click();
+  await page.waitForFunction(async () => (await import("/src/runtime.js")).runtime.provaAtiva?.testemunha);
+  await frames(page, 36);
+  await page.screenshot({ path: "artifacts/ascensao5-carcere.png", animations: "disabled" });
+  const resultado = await page.evaluate(async () => {
+    const { s } = await import("/src/save.js");
+    const { runtime } = await import("/src/runtime.js");
+    const { concluirFenda } = await import("/src/dungeons.js");
+    const [chefe, ...escolta] = runtime.ms;
+    chefe.vida = 0;
+    window.avancarFrames(1);
+    const passagemSelada = !runtime.saidaCripta;
+    for (const inimigo of escolta) inimigo.vida = 0;
+    window.avancarFrames(1);
+    concluirFenda();
+    concluirFenda();
+    const { podeOuvirTestemunha } = await import("/src/system-trials.js");
+    return { chefe: chefe.nome, guardas: escolta.length, passagemSelada,
+      concluída: s.sistema.marcas.testemunhaLiberta, podeOuvir: podeOuvirTestemunha(),
+      créditos: s.sistema.sigilos, runas: s.materiais.runa, profundidade: s.sistema.camaraNivel };
+  });
+  assert.deepEqual(resultado, { chefe: "Carcereiro das Vozes", guardas: 2, passagemSelada: true,
+    concluída: true, podeOuvir: false, créditos: 16, runas: 1, profundidade: 0 });
+  assert.equal((await ficha(page)).sistema.marcas.testemunhaLiberta, true);
+});
+
 test("ruptura de rank C mobiliza reforço de guilda e paga só após o Arauto cair", async (t) => {
   const page = await abrir(t, {
     manual: true,

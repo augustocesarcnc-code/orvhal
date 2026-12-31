@@ -117,6 +117,10 @@ async function operar(comando, dados = {}) {
       s.sistema.sigilos += sigilos;
       notificar("recompensa", "Só você reconheceu a segunda assinatura · dois Créditos do Sistema.");
     }
+    if (character.sistema?.marcas?.testemunha && !s.sistema.marcas.testemunha) {
+      s.sistema.marcas.testemunha = true;
+      notificar("condicao", "As vozes do relatório cessaram. Uma única testemunha ainda espera na Contraface.");
+    }
     s.guildaFundada = character.guildaFundada;
     s.guilda = character.guilda;
     s.cristaisMana += cristais;
@@ -247,8 +251,20 @@ function operações(pai,g) {
     return;
   }
   const ciclo=quadro.cycle;
-  const expirou=el("span","",pai);
-  setTimeout(()=>{ if (expirou.isConnected) solicitarQuadro(); }, Math.max(500,expiração-performance.now()+500));
+  const validade = el("small", "", pai);
+  const atualizarValidade = () => {
+    if (!validade.isConnected) return;
+    const segundos = Math.max(0, Math.ceil((expiração - performance.now()) / 1000));
+    if (segundos === 0) {
+      validade.textContent = "Atualizando ofertas da Associação…";
+      solicitarQuadro();
+    } else {
+      const minutos = Math.floor(segundos / 60);
+      validade.textContent = `Ofertas renovadas em ${minutos}m ${segundos % 60}s`;
+    }
+    setTimeout(atualizarValidade, segundos ? 1000 : 2000);
+  };
+  setTimeout(atualizarValidade, 0);
   const noCampo = g.equipe.some(nome => aliados.some(npc => npc.n === nome));
   const evento=eventoAtual();
   for (const contrato of quadro.offers) {

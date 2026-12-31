@@ -145,6 +145,17 @@ def mutate(conn, account, data):
                     value.pop("guildaFundada", None)
                 if value.get("guildaFundada"):
                     value["guilda"] = None
+                sistema = value.get("sistema")
+                anterior = antigo.get("sistema")
+                marcas = anterior.get("marcas") if isinstance(anterior, dict) else None
+                if isinstance(marcas, dict) and marcas.get("testemunha") is True:
+                    if not isinstance(sistema, dict):
+                        sistema = value["sistema"] = {}
+                    if not isinstance(sistema.get("marcas"), dict):
+                        sistema["marcas"] = {}
+                    sistema["marcas"]["testemunha"] = True
+                elif isinstance(sistema, dict) and isinstance(sistema.get("marcas"), dict):
+                    sistema["marcas"].pop("testemunha", None)
             characters[slot] = value
         elif kind == "guild":
             mutate_guild(characters[slot], data)

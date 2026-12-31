@@ -49,6 +49,8 @@ class GuildTransaction(unittest.TestCase):
         invalid = {**self.character, "rankOficial":4,"guildaFundada":{"nome":"Inventada","tesouro":9999}}
         self.pedido("save", character=invalid)
         self.assertNotIn("guildaFundada", self.char())
+        self.pedido("save", character={**invalid, "sistema":{"marcas":{"testemunha":True}}})
+        self.assertNotIn("testemunha", self.char()["sistema"]["marcas"])
         self.found(422)
         self.pedido("save", character={**self.character, "tot":{"f":0}})
         self.found(422)
@@ -132,6 +134,11 @@ class GuildTransaction(unittest.TestCase):
         self.command("claim", contract=1_000_000_000+evento)
         self.command("dispatch", cycle=self.clock//480, emergency=True, expected=422)
         self.assertEqual(self.char()["sistema"]["sigilos"],7)
+        self.assertTrue(self.char()["sistema"]["marcas"]["testemunha"])
+        personagem = deepcopy(self.char())
+        personagem["sistema"]["marcas"].clear()
+        self.pedido("save", character=personagem)
+        self.assertTrue(self.char()["sistema"]["marcas"]["testemunha"])
         self.assertNotIn("Sistema"," ".join(self.char()["guildaFundada"]["registro"]))
 
 

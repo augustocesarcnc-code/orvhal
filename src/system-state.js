@@ -54,6 +54,8 @@ export function migrarSistema(fonte = {}) {
         "vigilia",
         "dupla",
         "pulsoInteiro",
+        "testemunha",
+        "testemunhaLiberta",
       ].map((id) => [id, fonte.marcas?.[id] === true]),
     ),
     usos: Array.from({ length: 7 }, (_, i) => numero(fonte.usos?.[i], 50)),

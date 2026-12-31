@@ -26,6 +26,8 @@ export const podeEvoluirClasse = () => Boolean(s.segundoDespertar && s.classe &&
   !s.sistema.evolucoes.includes(s.classe) && s.sistema.sigilos >= 4);
 
 export const podeAbrirContraface = () => Boolean(s.segundoDespertar && s.sistema.evolucoes.includes(s.classe));
+export const podeOuvirTestemunha = () => podeAbrirContraface() &&
+  s.sistema.marcas.testemunha && !s.sistema.marcas.testemunhaLiberta;
 export const provaDeOndas = (tipo) => ["vigilia", "penalidade", "evolucao"].includes(tipo);
 export const provaDeArena = tipo => provaDeOndas(tipo) || tipo === "individual";
 
@@ -54,6 +56,11 @@ export function resolverProva(sucesso) {
     } else if (tipo === "evolucao") {
       if (!sistema.evolucoes.includes(alvo)) sistema.evolucoes.push(alvo);
       notificar("classe", `Especialização confirmada · ${CLASSES[alvo][0]}.`, { nivel: "cinema" });
+    } else if (tipo === "individual" && partida?.testemunha) {
+      sistema.marcas.testemunhaLiberta = true;
+      premiarSistema({ ecos: 16, sigilos: 6 });
+      alterarMaterial("runa", 1);
+      notificar("concluida", "A Testemunha Sem Nome encontrou passagem. Um eco permanece com você.");
     } else if (tipo === "individual") {
       const nivel = partida?.etapa ?? 1;
       if (nivel > sistema.camaraNivel) {
@@ -136,6 +143,8 @@ export async function iniciarProva(tipo, alvo = "") {
   } else if (tipo === "penalidade") {
     if (!sistema.penalidade) return false;
   } else if (!sistema.chaves[tipo]) return false;
+  const testemunha = tipo === "individual" && alvo === "testemunha";
+  if (testemunha && !podeOuvirTestemunha()) return false;
   if (tipo === "vigilia" && sistema.ecos < 15) return false;
 
   if (!(await entrar(0, tipo))) return false;
@@ -149,7 +158,8 @@ export async function iniciarProva(tipo, alvo = "") {
   runtime.provaAtiva = {
     tipo,
     margemAvancada: tipo === "dupla" && sistema.capitulo === 4,
-    etapa: tipo === "individual" ? Math.min(3, sistema.camaraNivel + 1) : 1,
+    etapa: tipo === "individual" ? (testemunha ? 3 : Math.min(3, sistema.camaraNivel + 1)) : 1,
+    testemunha,
     aliados: aliados.splice(0),
     restante: tipo === "penalidade" ? 32 : tipo === "evolucao" ? 48 : 45,
     reforco: 0,
@@ -164,7 +174,18 @@ export async function iniciarProva(tipo, alvo = "") {
     const guardiao = criatura(600, 581, 460 + nivel * 140, 19 + nivel * 7, true, ["vampire", "#74cabd"]);
     Object.assign(guardiao, { nome: "Neral do Fio Partido", contraface: nivel, essencia: "neral" });
     runtime.ms.push(guardiao);
-    vozDoSistema("Neral · Você trouxe sua assinatura. Eu trouxe o que ela esconde.", true);
+    if (testemunha) {
+      guardiao.nome = "Carcereiro das Vozes";
+      guardiao.essencia = null;
+      for (const x of [535, 665]) {
+        const escolta = criatura(x, 554, 180, 14, false, ["vampire", "#b8a2e5"]);
+        Object.assign(escolta, { nome: "Eco do cárcere", essencia: null });
+        runtime.ms.push(escolta);
+      }
+      vozDoSistema("Carcereiro · A Associação encerrou seu relatório. Aqui, o último depoimento é meu.", true);
+    } else {
+      vozDoSistema("Neral · Você trouxe sua assinatura. Eu trouxe o que ela esconde.", true);
+    }
   }
   notificar(
     "missao",
@@ -214,7 +235,9 @@ export function passoProva(dt) {
   if (prova.tipo === "individual") {
     if (runtime.guardiaoDerrotado && !runtime.ms.length) {
       runtime.saidaCripta = true;
-      vozDoSistema("Neral cedeu. Volte ao portal e feche a Contraface.");
+      vozDoSistema(prova.testemunha
+        ? "O cárcere se abriu. Alcance o portal antes que as vozes regressem."
+        : "Neral cedeu. Volte ao portal e feche a Contraface.");
     }
     return;
   }

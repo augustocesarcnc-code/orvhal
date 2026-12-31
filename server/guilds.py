@@ -283,6 +283,10 @@ def mutate_guild(char, data, clock=None, random=None):
             sistema = char.get("sistema")
             if isinstance(sistema, dict) and sistema.get("manifesto") is True and task["tipo"] == "Resposta emergencial":
                 sistema["sigilos"] = number(sistema.get("sigilos")) + 2
+                if op.get("emergencia"):
+                    if not isinstance(sistema.get("marcas"), dict):
+                        sistema["marcas"] = {}
+                    sistema["marcas"]["testemunha"] = True
         guild["reputacao"] = max(0,guild["reputacao"]+({"sucesso":5,"parcial":1,"retirada":-2}[result]))
         for name in op["equipe"]:
             career = guild["carreira"].setdefault(name, {"xp":0,"operações":0,"lealdade":65,"indisponivel":0})

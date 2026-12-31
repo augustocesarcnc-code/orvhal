@@ -146,6 +146,8 @@ async function transacaoCampanha(slot, action, pedido) {
           const salvo = pendente.character;
           salvo.cristaisMana += cristais;
           if (sigilos && salvo.sistema) salvo.sistema.sigilos += sigilos;
+          if (character.sistema?.marcas?.testemunha && salvo.sistema?.marcas)
+            salvo.sistema.marcas.testemunha = true;
           salvo.guilda = character.guilda;
           salvo.guildaFundada = character.guildaFundada;
         }

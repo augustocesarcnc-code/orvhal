@@ -96,7 +96,7 @@ export function atualizarHUD() {
   const npc = !runtime.ativo && perto();
   const prova = runtime.provaAtiva;
   const local = (runtime.local === "sede" ? dadosSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede)?.bastião : null) ?? (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
-    ? PROVAS[prova.tipo].nome
+    ? prova.testemunha ? "Cárcere das Vozes" : PROVAS[prova.tipo].nome
     : runtime.treino
       ? "Salão de Treinamento"
       : runtime.exploracao

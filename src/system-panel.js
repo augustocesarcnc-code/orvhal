@@ -16,7 +16,7 @@ import { runtime } from "./runtime.js";
 import { abrir, feito, menu, abaStatus, abaPoderes } from "./interface.js";
 import { CLASSES } from "./catalogs.js";
 import { CAPITULOS, grauPratica, premiarSistema } from "./system-journey.js";
-import { iniciarProva, PROVAS, podeEvoluirClasse, podeAbrirContraface } from "./system-trials.js";
+import { iniciarProva, PROVAS, podeEvoluirClasse, podeAbrirContraface, podeOuvirTestemunha } from "./system-trials.js";
 import { TITULOS_SISTEMA } from "./system-state.js";
 import { HAB } from "./skills.js";
 import { dia } from "./quests.js";
@@ -422,6 +422,12 @@ function provas(pai) {
       `Profundidade ${nivel}/3 · Neral ajusta o ataque à sua posição e muda de fase duas vezes. Requer concluir o Pulso Duplo. Entrada individual por até 6 min.`);
     bt("Abrir Câmara da Contraface", () => void iniciarProva("individual"), camara,
       bloqueado || !podeAbrirContraface()).className = "primario";
+  }
+  if (sistema.marcas.testemunha) {
+    const marca = secao(grade, "CONVOCAÇÃO PRIVADA", "A Testemunha Sem Nome",
+      "A assinatura detectada durante a ruptura espera em uma passagem da Contraface. Derrote o carcereiro e sua escolta. Requer concluir o Pulso Duplo.");
+    bt(sistema.marcas.testemunhaLiberta ? "Testemunha libertada" : "Seguir a assinatura",
+      () => void iniciarProva("individual", "testemunha"), marca, bloqueado || !podeOuvirTestemunha());
   }
   if (sistema.penalidade) {
     const camara = secao(grade, "CONTENÇÃO", "Câmara de Compensação",
