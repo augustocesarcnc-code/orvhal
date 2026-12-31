@@ -1,3 +1,4 @@
+import { passoMundo, retomarMundo } from "./mundo-certificado.js";
 import { entrar } from "./dungeons.js";
 import { recuperarViagem } from "./primordiais.js";
 import { prepararArteCombate } from "./combat-art.js";
@@ -26,10 +27,13 @@ function loop(t) {
   const intervalo = runtime.ant ? t - runtime.ant : 0;
   const dt = Math.min(0.05, intervalo / 1000);
   runtime.ant = t;
-  atualizarTutorial();
-  passo(dt);
-  circularVeyr(dt);
-  atualizarIncursao(dt);
+  if (runtime.mundo) passoMundo(dt);
+  else {
+    atualizarTutorial();
+    passo(dt);
+    circularVeyr(dt);
+    atualizarIncursao(dt);
+  }
   atualizarSistema(dt);
   tocarAmbiente(dt);
   barraViva();
@@ -68,6 +72,7 @@ async function iniciar() {
     "Bem-vindo a Veyr. Mundo e Guilda são falas de NPCs: não há outros jogadores.",
   );
 
+  await retomarMundo();
   menu();
   requestAnimationFrame(loop);
 }

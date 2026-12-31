@@ -1,4 +1,6 @@
-import { campanha, registrarIncursao } from "./campaign-account.js";
+import { ESPECIALIZACOES } from "./especializacoes.js";
+import { abrirMundo } from "./mundo-certificado.js";
+import { campanha, registrarIncursao, gerirEquipamentoCertificado } from "./campaign-account.js";
 import { slotAtivo } from "./slots.js";
 import { bt, el } from "./dom.js";
 import { RK } from "./dungeons.js";
@@ -8,15 +10,17 @@ import REGRAS from "./registro-associacao.json" with { type: "json" };
 export const registroAtual = () => campanha()?.characters[slotAtivo()]?.registroOficial;
 export const afinidadeOrdem = REGRAS.afinidades;
 let aguardando = false;
+let patrimônioAberto = false;
 let mensagem = "";
 
-async function executar(command, dados = {}) {
+async function executar(command, dados = {}, patrimônio = false) {
   if (aguardando) return;
   aguardando = true;
   mensagem = "";
   menu();
   try {
-    await registrarIncursao(slotAtivo(), { command, ...dados });
+    const agir = patrimônio ? gerirEquipamentoCertificado : registrarIncursao;
+    await agir(slotAtivo(), { command, ...dados });
   } catch (error) {
     mensagem = error.message;
   } finally {
@@ -42,7 +46,14 @@ export function painelRegistro(pai, resumido = false) {
     return;
   }
   el("p", `Rank ${RK[registro.rank]} · nível ${registro.nivel} · ${registro.xp}/${registro.nivel * 60} XP · ${registro.cristais} Cristais certificados`, painel);
+  if (registro.combate) {
+    const { hp, mana, power, defense } = registro.combate;
+    el("p", `Combate certificado · ${hp} de vida · ${mana} de mana · ${power} de ataque · ${defense} de defesa`, painel);
+  }
   if (registro.despertar) el("p", "Segundo Despertar certificado · +12 de mana nas incursões do registro.", painel);
+  if (registro.especializacao)
+    el("p", ESPECIALIZACOES[registro.especializacao]?.nome ?? registro.especializacao, painel);
+  if (registro.titulo) el("p", registro.titulo+" · +2 de defesa certificada", painel);
   const luta = registro.incursao;
   if (luta) {
     el("h4", REGRAS.guardioes[luta.rank], painel);
@@ -61,9 +72,17 @@ export function painelRegistro(pai, resumido = false) {
     bt("Realizar medição certificada", () => void executar("measure"), painel, aguardando);
     const rotas = el("div", "", painel);
     rotas.className = "abas-era";
-    for (let nivel = 0; nivel <= rank; nivel++) {
-      bt(`Incursão certificada ${RK[nivel]}`, () => void executar("enter", { rank:nivel }), rotas, aguardando);
-    }
+    for (let nivel = 0; nivel <= rank; nivel++)
+      bt(`Fenda em tempo real · Rank ${RK[nivel]}`, () => void abrirMundo(nivel,"comum"), rotas, aguardando);
+    const tipos = [[1,"dupla"],[2,"vermelha"],[3,"secreta"],[2,"individual"]];
+    for (const [nível,tipo] of tipos)
+      if (rank >= nível && (nível < 2 || tipo === "vermelha" || registro.despertar))
+        bt(`Fenda ${tipo} certificada`, () => void abrirMundo(nível,tipo), rotas, aguardando);
+    const provas = el("details","",painel);
+    el("summary","Provas de Auren por turnos",provas);
+    for (let nivel = 0; nivel <= rank; nivel++)
+      bt(`Incursão certificada ${RK[nivel]}`, () => void executar("enter", { rank:nivel }), provas, aguardando);
+    painelPatrimônio(painel,registro);
   }
   const ultimo = registro.historico[0];
   if (ultimo) {
@@ -75,4 +94,52 @@ export function painelRegistro(pai, resumido = false) {
     el("summary", "Conquistas verificadas", feitos);
     for (const conquista of registro.conquistas) el("p", conquista, feitos);
   }
+}
+
+function painelPatrimônio(pai, registro) {
+  const painel = el("details","",pai);
+  painel.open = patrimônioAberto;
+  painel.addEventListener("toggle",()=>{ patrimônioAberto = painel.open; });
+  el("summary","Inventário, forja e baú certificados",painel);
+  const materiais = registro.materiais ?? {};
+  el("p",`Essências ${materiais.essencia ?? 0} · Pedras Rúnicas ${materiais.runa ?? 0} · Pontos disponíveis ${registro.pontos ?? 0}`,painel);
+  const ação = (nome,command,dados={},destino=painel,travado=false) =>
+    bt(nome,()=>void executar(command,dados,true),destino,aguardando || travado);
+  ação("Comprar arma de ferro · 70 Cristais","buy",{},painel,registro.cristais<70);
+  for (const [id,nome] of [["forca","Força"],["vigor","Vigor"],["espirito","Espírito"]]) {
+    ação(`${nome} ${registro.atributos?.[id] ?? 0} · +1`,"attribute",{attribute:id},painel,!registro.pontos);
+  }
+  ação(`Evoluir técnica certificada · grau ${registro.habilidade ?? 0}`,"skill",{},painel,!materiais.runa || registro.nivel<3+(registro.habilidade ?? 0) || registro.habilidade>=5);
+  if (registro.despertar && !registro.especializacao)
+    ação("Certificar especialização","specialize",{},painel,!registro.missoes?.individual || !registro.habilidade);
+  for (const título of registro.titulos ?? [])
+    ação(`Ativar título · ${título}`,"title",{title:título},painel,registro.titulo===título);
+  if (registro.ultimaExtracao) el("p",registro.ultimaExtracao,painel);
+  if (registro.eco && !registro.vestigio) ação("Extrair Vestígio do Limiar","extract",{encounter:registro.eco.id});
+  if (registro.vestigio && registro.vestigio<3) ação("Evoluir Vestígio do Limiar","evolve");
+  const materiaisBaú = campanha()?.certifiedMaterials ?? {};
+  for (const [id,nome] of [["essencia","Essência"],["runa","Pedra Rúnica"]]) {
+    ação(`Guardar ${nome} no baú da conta`,"bankMaterial",{material:id},painel,!materiais[id]);
+    if (materiaisBaú[id]) ação(`Retirar ${nome} do baú · ${materiaisBaú[id]} disponíveis`,"takeMaterial",{material:id});
+  }
+  for (const item of registro.itens ?? []) {
+    const linha = el("div","",painel);
+    linha.className = "atlas-info";
+    const equipado = registro.equipado === item.id;
+    el("strong",`Arma rank ${RK[item.tier]} +${item.up}`,linha);
+    ação(equipado ? "Desequipar" : "Equipar",equipado ? "unequip" : "equip",{item:item.id},linha);
+    ação(`Forjar · ${24+item.up*9} Cristais e uma Essência`,"forge",{item:item.id},linha,
+      item.up>=15 || !materiais.essencia || registro.cristais<24+item.up*9);
+    ação("Guardar no baú pessoal","deposit",{item:item.id,vault:"personal"},linha,equipado);
+    ação("Guardar no baú da conta","deposit",{item:item.id},linha,equipado);
+    ação("Vender","sell",{item:item.id},linha,equipado);
+  }
+  const pessoal = registro.reserva ?? [];
+  if (pessoal.length) el("h4","Baú certificado pessoal",painel);
+  for (const item of pessoal)
+    ação(`Retirar arma do baú pessoal · ${RK[item.tier]} +${item.up}`,"withdraw",{item:item.id,vault:"personal"});
+  const baú = campanha()?.certifiedVault ?? [];
+  if (baú.length) el("h4","Baú certificado da conta",painel);
+  for (const item of baú)
+    ação(`Resgatar arma rank ${RK[item.tier]} +${item.up}`,"withdraw",{item:item.id});
 }

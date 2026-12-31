@@ -1,6 +1,6 @@
 # Documento mestre do Orvhal
 
-A evolução atual, a matriz de auditoria e as etapas jogáveis estão no [Projeto Ascensão](PROJETO-ASCENSAO.md). A [Era das Guildas](PROJETO-ASCENSAO.md#etapa-5--era-das-guildas) documenta as sedes, os contratos, as crises e os limites de persistência. A [Consolidação das Guildas](PROJETO-ASCENSAO.md#etapa-51--consolidação-das-guildas) descreve as plantas exclusivas e o registro certificado por Auren. A implantação da etapa usa o [guia de atualização e recuperação do VPS](VPS-ERA-DAS-GUILDAS.md).
+A evolução atual, a matriz de auditoria e as etapas jogáveis estão no [Projeto Ascensão](PROJETO-ASCENSAO.md). A [Era das Guildas](PROJETO-ASCENSAO.md#etapa-5--era-das-guildas) documenta as sedes, os contratos, as crises e os limites de persistência. A [Consolidação das Guildas](PROJETO-ASCENSAO.md#etapa-51--consolidação-das-guildas) descreve as plantas exclusivas e o registro certificado por Auren. A [Etapa 5.2](PROJETO-ASCENSAO.md#etapa-52--núcleo-do-servidor-e-integridade-do-mundo) registra a migração do combate e do patrimônio certificados. A implantação da etapa usa o [guia de atualização e recuperação do VPS](VPS-ERA-DAS-GUILDAS.md).
 
 ## Histórico e critérios já aceitos
 

@@ -1,10 +1,16 @@
 """Account campaign and vault. Both sides of a transfer commit together."""
 import json
 import re
+from time import time_ns
 if __package__:
+    from . import world, certified_items
+    from .registry import settle, record
     from .guilds import mutate_guild
     from .registry import FIELD, mutate_registry
 else:
+    import world
+    import certified_items
+    from registry import settle, record
     from guilds import mutate_guild
     from registry import FIELD, mutate_registry
 
@@ -14,6 +20,18 @@ CREATE TABLE IF NOT EXISTS campaigns (
   revision INTEGER NOT NULL,
   content TEXT NOT NULL,
   last_operation TEXT
+);
+CREATE TABLE IF NOT EXISTS world_instances (
+  account INTEGER REFERENCES accounts ON DELETE CASCADE,
+  slot INTEGER,
+  active_until INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  PRIMARY KEY (account, slot)
+);
+CREATE TABLE IF NOT EXISTS certified_operations (
+  account INTEGER REFERENCES accounts ON DELETE CASCADE,
+  operation TEXT,
+  PRIMARY KEY (account, operation)
 );
 """
 
@@ -41,7 +59,9 @@ def public_state(revision, state):
         if character is not None:
             character = {key: value for key, value in character.items() if key != FIELD}
             if registers[slot] is not None:
-                character[FIELD] = registers[slot]
+                registered = registers[slot]
+                character[FIELD] = {**registered, "combate": world.combat_profile(registered)
+                                    if registered.get("classe") in world.PROFILES else None}
         guild = character and character.get("guildaFundada")
         if guild and guild.get("era") == 5:
             # The operation outcome becomes public to the owner on settlement.
@@ -49,7 +69,7 @@ def public_state(revision, state):
                       for op in guild["ativos"]]
             character = {**character, "guildaFundada": {**guild, "ativos": active}}
         characters.append(character)
-    return {"revision": revision, "characters": characters, "vault": state["vault"]}
+    return {"revision": revision, "characters": characters, "vault": state["vault"], "certifiedVault": state.get("certifiedVault", []), "certifiedMaterials": state.get("certifiedMaterials", {})}
 
 
 def snapshot(conn, account):
@@ -134,12 +154,15 @@ def mutate(conn, account, data):
     conn.execute("BEGIN IMMEDIATE")
     revision, state, last = load(conn, account)
     reply = lambda rev: public_state(rev, state)
-    if last == operation:
+    kind = data.get("action")
+    certified = kind in ("registry","guild","certified")
+    if last == operation or certified and conn.execute(
+        "SELECT 1 FROM certified_operations WHERE account=? AND operation=?", (account,operation)
+    ).fetchone():
         return 200, reply(revision)
     if not integer(data.get("revision"), 0, 9007199254740991) or data["revision"] != revision:
         return 409, {"error": "Outro dispositivo atualizou a campanha. Abra novamente a seleção antes de transferir."}
     characters = state["characters"]
-    kind = data.get("action")
     registers = state.setdefault("registers", [None, None, None])
     try:
         if kind == "save":
@@ -165,9 +188,18 @@ def mutate(conn, account, data):
                 elif isinstance(sistema, dict) and isinstance(sistema.get("marcas"), dict):
                     sistema["marcas"].pop("testemunha", None)
             else:
+                if active_world(conn, account, slot, time_ns()//1_000_000):
+                    raise ValueError("Encerre a Fenda em tempo real antes de excluir o personagem.")
                 registers[slot] = None
             characters[slot] = value
+        elif kind == "certified":
+            if active_world(conn, account, slot, time_ns()//1_000_000):
+                raise ValueError("Encerre a Fenda em tempo real antes de editar o registro.")
+            certified_items.manage(registers[slot], state.setdefault("certifiedVault", []),
+                                   state.setdefault("certifiedMaterials", {}), data)
         elif kind in ("registry", "guild"):
+            if active_world(conn, account, slot, time_ns()//1_000_000):
+                raise ValueError("Encerre a Fenda em tempo real antes de editar o registro.")
             character = characters[slot]
             if character is not None:
                 # Legacy saves predate the reserved field. Only the campaign
@@ -188,8 +220,77 @@ def mutate(conn, account, data):
             raise ValueError("A campanha excedeu o limite de armazenamento.")
     except (KeyError, ValueError) as error:
         return 422, {"error": str(error)}
+    if kind == "save" and characters[slot] is None:
+        conn.execute("DELETE FROM world_instances WHERE account=? AND slot=?", (account,slot))
+    if certified:
+        conn.execute("INSERT INTO certified_operations VALUES (?,?)", (account,operation))
+    save_campaign(conn, account, revision+1, content, operation)
+    return 200, reply(revision + 1)
+
+
+def save_campaign(conn, account, revision, content, operation):
     conn.execute("""INSERT INTO campaigns VALUES (?, ?, ?, ?)
                   ON CONFLICT(account) DO UPDATE SET revision=excluded.revision,
                     content=excluded.content, last_operation=excluded.last_operation""",
-                 (account, revision + 1, content, operation))
-    return 200, reply(revision + 1)
+                 (account, revision, content, operation))
+
+
+def active_world(conn, account, slot, now):
+    return conn.execute("SELECT 1 FROM world_instances WHERE account=? AND slot=? AND active_until>?",
+                        (account,slot,now)).fetchone() is not None
+
+
+def mutate_world(conn, account, data, now=None):
+    slot = data.get("slot")
+    if not integer(slot,0,2):
+        return 400, {"error":"Personagem inválido."}
+    action = data.get("action")
+    if action != "resume":
+        conn.execute("BEGIN IMMEDIATE")
+    now = time_ns()//1_000_000 if now is None else now
+    row = conn.execute("SELECT body FROM world_instances WHERE account=? AND slot=?", (account,slot)).fetchone()
+    fight = json.loads(row["body"]) if row else None
+    if action == "resume":
+        return 200, {"world":world.describe(fight,now) if fight else None}
+    try:
+        if action == "start":
+            # A repeated launch resumes the existing instance.
+            if fight and fight["state"] == "active" and now < fight["deadline"]:
+                return 200, {"world":world.describe(fight,now)}
+            _, state, _ = load(conn,account)
+            register = state.get("registers",[None,None,None])[slot]
+            if not register:
+                raise ValueError("Abra seu registro certificado com Auren.")
+            fight = world.start(register,data,now)
+        elif action == "input":
+            if not fight or data.get("encounter") != fight["id"]:
+                return 409, {"error":"A Fenda solicitada já foi encerrada."}
+            before = fight["state"]
+            sequence = data.get("seq")
+            if (before == "active" and type(sequence) is int and sequence > fight["seq"]
+                    and now < fight.get("received",0)+45):
+                return 429, {"error":"Aguarde o próximo passo da simulação."}
+            if not world.advance(fight,data,now):
+                return 200, {"world":world.describe(fight,now)}
+            fight["received"] = now
+            if before == "active" and fight["state"] != "active":
+                revision, state, last = load(conn,account)
+                register = state["registers"][slot]
+                if fight["state"] == "vitória":
+                    settle(register,fight,now//1000)
+                    loot = certified_items.reward(register,fight)
+                    if loot:
+                        register["historico"][0]["saque"] = loot
+                else:
+                    record(register, {"id":fight["id"], "guardiao":world.GUARDIANS[fight["rank"]],
+                                      "quando":now//1000, "resultado":fight["state"]})
+                content = json.dumps(state,ensure_ascii=False,separators=(",", ":"))
+                save_campaign(conn,account,revision+1,content,last)
+        else:
+            return 400, {"error":"Operação de mundo desconhecida."}
+    except ValueError as error:
+        return 422, {"error":str(error)}
+    active = fight["deadline"] if fight["state"] == "active" else 0
+    conn.execute("INSERT OR REPLACE INTO world_instances VALUES (?,?,?,?)",
+                 (account,slot,active,json.dumps(fight,ensure_ascii=False,separators=(",", ":"))))
+    return 200, {"world":world.describe(fight,now)}

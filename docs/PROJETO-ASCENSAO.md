@@ -153,3 +153,27 @@ O resgate de desaparecidos e os convites das seis ordens têm desdobramentos jog
 A regressão desta etapa passou em 53 testes de Chromium, além das suítes de salvamento, campanha, autenticação e das sete verificações de transações de guilda. O fluxo autenticado confirmou que um save antigo com rank SS de aventura não habilita a fundação. Dez vitórias certificadas deram acesso a rank S, fundação e depósito pela interface, com o saldo de aventura intacto.
 
 Em Chromium a 1920 × 1080, foram medidos 55 intervalos entre quadros por sede, durante a caminhada do personagem e a ronda do NPC. A mediana foi 16,7 ms nas seis sedes. O percentil 95 variou de 16,8 a 50 ms, com máximo observado de 83,3 ms. As transições das seis visitas levaram de 17 a 53 ms nesse ambiente, com reaproveitamento do cache HTTP quando presente.
+
+## Etapa 5.2 — Núcleo do servidor e integridade do mundo
+
+Abra o registro de Auren na Associação ou o atalho no painel **Fendas**. A conta pode usar o mesmo registro para entrar em uma Fenda certificada em tempo real, consultar as provas antigas por turnos e gerenciar o patrimônio certificado. Os controles de combate são **1** ou **Espaço** para atacar, **2** ou **Z** para técnica, **H** para guarda, **X** para esquiva e **L/J** para convocar ou dispensar o vestígio. A tela usa os sprites LPC, o cenário da Cripta, os efeitos e o HUD do Orvhal.
+
+| Área | Entrega |
+| --- | --- |
+| Simulação | A API recebe direção, corrida e ações numeradas. Vida, mana, fôlego, alcance, cadência, críticos, defesa, esquiva, ataques inimigos, posição e derrota são calculados no servidor. Ataques dos guardiões anunciam o alvo antes do impacto. O cliente prevê deslocamentos curtos, interpola os atores e reconcilia com o estado recebido. |
+| Incursões | Cada instância tem ID, titular e personagem, limite de seis minutos e estado persistido. A Dupla encadeia duas margens. A Vermelha bloqueia retirada. A Secreta e a Individual exigem o Segundo Despertar. A Secreta abre o combate após encontrar o selo e a Individual é enfrentada sem escolta. Essas implementações certificadas usam a Cripta. Expedições e campanhas anteriores conservam suas próprias rotas. |
+| Progressão | Vitórias alimentam o mesmo registro que Auren usa para XP, nível, rank e Segundo Despertar. O servidor concede pontos, registra selos, títulos e histórico, aceita distribuição de atributos e evolução rúnica e valida a especialização após a Fenda Individual. |
+| Economia | Vitórias geram materiais e armas com ID do servidor e aprimoramento inicial +0. A economia certificada valida compra, venda, forja até +15, equipamento e movimentação de armas entre mochila, baú pessoal e baú da conta, além do depósito compartilhado de essências e runas. A vitória, o saque e a alteração da instância são gravados na mesma transação. |
+| Invocações | Uma vitória elegível permite uma tentativa de extração de vestígio com chance calculada no servidor. Ele pode evoluir até comandante. A instância valida um vestígio ativo, custo de mana, duração, recarga e dano. |
+
+### Persistência e transição
+
+O SQLite cria as tabelas `world_instances` e `certified_operations` na abertura. As tabelas e os dados do registro são aditivos. O processo de migração conserva contas, slots, equipamentos, baús e saldos antigos. As armas e os Cristais de aventura continuam disponíveis no fluxo legado e não entram no patrimônio certificado. Uma vitória certificada pode ser consultada após recarregar ou repetir uma intenção, sem gerar novo pagamento. A origem dos recursos antigos permanece identificável.
+
+O transporte atual é HTTP autenticado na mesma origem, com uma solicitação em voo por cliente e envio nominal a cada 120 ms. A simulação é uma função de estado e intenção, separada do transporte. Uma futura sessão WebSocket pode usar a mesma semântica de comandos, sequências e snapshots. Para cooperação, a próxima integração precisa de participantes registrados no servidor, um executor único por instância, uma fila de comandos por jogador e transmissão seletiva de snapshots. O limite de escrita concorrente do SQLite precisa ser medido antes de ampliar o número de sessões. Esta etapa executa um participante humano por instância.
+
+### Pendências para encerrar a migração
+
+As incursões de aventura já existentes, expedições marítimas, capítulos, inventário e baú legados ainda executam regras de jogo no cliente. A base 5.2 arbitra as Fendas certificadas e o seu patrimônio. Faltam migrar os roteiros, saques e chefes próprios de todas as rotas, a biblioteca completa de habilidades e invocações, equipamentos além da arma certificada e as transações da economia de aventura. A cidade compartilhada, grupos reais, raids, chat em rede, PvP e eventos mundiais continuam fora da entrega. A Etapa 6 depende de concluir essa integração.
+
+A validação passou em 54 testes de Chromium, 11 testes de transações em Python e nas suítes de conta, campanha e salvamento. O teste de navegador executou movimento e ataque pelo canvas, recarregou a página, retomou o mesmo ID e verificou a retirada sem crédito. Os testes de servidor fecharam uma Fenda, verificaram vitória paga uma vez, saque em +0, forja, isolamento de contas, reservas, baú e regras de variantes.

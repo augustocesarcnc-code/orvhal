@@ -1,0 +1,150 @@
+import sqlite3
+import unittest
+from time import time_ns
+from uuid import uuid4
+
+from server import campaign, world
+
+
+class WorldTransaction(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:")
+        self.db.row_factory = sqlite3.Row
+        self.addCleanup(self.db.close)
+        self.db.executescript("CREATE TABLE accounts(id INTEGER PRIMARY KEY); "
+                              "INSERT INTO accounts VALUES(1),(2);" + campaign.SCHEMA)
+        self.clock = time_ns()//1_000_000
+        self.character = {"versao":2,"criado":1,"nome":"Liora","classe":"guerreiro",
+                          "rankOficial":6,"lv":99,"cristaisMana":999999,"bag":[],"eq":{},
+                          "registroOficial":{"rank":6,"cristais":999999}}
+        self.change("save", character=self.character)
+        self.change("registry", command="enroll")
+
+    def change(self, action, code=200, account=1, **data):
+        rev = campaign.snapshot(self.db,account)["revision"]
+        request = dict(action=action,slot=0,revision=rev,operation=str(uuid4()),**data)
+        with self.db:
+            status, response = campaign.mutate(self.db,account,request)
+        self.assertEqual(code,status,response)
+        return request, response
+
+    def send(self, action, code=200, account=1, **kw):
+        with self.db:
+            status, response = campaign.mutate_world(self.db,account,dict(action=action,slot=0,**kw),self.clock)
+        self.assertEqual(code,status,response)
+        return response.get("world")
+
+    def official(self):
+        return campaign.snapshot(self.db,1)["characters"][0]["registroOficial"]
+
+    def win(self):
+        state = self.send("start",rank=0)
+        identity = state["id"]
+        for _ in range(240):
+            if state["state"] != "active":
+                break
+            self.clock += 125
+            mob = min(state["enemies"], key=lambda m:(m["x"]-state["x"])**2+(m["y"]-state["y"])**2)
+            delta_x, delta_y = mob["x"]-state["x"], mob["y"]-state["y"]
+            x = (1 if delta_x>0 else -1) if abs(delta_x)>25 else 0
+            y = (1 if delta_y>0 else -1) if abs(delta_y)>35 else 0
+            self.last = dict(encounter=identity,seq=state["seq"]+1,x=x,y=y,
+                             command="skill" if state["mana"]>=8 else "attack")
+            state = self.send("input",**self.last)
+        self.assertEqual(state["state"],"vitória")
+        return state
+
+    def test_movement_damage_and_progress_are_calculated_only_by_server(self):
+        self.send("start",422,rank=6)
+        state = self.send("start",rank=0)
+        self.assertEqual(self.send("start",rank=0)["id"],state["id"])
+        self.send("input",409,account=2,encounter=state["id"],seq=1)
+        identity = state["id"]
+        self.send("input",422,encounter=identity,seq=1,x=1000)
+        self.send("input",422,encounter=identity,seq=9)
+        erste = self.send("input",encounter=identity,seq=1,x=1,vida=999,dano=10000,
+                         command="attack", alvo={"vida":0})
+        self.assertEqual(erste["vida"],state["vida"])
+        self.assertEqual(erste["event"]["damage"],0)
+        cached = self.send("input",encounter=identity,seq=1,x=-1,command="skill")
+        self.assertEqual(cached,erste)
+        self.clock += 100
+        moving = self.send("input",encounter=identity,seq=2,x=1,command="attack")
+        self.assertEqual(moving["event"]["seq"],1)
+        self.assertLessEqual(moving["x"]-state["x"],10.5)
+        self.assertEqual(self.official()["cristais"],0)
+        self.change("certified",422,command="buy")
+
+    def test_victory_and_loot_settle_once_then_forge_and_vault_keep_identity(self):
+        ended = self.win()
+        self.assertEqual(self.official()["cristais"],42)
+        self.assertEqual(self.send("input",**self.last)["state"],"vitória")
+        self.assertEqual(self.send("resume")["id"],ended["id"])
+        official = self.official()
+        self.assertEqual(official["cristais"],42)
+        self.assertEqual(official["vitorias"][0],1)
+        self.assertEqual(official["pontos"],3)
+        item = official["itens"][0]
+        identity = item["id"]
+        self.assertEqual((item["origin"],item["up"]),(ended["id"],0))
+        self.change("certified",422,command="buy")
+        self.change("certified",command="bankMaterial",material="essencia")
+        self.change("certified",422,command="bankMaterial",material="essencia")
+        self.change("certified",command="takeMaterial",material="essencia")
+        operation, _ = self.change("certified", command="forge", item=identity, up=15)
+        self.change("certified", command="attribute", attribute="vigor")
+        operation["revision"] = campaign.snapshot(self.db,1)["revision"]
+        with self.db:
+            status,_ = campaign.mutate(self.db,1,operation)
+        self.assertEqual(status,200)
+        self.assertEqual(self.official()["itens"][0]["up"],1)
+        self.change("certified",command="deposit",item=identity)
+        self.change("certified",422,command="deposit",item=identity)
+        self.assertEqual(campaign.snapshot(self.db,2)["certifiedVault"],[])
+        self.change("certified",command="withdraw",item=identity)
+        self.change("certified",command="deposit",item=identity,vault="personal")
+        self.change("certified",422,command="withdraw",item=identity)
+        self.change("certified",command="withdraw",item=identity,vault="personal")
+        self.assertEqual(self.official()["itens"][0]["up"],1)
+        self.change("certified",command="title",title="Primeira Vigília")
+        self.change("certified",422,command="title",title="Testemunha do Limiar")
+        snapshot = campaign.snapshot(self.db,1)
+        self.assertEqual(snapshot["characters"][0]["cristaisMana"],999999)
+        self.assertEqual(snapshot["vault"]["items"],[])
+        self.assertEqual(self.db.execute("PRAGMA quick_check").fetchone()[0],"ok")
+
+    def test_expired_encounter_and_red_seal(self):
+        record = self.official()
+        record["rank"] = 2
+        fight = world.start(record,{"rank":2,"type":"vermelha"},self.clock)
+        world.advance(fight,{"seq":1,"command":"leave"},self.clock+100)
+        self.assertEqual(fight["state"],"active")
+        world.advance(fight,{"seq":2},self.clock+world.DURATION)
+        self.assertEqual(fight["state"],"expirada")
+        state = self.send("start",rank=0)
+        self.clock += world.DURATION
+        self.assertEqual(self.send("input",encounter=state["id"],seq=1)["state"],"expirada")
+        self.assertEqual(self.official()["cristais"],0)
+
+    def test_variants_keep_special_rules_in_the_simulation(self):
+        register = self.official()
+        register.update(rank=3, despertar=self.clock//1000)
+        secret = world.start(register,{"rank":3,"type":"secreta"},self.clock)
+        self.assertEqual(secret["enemies"],[])
+        world.advance(secret,{"seq":1,"x":1},self.clock+50)
+        self.assertTrue(secret["seal"])
+        secret.update(x=secret["seal"]["x"], y=secret["seal"]["y"])
+        world.advance(secret,{"seq":2},self.clock+100)
+        self.assertIsNone(secret["seal"])
+        self.assertTrue(any(enemy["chefe"] for enemy in secret["enemies"]))
+        double = world.start(register,{"rank":1,"type":"dupla"},self.clock)
+        double["enemies"] = []
+        world.advance(double,{"seq":1},self.clock+50)
+        self.assertEqual(double["phase"],2)
+        self.assertEqual(double["state"],"active")
+        individual = world.start(register,{"rank":2,"type":"individual"},self.clock)
+        self.assertEqual(len(individual["enemies"]),1)
+
+
+if __name__ == "__main__":
+    unittest.main()

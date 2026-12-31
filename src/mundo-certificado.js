@@ -1,0 +1,240 @@
+import { ativarAmbiente } from "./ambientes.js";
+import { campanha, contaAtiva, atualizarCampanha, sincronizarCampanha } from "./campaign-account.js";
+import { animarCombate, avancarMovimento, avancarArte, efeitoCombate, GOLPES, MOVIMENTOS } from "./combat-motion.js";
+import { camadasCom, aplicarRefino, usa } from "./equipment.js";
+import { criatura } from "./dungeons.js";
+import { texto } from "./effects.js";
+import { menu } from "./interface.js";
+import { novo } from "./player.js";
+import { transicaoPortal } from "./portais.js";
+import { runtime } from "./runtime.js";
+import { slotAtivo } from "./slots.js";
+import { avisar } from "./sistema.js";
+
+export const fichaDoMundo = () => campanha()?.characters[slotAtivo()]?.registroOficial;
+const armas = {guerreiro:"espada", arqueiro:"arco", mago:"cajado",
+  clerigo:"cajado", guardiao:"maça", assassino:"adaga"};
+export function aparênciaMundo() {
+  const ficha = fichaDoMundo();
+  const armaTipo = armas[ficha?.classe] ?? "espada";
+  const item = ficha?.itens?.find(peça => peça.id === ficha.equipado);
+  return aplicarRefino(camadasCom(slot => slot === "arma" ?
+    {slot,armaTipo,t:item?.tier ?? 0,up:item?.up ?? 0} : usa(slot)));
+}
+const INTERVALO = 120;
+let sessão, abrindo = false;
+
+async function pedido(data) {
+  const resposta = await fetch("/api/world", {
+    method:"POST", signal:AbortSignal.timeout(4000), headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ slot:slotAtivo(), ...data }),
+  });
+  const resultado = await resposta.json();
+  if (!resposta.ok) throw Object.assign(new Error(resultado.error), { status:resposta.status });
+  return resultado.world;
+}
+
+async function montar(fenda) {
+  await ativarAmbiente("cripta");
+  novo();
+  const agora = performance.now();
+  sessão = { snap:fenda, recebido:agora, envio:agora, plano:null, espera:null, ultimoEvento:0 };
+  Object.assign(runtime, { mundo:fenda, ativo:true, local:"cripta", arteCampo:"cripta", criptaNova:false,
+    campoFenda:null, treino:null, exploracao:null, aba:"", alvo:null, teclas:{}, ms:[], drops:[],
+    efeitos:[], meteoros:[], tremor:0, furia:0, barreira:0, rec:Array(9).fill(0), portalAtual:null });
+  Object.assign(runtime.h,{x:fenda.x,y:fenda.y,vida:fenda.vida,energia:fenda.mana,golpe:0});
+  reconciliar(sessão, fenda);
+  transicaoPortal(true, fenda.rank, fenda.type);
+  menu();
+}
+
+export async function abrirMundo(rank, type) {
+  if (abrindo || runtime.ativo || !contaAtiva()) return;
+  abrindo = true;
+  try {
+    await sincronizarCampanha();
+    const fenda = await pedido({ action:"start", rank, type });
+    await montar(fenda);
+  } catch (erro) {
+    avisar("interface", erro.message);
+  } finally {
+    abrindo = false;
+  }
+}
+
+export async function retomarMundo() {
+  if (!fichaDoMundo()?.classe || runtime.ativo) return;
+  try {
+    const fenda = await pedido({ action:"resume" });
+    if (fenda?.state === "active") await montar(fenda);
+  } catch (erro) {
+    avisar("interface", erro.message);
+  }
+}
+
+export function intençãoMundo(action) {
+  if (!sessão || sessão.snap.state !== "active") return;
+  sessão.plano = action;
+}
+
+export function retirarMundo() {
+  if (sessão?.snap.type !== "vermelha") intençãoMundo("leave");
+}
+
+function entrada() {
+  if (runtime.aba) return [0,0,false];
+  const t = runtime.teclas;
+  let x = Number(Boolean(t.d || t.arrowright))-Number(Boolean(t.a || t.arrowleft));
+  let y = Number(Boolean(t.s || t.arrowdown))-Number(Boolean(t.w || t.arrowup));
+  if (runtime.alvo) {
+    const deltaX = runtime.alvo.x-runtime.h.x;
+    const deltaY = runtime.alvo.y-runtime.h.y;
+    x = Math.abs(deltaX)>9 ? Math.sign(deltaX) : 0;
+    y = Math.abs(deltaY)>9 ? Math.sign(deltaY) : 0;
+  }
+  return [x,y,Boolean(t.shift || runtime.correr)];
+}
+
+function reconciliar(atual, resposta) {
+  const anterior = atual.snap;
+  atual.snap = runtime.mundo = resposta;
+  atual.recebido = performance.now();
+  runtime.h.vida = Math.max(0, resposta.vida);
+  runtime.h.energia = resposta.mana;
+  if (anterior.seal && !resposta.seal) {
+    efeitoCombate("pulso", anterior.seal.x, anterior.seal.y, 58, 0, .65);
+    avisar("mundo","O selo do arquivo despertou o guardião.");
+  }
+  if (anterior.phase !== resposta.phase) transicaoPortal(true,resposta.rank,resposta.type);
+  if (resposta.vida < anterior.vida) runtime.h.dor = .16;
+  const anteriores = new Map(runtime.ms.map(m => [m.id,m]));
+  runtime.ms = resposta.enemies.map(estado => {
+    const m = anteriores.get(estado.id) ?? criatura(estado.x, estado.y, estado.max, 0, estado.chefe, ["vampire","#927097"]);
+    const dx = estado.x-m.x, dy = estado.y-m.y;
+    const direcao = Math.hypot(dx,dy)>2 ? Math.atan2(dy,dx) : m.ang;
+    Object.assign(m,{ id:estado.id, ax:estado.x, ay:estado.y, vida:estado.vida, max:estado.max,
+      nome:estado.nome, ang:direcao, anda:Math.hypot(dx,dy)>2 ? m.anda || .05 : 0, nasce:0 });
+    const prepara = Number(estado.attack > resposta.serverTime);
+    if (prepara && !m.preparaMundo && estado.aim)
+      efeitoCombate("escudo", ...estado.aim, estado.chefe ? 72 : 44, 0, (estado.attack-resposta.serverTime)/1000);
+    m.preparaMundo = prepara;
+    return m;
+  });
+  const evento = resposta.event;
+  if (evento && evento.seq > atual.ultimoEvento) {
+    atual.ultimoEvento = evento.seq;
+    if (evento.action === "guard" || evento.action === "dash") {
+      efeitoCombate(evento.action === "guard" ? "escudo" : "avanco", runtime.h.x, runtime.h.y, 35, runtime.h.ang);
+      return;
+    }
+    const alvo = runtime.ms.find(m => m.id === evento.target) ?? anteriores.get(evento.target);
+    if (alvo) runtime.h.ang = Math.atan2(alvo.y-runtime.h.y,alvo.x-runtime.h.x);
+    const classe = fichaDoMundo()?.classe;
+    const assinatura = { guerreiro:"avanco", arqueiro:"onda", mago:"meteoro",
+      clerigo:"pulso", guardiao:"barreira", assassino:"furia" }[classe];
+    const técnica = evento.action === "skill" && MOVIMENTOS[assinatura];
+    const perfil = técnica || GOLPES[armas[classe] ?? "desarmado"];
+    animarCombate(runtime.h, perfil, () => {}, { classe });
+    if (alvo && evento.damage) {
+      alvo.dor = .16;
+      efeitoCombate(perfil.efeito, alvo.x, alvo.y, evento.critical ? 40 : 25, runtime.h.ang);
+      texto(alvo.x, alvo.y-20, String(evento.damage), evento.critical ? "#fbe7a8" : "#d7e9ff");
+    }
+  }
+}
+
+async function fechar(atual, estado) {
+  try {
+    await atualizarCampanha();
+    await ativarAmbiente("associacao");
+  } catch (erro) {
+    avisar("interface", erro.message);
+  } finally {
+    if (sessão !== atual) return;
+    sessão = null;
+    Object.assign(runtime,{mundo:null,ativo:false,criptaNova:false,local:"associacao",arteCampo:"associacao",
+      ms:[],efeitos:[],alvo:null,teclas:{},aba:"avaliacao"});
+    novo();
+    Object.assign(runtime.h,{x:600,y:603});
+    transicaoPortal(false,atual.snap.rank,atual.snap.type);
+    avisar("mundo", estado === "vitória" ? "Fenda certificada concluída. Auren recebeu o registro." : "Fenda encerrada · "+estado);
+    menu();
+  }
+}
+
+async function enviar(atual, x, y, sprint) {
+  atual.ocupado = true;
+  const início = performance.now();
+  const comando = atual.plano;
+  const pacote = atual.espera ?? {action:"input", encounter:atual.snap.id, seq:atual.snap.seq+1, x,y,sprint,command:comando};
+  if (!atual.espera) atual.plano = null;
+  atual.espera = pacote;
+  try {
+    const resposta = await pedido(pacote);
+    if (sessão !== atual) return;
+    atual.espera = null;
+    atual.falhas = 0;
+    reconciliar(atual,resposta);
+    if (resposta.state !== "active") {
+      atual.encerrando = true;
+      await fechar(atual,resposta.state);
+    }
+  } catch (erro) {
+    atual.falhas = (atual.falhas ?? 0)+1;
+    if (erro.status === 429) return;
+    if (erro.status && erro.status < 500) {
+      try {
+        const resposta = await pedido({action:"resume"});
+        if (resposta?.id === atual.snap.id && resposta.state === "active") {
+          atual.espera = null;
+          reconciliar(atual,resposta);
+          return;
+        }
+      } catch {}
+      atual.encerrando = true;
+      await fechar(atual,"sessão interrompida");
+    } else if (atual.falhas === 3) avisar("mundo","Reconectando à Fenda certificada…");
+  } finally {
+    atual.envio = atual.falhas ? performance.now()+850 : Math.max(início+INTERVALO, performance.now());
+    atual.ocupado = false;
+  }
+}
+
+export function passoMundo(dt) {
+  const atual = sessão;
+  if (!atual || atual.encerrando) return;
+  const t = performance.now();
+  const [x,y,sprint] = entrada();
+  if (t >= atual.envio && !atual.ocupado) void enviar(atual,x,y,sprint);
+  const f = atual.snap;
+  const h = runtime.h;
+  const l = Math.hypot(x,y);
+  const velocidade = sprint && f.stamina >= 1.5 ? 158 : 105;
+  const previsão = l && t-atual.recebido <= 240 ? Math.min(t-atual.recebido,200)*velocidade/1000 : 0;
+  const [esquerda,direita,topo,base] = f.bounds;
+  const mx = Math.max(esquerda,Math.min(direita,f.x+(l ? x/l*previsão : 0)));
+  const my = Math.max(topo,Math.min(base,f.y+(l ? y/l*previsão : 0)));
+  const interpolação = Math.min(1, dt*18);
+  h.x += (mx-h.x)*interpolação;
+  h.y += (my-h.y)*interpolação;
+  if (l && h.golpe <= 0) h.ang = Math.atan2(y,x);
+  h.anda = previsão ? h.anda+dt : 0;
+  h.golpe = Math.max(0,h.golpe-dt);
+  h.dor = Math.max(0,h.dor-dt);
+  avancarMovimento(h);
+  avancarArte(h,dt,false);
+  if (f.entity) {
+    const aliada = runtime.invocacoes[0] ?? { entidade:"varkel", n:f.entity.nome, esc:1.1,
+      x:h.x-34, y:h.y+14, ang:h.ang, anda:0, golpe:0 };
+    aliada.x += (h.x-34-aliada.x)*interpolação;
+    aliada.y += (h.y+14-aliada.y)*interpolação;
+    aliada.anda = previsão ? aliada.anda+dt : 0;
+    runtime.invocacoes = [aliada];
+  } else if (runtime.invocacoes.length) runtime.invocacoes = [];
+  for (const m of runtime.ms) {
+    m.x += (m.ax-m.x)*interpolação;
+    m.y += (m.ay-m.y)*interpolação;
+    if (m.anda) m.anda += dt;
+    m.dor = Math.max(0,(m.dor ?? 0)-dt);
+  }
+}

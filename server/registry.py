@@ -53,12 +53,14 @@ def settle(register, fight, now):
     while register["xp"] >= register["nivel"]*60:
         register["xp"] -= register["nivel"]*60
         register["nivel"] += 1
+        register["pontos"] = register.get("pontos", 0)+3
     register["vitorias"][rank] += 1
     if rank not in register["bosses"]:
         register["bosses"].append(rank)
         register["conquistas"].append("Selo de " + GUARDIANS[rank])
     record(register, {"id": fight["id"], "guardiao": GUARDIANS[rank], "quando": now,
-                      "resultado": "vitória", "xp": experience, "cristais": payout})
+                      "resultado": "vitória", "xp": experience, "cristais": payout,
+                      "tipo": fight.get("type","prova")})
     register["incursao"] = None
 
 

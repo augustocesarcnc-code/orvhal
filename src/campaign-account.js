@@ -130,6 +130,24 @@ export async function registrarIncursao(slot, pedido) {
   return transacaoCampanha(slot, "registry", pedido);
 }
 
+export function gerirEquipamentoCertificado(slot, pedido) {
+  return transacaoCampanha(slot, "certified", pedido);
+}
+
+export async function atualizarCampanha() {
+  const conta = id;
+  if (!conta) return;
+  await salvando?.catch(() => {});
+  const resposta = await pedido();
+  if (id !== conta) return;
+  estado = resposta;
+  if (pendente) {
+    pendente.revision = estado.revision;
+    backup(pendente);
+    await sincronizarCampanha();
+  }
+}
+
 async function transacaoCampanha(slot, action, pedido) {
   await sincronizarCampanha();
   if (transferindo) throw new Error("Aguarde a transação em andamento.");
@@ -163,7 +181,7 @@ async function transacaoCampanha(slot, action, pedido) {
       }
       return { character, cristais, sigilos };
     }
-    if (action === "registry" && pendente) {
+    if (["registry", "certified"].includes(action) && pendente) {
       pendente.revision = estado.revision;
       backup(pendente);
     }

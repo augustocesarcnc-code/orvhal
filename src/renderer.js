@@ -1,3 +1,4 @@
+import { aparênciaMundo } from "./mundo-certificado.js";
 import { pintarDecoraçãoSede } from "./sedes-guildas.js";
 import { ENTIDADES } from "./entidades-catalogo.js";
 import { pintarMar, pontoMar } from "./primordiais.js";
@@ -250,7 +251,11 @@ function desenhar(t) {
   }
   if (!areaCivil()) for (const d of runtime.drops) desenharDrop(d, t);
   if (runtime.ativo) pintarPreparacao(ctx, runtime.h, true);
-  const heroi = camadas(),
+  if (runtime.mundo?.seal) {
+    const {x,y} = runtime.mundo.seal;
+    brilho(ctx,x,y,34,"#b799f08a");
+  }
+  const heroi = runtime.mundo ? aparênciaMundo() : camadas(),
     companhia = aliados.map((a) => Object.assign(a, { aliado: 1 })),
     lista = areaCivil()
       ? [
@@ -266,7 +271,7 @@ function desenhar(t) {
           ),
           runtime.h,
         ]
-      : [...runtime.ms, ...(runtime.treino ? [] : companhia), ...runtime.invocacoes, runtime.h];
+      : [...runtime.ms, ...(runtime.treino || runtime.mundo ? [] : companhia), ...runtime.invocacoes, runtime.h];
   if (s.cfg.part)
     for (const e of runtime.efeitos) {
       if (!e.fantasma) continue;

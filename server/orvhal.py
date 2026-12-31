@@ -19,10 +19,10 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 if __package__:
     from .guilds import board as guild_board
-    from .campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
+    from .campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot, mutate_world
 else:
     from guilds import board as guild_board
-    from campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
+    from campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot, mutate_world
 
 DAY = 86400
 COOKIE = "orvhal_session"
@@ -211,12 +211,13 @@ class Request(SimpleHTTPRequestHandler):
                 raise ValueError()
         except (ValueError, UnicodeError):
             return self.reply(400, {"error": "Pedido inválido."})
-        if path == "/api/campaign":
+        if path in ("/api/campaign", "/api/world"):
             account = app.identify(self.session())
             if not account:
                 return self.reply(401, {"error": "Entre na sua conta."})
             with app.db() as conn:
-                status, result = mutate_campaign(conn, account["id"], data)
+                apply = mutate_world if path == "/api/world" else mutate_campaign
+                status, result = apply(conn, account["id"], data)
             return self.reply(status, result)
         if path == "/api/logout":
             with app.db() as conn:

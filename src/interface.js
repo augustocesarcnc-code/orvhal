@@ -1,3 +1,4 @@
+import { fichaDoMundo, intençãoMundo, retirarMundo } from "./mundo-certificado.js";
 import { contaAtiva } from "./campaign-account.js";
 import { painelRegistro } from "./registro-associacao.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
@@ -310,7 +311,7 @@ function menu() {
   extras.id = "operacoes-extras";
   extras.hidden = !operacoesAbertas;
   for (const k of runtime.ativo
-    ? ["sair", ...(s.sistema.manifesto ? ["sistema"] : []), "config"]
+    ? ["sair", ...(!runtime.mundo && s.sistema.manifesto ? ["sistema"] : []), "config"]
     : [
         "inv",
         "status",
@@ -328,10 +329,10 @@ function menu() {
       ]) {
     const b = bt(
       "",
-      () => (k === "sair" ? fim("Você fugiu.") : abrir(k)),
+      () => (k === "sair" ? (runtime.mundo ? retirarMundo() : fim("Você fugiu.")) : abrir(k)),
       ["sair", "inv", "quests", "sistema", "portal", "config"].includes(k) ? acesso : extras,
     );
-    if (k === "sair" && s.fendaRubra) {
+    if (k === "sair" && (s.fendaRubra || runtime.mundo?.type === "vermelha")) {
       b.disabled = true;
       MI[k][0] = "Retirada selada";
     }
@@ -372,7 +373,7 @@ function menu() {
   recursos.title = "Cristais de Mana";
   recursos.setAttribute("aria-label", "Cristais de Mana");
   el("span", "CRISTAIS", recursos);
-  el("strong", s.cristaisMana, recursos);
+  el("strong", runtime.mundo ? fichaDoMundo()?.cristais ?? 0 : s.cristaisMana, recursos);
   const dock = el("div", "", barra);
   dock.className = "dock";
   const slot = (ic, n, fn, tipo, num) => {
@@ -390,6 +391,15 @@ function menu() {
     if (n.startsWith("Nv ")) b.dataset.bloqueio = n;
     return b;
   };
+  if (runtime.mundo) {
+    const ações = [
+      ["Atacar","attack","1","corte"],["Técnica","skill","2","pulso"],
+      ["Guarda","guard","H","escudo"],["Esquiva","dash","X","avanco"],
+    ];
+    if (fichaDoMundo()?.vestigio) ações.push(["Convocar","summon","L","pulso"],["Dispensar","dismiss","J","gelo"]);
+    for (const [nome,comando,tecla,ícone] of ações)
+      slot(iconeCombate(ícone),nome,()=>intençãoMundo(comando),null,tecla).dataset.mundo = comando;
+  } else {
   slot(iconeCombate(GOLPES[tipoGolpe()].efeito), "Atacar", atacar, null, "1");
   ordemBarra().forEach((i, pos) => {
     const [n, , , nv] = HAB[i];
@@ -469,6 +479,7 @@ function menu() {
     '<path d="m4 16 12-12 4 4L8 20H4v-4Zm9-9 4 4M4 20h16"/>',
   );
   editar.dataset.operacao = "editarBarra";
+  }
   if (!s.criado) {
     runtime.aba = "perso";
     topo.innerHTML = barra.innerHTML = "";
@@ -538,7 +549,7 @@ function menu() {
       abrir("menuJogo");
     }, d);
     bt("Tela cheia · F10", alternarTelaCheia, d);
-    if (runtime.ativo) bt("Usar Pedra de Retorno", usarPedraRetorno, d, !podeUsarRetorno());
+    if (runtime.ativo && !runtime.mundo) bt("Usar Pedra de Retorno", usarPedraRetorno, d, !podeUsarRetorno());
   }
   if (runtime.aba === "config") config(d);
   if (runtime.aba === "editarBarra") editarHabilidades(d);
@@ -573,6 +584,7 @@ function menu() {
   if (runtime.aba === "status") abaStatus(d);
   if (runtime.aba === "loja") telaLoja(d);
   if (runtime.aba === "portal") {
+    if (contaAtiva()) painelRegistro(d, true);
     quadroIncursao(d);
     el("p", "Uma incursão acima do rank oficial tem inimigos reforçados. Cair pode custar até 16% do XP de um nível.", d);
     el("h3", "Treinamento de campo", d);
@@ -635,6 +647,14 @@ function editarHabilidades(pai) {
 }
 
 function barraViva() {
+  if (runtime.mundo) {
+    for (const {b} of runtime.botoes) {
+      const ação = b.dataset.mundo;
+      b.disabled = (runtime.mundo.cooldowns[ação] ?? 0)>0 ||
+        (ação === "skill" && runtime.mundo.mana<8) || (ação === "summon" && Boolean(runtime.mundo.entity));
+    }
+    return;
+  }
   atualizarRecursosStatus();
   for (const o of runtime.botoes)
     if (typeof o.tipo === "number") {

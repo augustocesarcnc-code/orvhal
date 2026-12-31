@@ -2885,6 +2885,7 @@ test("Auren certifica uma vitória de conta e retoma a rodada ao recarregar", as
   await page.locator("#painel").waitFor({state:"hidden"});
   await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
   await botao(page,"Registrar caçador com Auren").click();
+  await page.getByText("Provas de Auren por turnos",{exact:true}).click();
   await botao(page,"Incursão certificada E").click();
   await botao(page,"Usar técnica · 8 mana").click();
   const painel = page.locator(".registro-certificado");
@@ -2900,4 +2901,40 @@ test("Auren certifica uma vitória de conta e retoma a rodada ao recarregar", as
   const estado = await (await page.request.get(url+"/api/campaign")).json();
   assert.equal(estado.characters[0].registroOficial.cristais,42);
   assert.deepEqual(estado.characters[0].registroOficial.vitorias,[1,0,0,0,0,0,0]);
+});
+
+test("Fenda certificada usa o canvas e retoma a mesma instância ao recarregar", async (t) => {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  t.after(()=>page.close());
+  const exceptions = [];
+  page.on("pageerror",error=>exceptions.push(error.message));
+  const resposta = await page.request.post(url+"/api/register",
+    {data:{email:"mundo52@example.test",password:"Caçador-Tempo-5483"}});
+  assert.equal(resposta.status(),201);
+  await page.goto(url);
+  await entrar(page);
+  await page.getByLabel("Nome").fill("Dara");
+  await page.getByLabel("Classe inicial").selectOption("arqueiro");
+  await botao(page,"Começar aventura").click();
+  await page.locator("#painel").waitFor({state:"hidden"});
+  await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
+  await botao(page,"Registrar caçador com Auren").click();
+  await botao(page,"Fenda em tempo real · Rank E").click();
+  await page.getByText("Fenda certificada",{exact:true}).waitFor();
+  const id = await page.evaluate(async()=> (await import("/src/runtime.js")).runtime.mundo.id);
+  await page.keyboard.down("w");
+  await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo.y < 625);
+  await page.keyboard.up("w");
+  await botao(page,"Atacar · 1").click();
+  await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo.event?.damage>0);
+  await page.screenshot({path:"artifacts/ascensao52-fenda.png",animations:"disabled"});
+  await page.reload();
+  await entrar(page);
+  await page.getByText("Fenda certificada",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(async()=> (await import("/src/runtime.js")).runtime.mundo.id),id);
+  await botao(page,"Fugir").click();
+  await page.locator(".registro-certificado").getByText(/Sentinela de Sal · retirada/).waitFor();
+  const estado = await (await page.request.get(url+"/api/campaign")).json();
+  assert.equal(estado.characters[0].registroOficial.cristais,0);
+  assert.deepEqual(exceptions,[]);
 });

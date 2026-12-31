@@ -1,3 +1,4 @@
+import { intençãoMundo } from "./mundo-certificado.js";
 import { tecnicaSecreta } from "./skills.js";
 import { usarEgide, invocarVestigio } from "./reliquias.js";
 import { acaoMar } from "./primordiais.js";
@@ -54,6 +55,12 @@ function lidarTecla(e) {
     if (s.cfg.hudOculto) alternarHUD();
     ajustarChat(false);
     $("chat").querySelector("input").focus();
+    return;
+  }
+  if (runtime.mundo) {
+    const comando = { " ":"attack", "1":"attack", "2":"skill", z:"skill",
+      h:"guard", x:"dash", l:"summon", j:"dismiss" }[k];
+    if (comando) intençãoMundo(comando);
     return;
   }
   if (runtime.treino && k === "h") guardarTreino();
