@@ -1,5 +1,7 @@
+import { PECAS_VEYR } from "./colecao-veyr.js";
 import { COLECOES, PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 export const PECAS = {
+  ...PECAS_VEYR,
   "capa-raizes": {
     nome: "Véu das Raízes", slot: "capa", desenho: "capa-raizes",
     t: 2, chance: .075, origem: "Fenda oculta · Ocultador das Raízes",

@@ -2938,3 +2938,64 @@ test("Fenda certificada usa o canvas e retoma a mesma instância ao recarregar",
   assert.equal(estado.characters[0].registroOficial.cristais,0);
   assert.deepEqual(exceptions,[]);
 });
+
+test("Coleção de Veyr vende, equipa e preserva as peças importadas", async (t) => {
+  const page = await abrir(t, {
+    viewport: { width: 1440, height: 960 },
+    save: {
+      nome: "Íria", classe: "guerreiro", criado: 1, lv: 30, rankOficial: 4, cristaisMana: 500,
+      bag: [{ id: "original", slot: "arma", t: 0, up: 3, armaTipo: "machado", modelo: "arma-guerreiro-1" }],
+      eq: { arma: "original" },
+    },
+  });
+  await page.locator("#topo").getByRole("button", { name: "Mercado", exact: true }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByRole("button", { name: "Coleção de Veyr", exact: true }).click();
+  assert.equal(await dialogo.locator(".balcao .itens button").count(), 18);
+  for (const nome of ["Aurora de Aço", "Couraça · Sentinela de Aço", "Elmo · Sentinela de Aço"]) {
+    const produto = dialogo.locator(".balcao .itens button").filter({ hasText: nome });
+    await produto.click();
+    await botao(page, "Comprar por 90").click();
+    await botao(page, "Confirmar compra").click();
+  }
+  await page.keyboard.press("Escape");
+  await botao(page, "Mochila").click();
+  for (const nome of ["Aurora de Aço", "Couraça · Sentinela de Aço", "Elmo · Sentinela de Aço"]) {
+    await dialogo.getByRole("button", { name: nome, exact: true }).click();
+    await botao(page,"Equipar").click();
+  }
+  const retrato = dialogo.locator("canvas.retrato");
+  await retrato.waitFor();
+  const auditoria = await page.evaluate(async () => {
+    const { PECAS_VEYR, imagemVeyr } = await import("/src/colecao-veyr.js");
+    const { folhaArsenal } = await import("/src/arsenal-art.js");
+    const { PECAS } = await import("/src/arsenal.js");
+    const { camadas } = await import("/src/equipment.js");
+    const equipadas = camadas().filter(camada => camada.includes("-veyr-"));
+    const tamanhos = [];
+    for (const camada of equipadas) {
+      const id = camada.slice(1);
+      for (const pose of ["walk","slash"]) {
+        await imagemVeyr(id,pose).pronta;
+        const folha = folhaArsenal(camada,pose);
+        tamanhos.push([folha.width,folha.height]);
+      }
+    }
+    return { total:Object.keys(PECAS_VEYR).length, legado:PECAS["arma-guerreiro-1"].nome, tamanhos };
+  });
+  assert.deepEqual(auditoria,{
+    total:108, legado:"Talhada do Desfiladeiro",
+    tamanhos:[[576,256],[384,256],[576,256],[384,256],[1296,576],[864,576]],
+  });
+  await page.screenshot({path:"artifacts/colecao-veyr-equipada.png"});
+  await page.reload();
+  await entrar(page);
+  const salvo = await ficha(page);
+  assert.equal(salvo.cristaisMana,230);
+  assert.equal(salvo.bag.find(i=>i.id==="original").up,3);
+  for(const slot of ["arma","elmo","peito"]) {
+    const peça = salvo.bag.find(i=>i.id===salvo.eq[slot]);
+    assert.equal(peça.modelo,slot+"-veyr-guerreiro-1");
+    assert.equal(peça.up,0);
+  }
+});

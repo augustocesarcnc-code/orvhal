@@ -1,6 +1,7 @@
 // Desenho do que cai no chão: cada recompensa aparece como o que ela é.
 import { ctx, brilho } from "./canvas.js";
 import { icone } from "./equipment.js";
+import { iconeMaterial } from "./materiais.js";
 import { GEMAS } from "./catalogs.js";
 import { raridade, indiceRaridade } from "./items.js";
 
@@ -10,13 +11,6 @@ const forma = (pontos, cor) => {
   ctx.beginPath();
   pontos.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-};
-const elipse = (x, y, rx, ry, cor) => {
-  ctx.fillStyle = cor;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, 7);
   ctx.fill();
   ctx.stroke();
 };
@@ -44,71 +38,12 @@ export function desenharDrop(d, t) {
       ctx.closePath();
       ctx.fill();
     }
-  } else if (d.tipo === "pocao") {
-    brilho(ctx, x, y, 16, "#ff5a7877");
-    elipse(x, y + 2, 7, 7, "#d9304f");
-    forma(
-      [
-        [x - 2.5, y - 9],
-        [x + 2.5, y - 9],
-        [x + 2.5, y - 4],
-        [x - 2.5, y - 4],
-      ],
-      "#bfe6ff",
-    );
-    forma(
-      [
-        [x - 3, y - 12],
-        [x + 3, y - 12],
-        [x + 3, y - 9],
-        [x - 3, y - 9],
-      ],
-      "#8a5a30",
-    );
-    ctx.fillStyle = "#ffffffaa";
-    ctx.fillRect(x - 4, y - 1, 2, 4);
-  } else if (d.tipo === "joia" || d.tipo === "material") {
-    const cor =
-      d.tipo === "joia"
-        ? GEMAS[d.v][2]
-        : d.v === "essencia"
-          ? "#b47cff"
-          : "#59c8ff";
-    brilho(ctx, x, y, 18, cor + "88");
-    if (d.tipo === "joia") {
-      forma(
-        [
-          [x - 8, y - 3],
-          [x - 4, y - 8],
-          [x + 4, y - 8],
-          [x + 8, y - 3],
-          [x, y + 8],
-        ],
-        cor,
-      );
-      forma(
-        [
-          [x - 4, y - 3],
-          [x, y - 8],
-          [x + 4, y - 3],
-          [x, y + 3],
-        ],
-        "#ffffff88",
-      );
-    } else
-      for (const [dx, a] of [
-        [-5, 8],
-        [4, 10],
-        [0, 14],
-      ])
-        forma(
-          [
-            [x + dx - 3, y + 6],
-            [x + dx, y + 6 - a],
-            [x + dx + 3, y + 6],
-          ],
-          cor,
-        );
+  } else if (["pocao", "joia", "material"].includes(d.tipo)) {
+    const chave = d.tipo === "pocao" ? "pocao" : d.v;
+    const cor = d.tipo === "joia" ? GEMAS[d.v][2] : d.tipo === "pocao" ? "#ff5a78" : "#59c8ff";
+    if (!icones.has(chave)) icones.set(chave, iconeMaterial(chave));
+    brilho(ctx, x, y, 18, cor + "77");
+    ctx.drawImage(icones.get(chave), x - 12, y - 17, 24, 24);
   } else {
     const chave = [d.v.slot, d.v.t, d.v.armaTipo, d.v.modelo].join(":");
     if (!icones.has(chave)) icones.set(chave, icone(d.v));

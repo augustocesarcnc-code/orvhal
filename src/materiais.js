@@ -1,3 +1,4 @@
+import { iconeMaterial as arteMaterial, temMaterial } from "./icones.js";
 import { GEMAS } from "./catalogs.js";
 import { s } from "./save.js";
 
@@ -47,6 +48,12 @@ const CORTES = {
 };
 
 export function iconeMaterial(id) {
+  if (temMaterial(id)) {
+    const canvas = arteMaterial(id);
+    canvas.removeAttribute("style");
+    canvas.className = "icone-material";
+    return canvas;
+  }
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 32;
   canvas.className = "icone-material";

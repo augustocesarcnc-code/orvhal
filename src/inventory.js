@@ -1,3 +1,4 @@
+import { imagemVeyr } from "./colecao-veyr.js";
 import { folhaArsenal, MEDIDA_PECA, ordemDasMaos } from "./arsenal-art.js";
 import { PECAS, CONJUNTOS } from "./arsenal.js";
 import {
@@ -27,31 +28,26 @@ function retrato(d) {
   const x = c.getContext("2d");
   x.imageSmoothingEnabled = false;
   const partes = ordemDasMaos(camadas(), 2, true);
-  if (partes.some((p) => p.startsWith("@arma-") && folhaArsenal(p, "walk").height / 4 > MEDIDA_PECA))
-    x.setTransform(0.76, 0, 0, 0.76, 10, 10);
-  for (const n of partes) {
-    if (n.startsWith("@")) {
-      const atlas = folhaArsenal(n, "walk");
-      const q = atlas.height / 4;
-      x.drawImage(
-        atlas,
-        0,
-        q * 2,
-        q,
-        q,
-        (64 - q) / 2,
-        (64 - q) / 2,
-        q,
-        q,
-      );
-      continue;
-    }
-    const g = tinta(n + "_walk");
-    if (g && g.width) {
+  const pintar = () => {
+    x.resetTransform();
+    x.clearRect(0, 0, 64, 64);
+    if (partes.some((p) => p.startsWith("@arma-") &&
+        (folhaArsenal(p, "walk")?.height ?? 0) / 4 > MEDIDA_PECA))
+      x.setTransform(0.76, 0, 0, 0.76, 10, 10);
+    for (const n of partes) {
+      const g = n.startsWith("@") ? folhaArsenal(n, "walk") : tinta(n + "_walk");
+      if (!g?.width) continue;
       const q = g.height / 4;
-      x.drawImage(g, 0, q * 2, q, q, (64 - q) / 2, (64 - q) / 2, q, q);
+      const t = q / Number(g.dataset.resolucao || 1);
+      x.drawImage(g, 0, q * 2, q, q, (64 - t) / 2, (64 - t) / 2, t, t);
     }
-  }
+  };
+  pintar();
+  const pendentes = partes.filter(p => p.startsWith("@"))
+    .map(p => imagemVeyr(p.slice(1).split(":")[0]))
+    .filter(fonte => fonte && !fonte.imagem.naturalWidth);
+  if (pendentes.length) void Promise.all(pendentes.map(fonte => fonte.pronta)).then(pintar);
+
 }
 
 let busca = "";

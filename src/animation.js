@@ -99,6 +99,7 @@ function boneco(o, partes, utensilio) {
   const luvas = camadas.find((p) => p.startsWith("@luvas-"));
   const pintarArsenal = (nome) => {
     const atlas = folhaArsenal(nome, pose);
+    if (!atlas) return;
     const t = atlas.height / 4, d = t * e / Number(atlas.dataset.resolucao || 1);
     const x = o.x - d / 2, y = o.y - d / 2 - 18 * e + resp;
     if (lado) diagonal(nome + pose, atlas, etapa, lin, lado, x, y, d);

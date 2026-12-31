@@ -19,3 +19,11 @@ As texturas procedurais, folhas de animação, silhuetas dos portais e efeitos s
 ## Expedições dos Primordiais
 
 Os oito cenários da versão 0.5 foram gerados para o Orvhal e tratados como fundos 2.5D originais. As armas, armaduras, capas e máscaras novas são desenhadas no código sobre os pontos de encaixe LPC. Nenhuma biblioteca adicional de sprites de terceiros foi incorporada nesta versão. [Registro da expansão](../docs/EXPEDICOES-DOS-PRIMORDIAIS.md)
+
+## Coleção de Veyr (`assets/conjuntos`)
+Elmos, peitorais e ombreiras derivados do LPC (OGA-BY 3.0, CC-BY-SA 3.0 ou GPL 3.0; ver CREDITS.csv do Universal LPC Spritesheet), recoloridos e com adornos próprios. Armas: arte própria.
+Autores LPC: Charles Sanchez (CharlesGabriel), DarkwallLKE, ElizaWy, JaidynReiman, Johannes Sjölund (wulax), Luke Mehl, Matthew Krohn (Makrohn), Matthew Krohn (makrohn), Michael Whitlock (bigbeargames), Napsio (Vitruvian Studio), Nila122, Sander Frenken (castelonia), Shaun Williams, Stephen Challener (Redshrike), Tracy, Tuomo Untinen (reemax), bluecarrot16
+
+## Ícones da Coleção de Veyr
+
+Arte própria fornecida no pacote da coleção para materiais, gemas, poção e acessórios, renderizada em código com fundo transparente.

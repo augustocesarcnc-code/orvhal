@@ -1,3 +1,5 @@
+import { arteVeyr } from "./colecao-veyr.js";
+import { temAcessorio, iconeAcessorio } from "./icones.js";
 import { refinarCamada } from "./arsenal-refino.js";
 import { PARTES_DO_CONJUNTO } from "./arsenal-expansao.js";
 import { PECAS, CONJUNTOS } from "./arsenal.js";
@@ -38,6 +40,7 @@ const CORTE = {
 
 const originais = new Map();
 function icone(i) {
+  if (!PECAS[i.modelo] && temAcessorio(i.slot)) return iconeAcessorio(i);
   const c = document.createElement("canvas");
   c.width = c.height = 48;
   c.style.cssText =
@@ -46,7 +49,9 @@ function icone(i) {
   x.imageSmoothingEnabled = false;
   const desenho = desenhoItem(i);
   if (desenho) {
-    if (!originais.has(desenho)) {
+    if (arteVeyr(desenho)) {
+      pintarIconeArsenal(x, desenho);
+    } else if (!originais.has(desenho)) {
       pintarIconeArsenal(x, desenho);
       originais.set(desenho, c);
     } else x.drawImage(originais.get(desenho), 0, 0);

@@ -1,3 +1,4 @@
+import { PECAS_VEYR } from "./colecao-veyr.js";
 import { PECAS } from "./arsenal.js";
 import { runtime } from "./runtime.js";
 import { s } from "./save.js";
@@ -26,6 +27,7 @@ const CATEGORIAS = [
       "brinco",
     ],
   },
+  { id: "veyr", titulo: "Coleção de Veyr" },
   { id: "alquimia", titulo: "Alquimista" },
   { id: "materiais", titulo: "Materiais" },
 ];
@@ -35,14 +37,14 @@ const PRODUTOS = [
     .map(([modelo, p]) => ({
       id: modelo,
       modelo,
-      cat: ["arma", "escudo"].includes(p.slot) ? "armas" : "armaduras",
+      cat: Object.hasOwn(PECAS_VEYR, modelo) ? "veyr" : ["arma", "escudo"].includes(p.slot) ? "armas" : "armaduras",
       slot: p.slot,
       t: p.t,
       armaTipo: p.tipo,
       preco: p.preco,
       estoque: 2,
       nivel: p.nivel ?? 1,
-      classes: p.nivel ? p.classes : null,
+      classes: p.nivel || Object.hasOwn(PECAS_VEYR, modelo) ? p.classes : null,
       descricao: p.historia,
       local: p.local ?? (modelo.endsWith("-kaelthor") ? "kaelthor" : modelo.endsWith("-aetheris") ? "aetheris" : modelo.endsWith("-valdrak") ? "valdrak" : null),
     })),
@@ -113,7 +115,7 @@ function estoque(p) {
 }
 const vendidaAqui = (p) => !p.local || p.local === runtime.local;
 function podeComprar(p) {
-  return vendidaAqui(p) && s.cristaisMana >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
+  return vendidaAqui(p) && (p.cat !== "veyr" || p.classes.includes(s.classe)) && s.cristaisMana >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
 }
 function negociar() {
   if (selecao.tipo === "venda") {

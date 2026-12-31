@@ -1,3 +1,4 @@
+import { arteVeyr, imagemVeyr } from "./colecao-veyr.js";
 import { ARCOS_LEGADOS, ARMAS_LEGADAS, VESTES_LEGADAS, MEMBROS_LEGADOS, pintarArmaLegada, pintarMembroLegado, pintarVesteLegada } from "./arsenal-legado.js";
 import { PILOTOS_LPC, RESOLUCAO_REFINO, armaRefino, vestirRefino, membrosRefino } from "./arsenal-refino.js";
 import { COLECAO_POR_PECA, desenhoAvulso } from "./arsenal-expansao.js";
@@ -213,7 +214,7 @@ const PERFIS = {
   ],
 };
 const escudoArte = (id) => id === "escudo" || id === "egide";
-const arcoArte = (id) => id === "arco" || id === "silvestre" || id === "raizes" || COLECAO_POR_PECA[id]?.tipo === "arco";
+const arcoArte = (id) => id === "arco" || id === "silvestre" || id === "raizes" || COLECAO_POR_PECA[id]?.tipo === "arco" || arteVeyr(id)?.tipo === "arco";
 const PALETAS_RARAS = {
   "vinco-rubro": ["#261922", "#704653", "#f7b8ad", "#ff7474"],
   voz: ["#203638", "#4f9082", "#aff2c9", "#dbbd71"],
@@ -232,6 +233,12 @@ const paleta = (id) => PALETAS_RARAS[id] ?? (
       : tintaMetal);
 
 export function arma(x, id, puxada = 0) {
+  const arte = arteVeyr(id);
+  if (arte?.arma) {
+    const { imagem } = imagemVeyr(id);
+    if (imagem.naturalWidth) x.drawImage(imagem, -16, -arte.punho, 32, 56);
+    return;
+  }
   const colecao = COLECAO_POR_PECA[id];
   if (pintarArmaLegada(x, id, puxada)) return;
   if (colecao?.pontos) return forjarArma(x, colecao, puxada);
@@ -1053,7 +1060,8 @@ export function pontaArsenal(lin, col, pose, id, refinado = false) {
   const arco = arcoArte(id);
   const pontos = COLECAO_POR_PECA[id]?.pontos ?? PERFIS[id] ?? PERFIS.espada;
   const piloto = refinado ? pilotoDoDesenho(id) : null;
-  const [tx, ty] = piloto?.ponta ?? ARMAS_LEGADAS[id]?.[4] ?? (!id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a));
+  const pVeyr = arteVeyr(id);
+  const [tx, ty] = piloto?.ponta ?? (pVeyr?.arma ? [0, -pVeyr.punho] : null) ?? ARMAS_LEGADAS[id]?.[4] ?? (!id ? [0, -6] : arco ? [0, -20] : pontos.reduce((a, b) => b[1] < a[1] ? b : a));
   const giro = giroArsenal(lin, col, pose, arco);
   const escala = id && !piloto ? ESCALA_ARMA : 1;
   const coleção = COLECAO_POR_PECA[id];
@@ -1069,6 +1077,13 @@ export function pontaArsenal(lin, col, pose, id, refinado = false) {
 export function folhaArsenal(camada, pose) {
   const [id, ...opcoes] = camada.slice(1).split(":");
   const lado = opcoes.includes("esq") ? "esq" : "";
+  const arte = arteVeyr(id);
+  if (arte) {
+    const { imagem } = imagemVeyr(id, pose);
+    if (!imagem.naturalWidth) return null;
+    // O pacote já contém os quadros LPC completos das vestes.
+    if (!arte.arma) return imagem;
+  }
   const colecao = COLECAO_POR_PECA[id];
   const piloto = opcoes.includes("refino") ? pilotoDoDesenho(id) : null;
   const cache = piloto || ARMAS_LEGADAS[id] || ARCOS_LEGADOS[id] || VESTES_LEGADAS[id] || MEMBROS_LEGADOS[id] ? atlasRefino : atlas;
@@ -1087,7 +1102,7 @@ export function folhaArsenal(camada, pose) {
   const manual = Boolean(ARMAS_LEGADAS[id] || ARCOS_LEGADOS[id] || VESTES_LEGADAS[id] || MEMBROS_LEGADOS[id]);
   const resolução = piloto || manual ? RESOLUCAO_REFINO : 1;
   const arcoLongo = ["arma-arqueiro-4", "arma-arqueiro-5"].includes(id);
-  const t = manual ? roupa ? 76 : arcoLongo || pose !== "walk" && armaLonga ? 148 : 116 : piloto
+  const t = arte?.arma ? 144 : manual ? roupa ? 76 : arcoLongo || pose !== "walk" && armaLonga ? 148 : 116 : piloto
     ? roupa ? 72 : pose === "walk" ? 104 : 128
     : !roupa && colecao ? 176 : pose === "walk" || roupa ? MEDIDA_PECA : armaLonga ? 144 : 128;
   c.dataset.resolucao = resolução;
@@ -1198,7 +1213,7 @@ export function folhaArsenal(camada, pose) {
         else if (!piloto) x.scale(ESCALA_ARMA, ESCALA_ARMA);
         if (colecao?.pontos && (ARMAS_LEGADAS[id] || ARCOS_LEGADOS[id])) x.scale(...proporcaoForja(colecao));
         if (ARCOS_LEGADOS[id]) x.translate(id === "arma-arqueiro-5" ? -5 : -4, 0);
-        else if (!ataque && !escudoArte(id)) {
+        else if (!arte && !ataque && !escudoArte(id)) {
           // O pivô da rotação fica no cabo, abaixo da guarda ou no centro do arco.
           if (!colecao && eArco) x.translate(id === "arco" ? -8.5 : -4.5, 0);
           else if (!colecao) x.translate(0, -4);
@@ -1214,6 +1229,27 @@ export function folhaArsenal(camada, pose) {
 }
 
 export function pintarIconeArsenal(x, desenho) {
+  const arte = arteVeyr(desenho);
+  if (arte) {
+    const { imagem, pronta } = imagemVeyr(desenho);
+    const pintar = (fonte) => {
+      if (!fonte) return;
+      x.imageSmoothingEnabled = false;
+      if (arte.arma) {
+        const escala = 42 / fonte.height;
+        const largura = fonte.width * escala;
+        x.drawImage(fonte, (48-largura)/2, 3, largura, 42);
+        return;
+      }
+      const [a, b, largura, altura] = desenho.startsWith("elmo-") ? [9,3,46,34] : [6,25,52,34];
+      const escala = 44 / Math.max(largura, altura);
+      x.drawImage(fonte, a, 128+b, largura, altura, (48-largura*escala)/2,
+        (48-altura*escala)/2, largura*escala, altura*escala);
+    };
+    if (imagem.naturalWidth) pintar(imagem);
+    else void pronta.then(pintar);
+    return;
+  }
   x.save();
   const colecao = COLECAO_POR_PECA[desenho];
   if (colecao) {
