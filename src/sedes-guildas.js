@@ -1,3 +1,4 @@
+import { PLANTAS_GUILDA } from "./plantas-guildas.js";
 import DADOS from "./guildas-dados.json" with { type: "json" };
 
 export const ORDENS = DADOS.ordens;
@@ -9,6 +10,14 @@ const ATAVIOS = {
   veu: ["@peito-assassino-2","@adaga","#a57057"],
   concordia: ["@peito-clerigo-2","@fonte","#71513f"],
   propria: ["@peito-legiao","@espada","#af795d"],
+};
+const MESTRES = {
+  laminas: ["@peito-guerreiro-5","@capa-guerreiro-5","@montante","cab3|#873c2e"],
+  vigias: ["@peito-arqueiro-5","@capa-arqueiro-5","@farol","cab1|#b0875a"],
+  forja: ["@peito-guardiao-5","@capa-guardiao-5","@martelo","cab3|#62504a","@escudo"],
+  meridiano: ["@peito-mago-5","@capa-mago-5","@fratura","cab2|#bdb3dc"],
+  veu: ["@peito-assassino-5","@capa-assassino-5","@adaga","cab0|#29252e"],
+  concordia: ["@peito-clerigo-5","@capa-clerigo-5","@fonte","cab2|#c2b098"],
 };
 const POSICOES = {
   treino: [[372,535],[720,386],[520,575],[600,703]],
@@ -39,11 +48,12 @@ export function equipeSede(chave, guilda, anexo = null) {
   const sede = dadosSede(chave,guilda,anexo);
   if (!sede) return [];
   const [roupa, arma, tom] = ATAVIOS[chave];
-  const [recepção,estratégia,operações,saída] = POSICOES[sede.arte];
+  const planta = PLANTAS_GUILDA[sede.arte];
+  const [recepção,estratégia,operações,saída] = planta?.postos ?? POSICOES[sede.arte];
   const funções=[
-    [sede.vice,"Recepção e recrutamento","Recrutamento",recepção],
-    [sede.mestre,"Salão do mestre","Visão geral",estratégia],
-    [sede.oficial,"Central de operações","Operações",operações],
+    [sede.vice,planta?.setores[0] ?? "Recepção e recrutamento","Recrutamento",recepção],
+    [sede.mestre,planta?.setores[1] ?? "Salão do mestre","Visão geral",estratégia],
+    [sede.oficial,planta?.setores[2] ?? "Central de operações","Operações",operações],
     ["Porteiro da Associação","Voltar à Associação",null,saída],
   ];
   if (anexo) {
@@ -61,16 +71,23 @@ export function equipeSede(chave, guilda, anexo = null) {
     if (guilda.infraestrutura >= 3)
       funções.push(["Lira do Acordo","Sala de reuniões","Diplomacia",[x+90,y-6]]);
   }
-  return funções.map(([n,setor,aba,[x,y]],i)=>({
-    n,x,y,setor,aba,p:anexo && i===1 ? "sairAnexo" : i===3 ? "sairSede" : "guilda",
-    roupa:i===3 ? "peito1" : roupa, arma:i===3 ? "@lança" : arma,
-    cabelo:"cab"+(i%4)+"|"+["#6f5643","#d1a77b","#535567","#38323b"][i%4],
-    tom,ang:Math.PI/2,golpe:0,anda:0,
-    ...(i===2 ? { rota:[[x,y],[x-48,y-28],[x-62,y+15]], parada:2.4, indice:1 } : {}),
-    rank:i===1 ? Math.min(6,(sede.rank??4)+2) : 1,
-  }));
+  return funções.map(([n,setor,aba,[x,y]],i)=>{
+    const líder = i === 1 && MESTRES[chave];
+    return {
+      n,x,y,setor,aba,p:anexo && i===1 ? "sairAnexo" : i===3 ? "sairSede" : "guilda",
+      roupa:líder?.[0] ?? (i===3 ? "peito1" : roupa), capa:líder?.[1],
+      arma:líder?.[2] ?? (i===3 ? "@lança" : arma), escudo:líder?.[4],
+      cabelo:líder?.[3] ?? ("cab"+(i%4)+"|"+["#6f5643","#d1a77b","#535567","#38323b"][i%4]),
+      tom,ang:Math.PI/2,golpe:0,anda:0,esc:líder ? 1.16 : 1,
+      ...(i===2 ? { rota:planta?.ronda ?? [[x,y],[x-48,y-28],[x-62,y+15]], parada:2.4, indice:1 } : {}),
+      rank:i===1 ? Math.min(6,(sede.rank??4)+2) : 1,
+    };
+  });
 }
-export const posiçãoEntrada = (chave,guilda,anexo) => POSICOES[dadosSede(chave,guilda,anexo).arte][3];
+export const posiçãoEntrada = (chave,guilda,anexo) => {
+  const arte = dadosSede(chave,guilda,anexo).arte;
+  return (PLANTAS_GUILDA[arte]?.postos ?? POSICOES[arte])[3];
+};
 
 function traço(ctx, pontos, cor, largura = 2) {
   ctx.beginPath();
@@ -110,16 +127,7 @@ export function pintarBrasão(ctx,x,y,cor,tipo,t=1) {
   ctx.restore();
 }
 
-const MOBILIÁRIO = {
-  laminas: [[-122,71,"armas"],[110,107,"estandarte"]],
-  vigias: [[-154,99,"mapa"],[96,84,"mesa"]],
-  forja: [[-130,109,"bigorna"],[96,88,"escudos"]],
-  meridiano: [[-126,104,"lente"],[124,101,"lente"]],
-  veu: [[-120,99,"biombo"],[120,129,"arsenal"]],
-  concordia: [[-143,95,"mapa"],[135,118,"mesa"]],
-  propria: [[-126,108,"mesa"],[113,123,"arsenal"]],
-};
-
+const MOBILIÁRIO_PRÓPRIO = [[-126,108,"mesa"],[113,123,"arsenal"]];
 const MÓVEIS_ANEXO = {
   arsenal:[[-140,81,"armas"],[100,117,"escudos"]],
   estratégia:[[-135,93,"mapa"],[126,112,"mapa"]],
@@ -131,7 +139,7 @@ function posiçãoMóveis(chave,guilda,anexo) {
   const sede=dadosSede(chave,guilda,anexo);
   if (!sede) return [];
   const [x,y]=POSICOES[sede.arte][1];
-  return (MÓVEIS_ANEXO[anexo] ?? MOBILIÁRIO[chave]).slice(0, chave === "propria" && (guilda.infraestrutura ?? 1) < 2 ? 1 : 2)
+  return (MÓVEIS_ANEXO[anexo] ?? MOBILIÁRIO_PRÓPRIO).slice(0, chave === "propria" && (guilda.infraestrutura ?? 1) < 2 ? 1 : 2)
     .map(([dx,dy,tipo])=>[x+dx,y+dy,tipo]);
 }
 
@@ -211,6 +219,14 @@ function montar(ctx,x,y,tipo,cor) {
 function desenharDecoraçãoSede(ctx,chave,guilda,anexo) {
   const sede=dadosSede(chave,guilda,anexo);
   if (!sede) return;
+  const planta = PLANTAS_GUILDA[sede.arte];
+  if (planta) {
+    for (const [x,y] of planta.estandartes) {
+      polígono(ctx,[[x-16,y-35],[x+16,y-35],[x+14,y+12],[x,y+20],[x-14,y+12]],"#212032",sede.cor);
+      pintarBrasão(ctx,x,y-10,sede.cor,sede.emblema,.75);
+    }
+    return;
+  }
   const [x,y] = POSICOES[sede.arte][1];
   const nivel = chave === "propria" ? guilda.infraestrutura ?? 1 : (sede.rank ?? 0) + 1;
   const cor=sede.cor;
@@ -241,10 +257,16 @@ export function pintarDecoraçãoSede(ctx,chave,guilda,anexo) {
   const assinatura = [chave,anexo,guilda?.infraestrutura,guilda?.cor,guilda?.sede,guilda?.emblema,guilda?.nome].join("|");
   if (decoração?.assinatura !== assinatura) {
     const imagem = document.createElement("canvas");
-    imagem.width = 1200;
-    imagem.height = 800;
-    desenharDecoraçãoSede(imagem.getContext("2d"),chave,guilda,anexo);
-    decoração = { assinatura, imagem };
+    const planta = PLANTAS_GUILDA[dadosSede(chave,guilda,anexo)?.arte];
+    const pontos = planta?.estandartes;
+    const x = pontos ? Math.min(...pontos.map(ponto=>ponto[0]))-18 : 0;
+    const y = pontos ? Math.min(...pontos.map(ponto=>ponto[1]))-37 : 0;
+    imagem.width = pontos ? Math.max(...pontos.map(ponto=>ponto[0]))+18-x : 1200;
+    imagem.height = pontos ? Math.max(...pontos.map(ponto=>ponto[1]))+22-y : 800;
+    const desenho = imagem.getContext("2d");
+    desenho.translate(-x,-y);
+    desenharDecoraçãoSede(desenho,chave,guilda,anexo);
+    decoração = { assinatura, imagem, x, y };
   }
-  ctx.drawImage(decoração.imagem,0,0);
+  ctx.drawImage(decoração.imagem,decoração.x,decoração.y);
 }

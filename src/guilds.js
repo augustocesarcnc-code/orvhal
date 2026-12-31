@@ -1,5 +1,5 @@
 import { contaAtiva } from "./campaign-account.js";
-import { ORDENS, ESPECIALIDADES_GUILDA, apresentarOrdem, critériosIngresso, recebeuProposta, painelEra } from "./guildas-era.js";
+import { ORDENS, ESPECIALIDADES_GUILDA, apresentarOrdem, critériosIngresso, recebeuProposta, painelEra, solicitarIngresso, fichaSede } from "./guildas-era.js";
 import { aliados, EQUIPE_NPC } from "./party.js";
 import { nomeGuilda, temLicenca } from "./association.js";
 import { meuRank } from "./progression.js";
@@ -14,6 +14,7 @@ const nivelG = () => 1 + Math.floor((s.doado?.[s.guilda] || 0) / 300),
   bonusG = (k) => (s.guilda === k ? Math.min(0.4, 0.05 + nivelG() * 0.05) : 0);
 
 function abaGuilda(d) {
+  if (fichaSede(d)) return;
   el(
     "p",
     s.guilda
@@ -73,6 +74,10 @@ function abaGuilda(d) {
       () => {
         if (s.guildaFundada || requisitos.length)
           return;
+        if (contaAtiva()) {
+          void solicitarIngresso(k);
+          return;
+        }
         s.guilda = k;
         feito();
       },

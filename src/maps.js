@@ -17,7 +17,8 @@ export function enquadrar(largura, altura) {
 }
 
 const cam = () => {
-  const zoomArea = runtime.viagem ? 1.04 : ["cidade", "associacao", "presidencia", "kaelthor", "aetheris", "valdrak"].includes(runtime.local)
+  const sedeOficial = runtime.local === "sede" && runtime.arteCampo?.startsWith("sede-");
+  const zoomArea = sedeOficial ? 0.68 : runtime.viagem ? 1.04 : ["cidade", "associacao", "presidencia", "kaelthor", "aetheris", "valdrak"].includes(runtime.local)
     ? 0.74
     : runtime.criptaNova || runtime.local === "expedicao"
       ? 0.83

@@ -2800,3 +2800,104 @@ test("Astério abre duas fases, prepara um enxame e pode deixar uma essência pe
     achou: true, subiu: true, chamou: true, grau: 3, comandante: true,
   });
 });
+
+test("as seis sedes têm arte própria e caminho jogável até todos os postos", async (t) => {
+  const page = await abrir(t, {
+    viewport: { width: 1440, height: 960 },
+    save: { nome: "Iara", versao: 2, classe: "guardiao", criado: 1, lv: 35, rankOficial: 4,
+      cristaisMana: 50, tot: { f: 26 }, tutorial: 5,
+      bag: [
+        { id: "guarda", slot: "peito", modelo: "peito-guardiao-2", t: 2, up: 0 },
+        { id: "ferro", slot: "arma", tipo: "espada", t: 0, up: 0 },
+        { id: "pernas", slot: "pernas", t: 0, up: 0 },
+      ], eq: { peito: "guarda", arma: "ferro", pernas: "pernas" } },
+  });
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    Object.assign(runtime.h, { x:350, y:299 });
+  });
+  await botao(page,"E · Entrar na Associação").click();
+  await page.waitForFunction(async ()=>(await import("/src/runtime.js")).runtime.local==="associacao");
+  await page.evaluate(async () => {
+    const { runtime } = await import("/src/runtime.js");
+    Object.assign(runtime.h, { x:820, y:248 });
+  });
+  await botao(page,"E · Departamento de guildas").click();
+  const sedes = [
+    ["laminas","Pátio do Juramento"],["vigias","Arquivo das Trilhas"],["forja","Bastião dos Rebites"],
+    ["meridiano","Observatório do Meridiano"],["veu","Claustro das Rotas Cegas"],["concordia","Câmara das Sete Mesas"],
+  ];
+  for (const [id,nome] of sedes) {
+    await botao(page,"Visitar "+nome).click();
+    await page.waitForFunction(async chave => {
+      const { runtime } = await import("/src/runtime.js");
+      return runtime.local === "sede" && runtime.arteCampo === "sede-"+chave;
+    },id);
+    const inspeção = await page.evaluate(async () => {
+      const { runtime } = await import("/src/runtime.js");
+      const { arteAmbienteAtual, pisoLivre } = await import("/src/ambientes.js");
+      const { npcsDaArea } = await import("/src/npcs.js");
+      const orig = [Math.round(runtime.h.x / 10)*10, Math.round(runtime.h.y / 10)*10];
+      const vistos = new Set([orig.join(",")]);
+      const pontos = [orig];
+      for (let i=0;i<pontos.length;i++) {
+        const [x,y] = pontos[i];
+        for (const [dx,dy] of [[10,0],[-10,0],[0,10],[0,-10]]) {
+          const novo = [x+dx,y+dy];
+          const chave = novo.join(",");
+          if (!vistos.has(chave) && pisoLivre(...novo)) {
+            vistos.add(chave);
+            pontos.push(novo);
+          }
+        }
+      }
+      const inacessíveis = npcsDaArea().filter(n=>!pisoLivre(n.x,n.y) ||
+        !pontos.some(([x,y])=>Math.hypot(x-n.x,y-n.y)<34)).map(n=>n.n);
+      const semRota = npcsDaArea().filter(n=>n.rota?.some(p=>!pisoLivre(...p))).map(n=>n.n);
+      Object.assign(runtime.h,{x:600,y:479});
+      return { art:arteAmbienteAtual()?.src?.split("/").at(-1), inacessíveis, semRota };
+    });
+    assert.deepEqual(inspeção, {art:"sede-"+id+".webp", inacessíveis:[], semRota:[]});
+    await page.screenshot({path:`artifacts/ascensao51-${id}.png`,animations:"disabled"});
+    await page.evaluate(async () => {
+      const { runtime }=await import("/src/runtime.js");
+      const { posiçãoEntrada }=await import("/src/sedes-guildas.js");
+      const [x,y]=posiçãoEntrada(runtime.sedeGuilda);
+      Object.assign(runtime.h,{x,y:y-14});
+    });
+    await botao(page,"E · Voltar à Associação").click();
+    await page.waitForFunction(async ()=>(await import("/src/runtime.js")).runtime.local==="associacao");
+    await botao(page,"E · Departamento de guildas").click();
+  }
+});
+
+test("Auren certifica uma vitória de conta e retoma a rodada ao recarregar", async (t) => {
+  const page = await browser.newPage();
+  t.after(()=>page.close());
+  const resposta = await page.request.post(url+"/api/register",
+    {data:{email:"registro51@example.test",password:"Incursao-Limiar-5483"}});
+  assert.equal(resposta.status(),201);
+  await page.goto(url);
+  await entrar(page);
+  await page.getByLabel("Nome").fill("Liora");
+  await page.getByLabel("Classe inicial").selectOption("guerreiro");
+  await botao(page,"Começar aventura").click();
+  await page.locator("#painel").waitFor({state:"hidden"});
+  await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
+  await botao(page,"Registrar caçador com Auren").click();
+  await botao(page,"Incursão certificada E").click();
+  await botao(page,"Usar técnica · 8 mana").click();
+  const painel = page.locator(".registro-certificado");
+  await painel.getByText(/mana 20\/28/).waitFor();
+  await page.reload();
+  await entrar(page);
+  await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
+  await painel.getByText(/mana 20\/28/).waitFor();
+  await botao(page,"Usar técnica · 8 mana").click();
+  await painel.getByText(/mana 12\/28/).waitFor();
+  await botao(page,"Usar técnica · 8 mana").click();
+  await painel.getByText(/Sentinela de Sal · vitória/).waitFor();
+  const estado = await (await page.request.get(url+"/api/campaign")).json();
+  assert.equal(estado.characters[0].registroOficial.cristais,42);
+  assert.deepEqual(estado.characters[0].registroOficial.vitorias,[1,0,0,0,0,0,0]);
+});

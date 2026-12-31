@@ -32,7 +32,7 @@ async function atravessar() {
 export function interagirNpc(npc) {
   if (npc.p === "sairAnexo") { void visitarSede("propria"); return; }
   if (npc.p === "sairSede") { void visitarSede(null); return; }
-  if (npc.p === "guilda" && npc.aba) { navegarGuilda(npc.aba); return; }
+  if (npc.p === "guilda" && npc.aba) { navegarGuilda(npc.aba, npc); return; }
   if (npc.p === "entradaPresidencia" || npc.p === "retornoPresidencia") {
     void viajarRefugio(npc.p === "entradaPresidencia" ? "presidencia" : "associacao");
     return;

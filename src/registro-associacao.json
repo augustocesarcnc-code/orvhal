@@ -1,0 +1,11 @@
+{
+  "guardioes": ["Sentinela de Sal", "Vigia do Basalto", "Varkel Rubro", "Guardião das Agulhas", "Castelã do Meridiano", "Regente da Fronteira", "Soberano da Fratura"],
+  "afinidades": {
+    "Ofensiva": ["guerreiro", "arqueiro"],
+    "Defesa": ["guardiao", "clerigo"],
+    "Exploração": ["arqueiro", "assassino"],
+    "Magia": ["mago", "clerigo"],
+    "Assassinato": ["assassino", "arqueiro"],
+    "Estratégia": ["mago", "guardiao", "clerigo"]
+  }
+}

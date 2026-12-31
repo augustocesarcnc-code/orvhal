@@ -1,3 +1,4 @@
+import { folhaArsenal } from "./arsenal-art.js";
 import { tinta } from "./assets.js";
 import { acompanharEquipeGuilda, aliados } from "./party.js";
 import DADOS from "./guildas-dados.json" with { type: "json" };
@@ -9,28 +10,29 @@ import { ativarAmbiente } from "./ambientes.js";
 import { el, bt } from "./dom.js";
 import { abrir, menu } from "./interface.js";
 import { avisar, notificar } from "./sistema.js";
-import { ANEXOS,dadosSede, posiçãoEntrada, pintarBrasão } from "./sedes-guildas.js";
+import { ANEXOS,dadosSede,equipeSede, posiçãoEntrada, pintarBrasão } from "./sedes-guildas.js";
 import { CLASSES } from "./catalogs.js";
-import { eventoAtual } from "./incursoes.js";
+import { painelRegistro, registroAtual, afinidadeOrdem } from "./registro-associacao.js";
 import { reputacao } from "./association.js";
 import { leituraDePoder, meuRank } from "./progression.js";
 import { RK } from "./dungeons.js";
 
 export const ORDENS = DADOS.ordens;
 export const ESPECIALIDADES_GUILDA = Object.values(ORDENS).map(o => o.especialidade);
-const INTERVALO = 480;
-let quadro, expiração=0, consultando = false;
+let quadro, expiração=0, consultando = false, diferençaRelógio = 0;
 function solicitarQuadro() {
   if (consultando || expiração > performance.now()) return;
   consultando = true;
   fetch("/api/guild-board",{cache:"no-store"}).then(r => r.ok ? r.json() : null).then(dados => {
     if (!dados) return;
     quadro = dados;
+    diferençaRelógio = dados.now - Date.now()/1000;
     expiração = performance.now() + (dados.expires-dados.now)*1000;
     if (runtime.aba === "guilda" && !gravando) menu();
   }).catch(() => {}).finally(() => { consultando = false; });
 }
-export function navegarGuilda(alvo) {
+export function navegarGuilda(alvo, npc) {
+  runtime.contextoSede = runtime.local === "sede" && ORDENS[runtime.sedeGuilda] ? npc : null;
   if (ABAS.includes(alvo)) aba = alvo;
   abrir("guilda");
 }
@@ -38,26 +40,29 @@ const ABAS = ["Visão geral","Integrantes","Equipes","Operações","Recrutamento
 let aba = "Visão geral", gravando = false, mensagem = "";
 
 export function recebeuProposta(ordem) {
+  if (contaAtiva()) {
+    const ficha = registroAtual();
+    return Boolean(!s.guilda && !s.guildaFundada && ficha?.despertar && ficha.rank >= ordem.rank);
+  }
   const avaliação = s.avaliacoes?.[0];
   return Boolean(!s.guilda && !s.guildaFundada && meuRank() >= ordem.rank &&
     (s.segundoDespertar || (avaliação?.rank >= ordem.rank && s.operacoesConcluidas >= 2)));
 }
 
 export function critériosIngresso(ordem) {
-  const preferências = {
-    Ofensiva: ["guerreiro","arqueiro"], Defesa: ["guardiao","clerigo"], Exploração: ["arqueiro","assassino"],
-    Magia: ["mago","clerigo"], Assassinato: ["assassino","arqueiro"], Estratégia: ["mago","guardiao","clerigo"],
-  };
-  const exige = ordem.prestigio + (ordem.rank >= 2 && !preferências[ordem.especialidade].includes(s.classe) ? 4 : 0);
-  const convite = recebeuProposta(ordem);
-  const minimo = [
-    [meuRank(),ordem.rank,"rank oficial"],
-    [s.lv,ordem.nivel,"nível"],
-    [leituraDePoder(),ordem.poder,"poder"],
-    [reputacao(),convite ? Math.floor(exige*.78) : exige,"reputação"],
-    [s.tot.f,ordem.fendas,"Fendas concluídas"],
+  const registro = registroAtual();
+  if (contaAtiva() && !registro?.classe) return ["registro em Auren"];
+  const exige = ordem.prestigio + (ordem.rank >= 2 && !afinidadeOrdem[ordem.especialidade].includes(registro?.classe ?? s.classe) ? 4 : 0);
+  const desconto = registro ? Boolean(registro.despertar) : recebeuProposta(ordem);
+  const vitórias = registro?.vitorias.reduce((total,n)=>total+n,0);
+  const mínimo = [
+    [registro?.rank ?? meuRank(),ordem.rank,"rank oficial"],
+    [registro?.nivel ?? s.lv,ordem.nivel,"nível"],
+    [registro ? 60+12*registro.nivel+8*registro.rank : leituraDePoder(),ordem.poder,"poder"],
+    [registro ? vitórias*4 : reputacao(),desconto ? Math.floor(exige*.78) : exige,"reputação"],
+    [vitórias ?? s.tot.f,ordem.fendas,"Fendas concluídas"],
   ];
-  return minimo.filter(([atual,exigido]) => atual < exigido).map(([,valor,rotulo]) => rotulo === "rank oficial" ? `rank ${RK[valor]}` : `${rotulo} ${valor}`);
+  return mínimo.filter(([atual,exigido]) => atual < exigido).map(([,valor,rotulo]) => rotulo === "rank oficial" ? `rank ${RK[valor]}` : `${rotulo} ${valor}`);
 }
 
 export async function visitarSede(chave, anexo = null) {
@@ -72,7 +77,7 @@ export async function visitarSede(chave, anexo = null) {
     const [x,y] = sede ? posiçãoEntrada(chave,s.guildaFundada,anexo) : runtime.antesSede ?? [801,262];
     Object.assign(runtime.h,{ x, y: sede ? y-24 : y, anda:0 });
     Object.assign(runtime,{ local:sede ? "sede" : "associacao", arteCampo:arte,
-      sedeGuilda:chave, salaSede:anexo, aba:"", alvo:null, teclas:{} });
+      sedeGuilda:chave, salaSede:anexo, contextoSede:null, aba:"", alvo:null, teclas:{} });
     if (sede) avisar("mundo", sede.bastião, "REGISTRO DE GUILDAS");
     menu();
   } catch {
@@ -89,11 +94,70 @@ function selo(pai, cor, emblema) {
   pintarBrasão(c.getContext("2d"),25,23,cor,emblema,1.12);
 }
 
+const retratosMestres = new Map();
+function retratoMestre(pai, chave) {
+  if (!retratosMestres.has(chave)) {
+    const mestre = equipeSede(chave)[1];
+    const foto = document.createElement("canvas");
+    foto.width = 80;
+    foto.height = 80;
+    const g = foto.getContext("2d");
+    g.imageSmoothingEnabled = false;
+    const camadas = ["corpo|"+mestre.tom,mestre.capa,mestre.roupa,"cabeca|"+mestre.tom,mestre.cabelo];
+    for (const camada of camadas.filter(Boolean)) {
+      const equipamento = camada.startsWith("@");
+      const folha = equipamento ? folhaArsenal(camada,"walk") : tinta(camada+"_walk");
+      if (!folha?.height) continue;
+      const tamanho = folha.height / 4;
+      const resolução = equipamento ? Number(folha.dataset.resolucao || 1) : 1;
+      const tela = tamanho / resolução;
+      g.drawImage(folha,0,tamanho*2,tamanho,tamanho,40-tela,60-tela,tela*2,tela*2);
+    }
+    foto.className = "retrato-mestre";
+    foto.setAttribute("aria-hidden","true");
+    retratosMestres.set(chave, foto);
+  }
+  const imagem = retratosMestres.get(chave);
+  const render = el("canvas","",pai);
+  render.width = imagem.width;
+  render.height = imagem.height;
+  render.className = imagem.className;
+  render.setAttribute("aria-hidden","true");
+  render.getContext("2d").drawImage(imagem,0,0);
+}
+
+export function fichaSede(pai) {
+  const chave = runtime.sedeGuilda;
+  const ordem = ORDENS[chave];
+  const posto = runtime.local === "sede" && runtime.contextoSede;
+  if (!ordem || !posto) return false;
+  const ficha = el("section","",pai);
+  ficha.className = "atlas-info painel-era";
+  el("h3",posto.setor,ficha);
+  retratoMestre(ficha,chave);
+  el("p",`${posto.n} · ${ordem.nome}`,ficha);
+  if (posto.aba === "Operações") {
+    solicitarQuadro();
+    const operações = quadro?.reports.filter(relatório=>relatório.rival === chave) ?? [];
+    for (const relatório of operações.slice(0,5))
+      el("p",`${relatório.local} · ${relatório.tipo} · ${relatório.resultado}`,ficha);
+    if (!operações.length) el("p","Sem operações recentes neste arquivo.",ficha);
+  } else {
+    el("p",ordem.historia,ficha);
+    const requisitos = critériosIngresso(ordem);
+    if (posto.aba === "Recrutamento" && requisitos.length)
+      el("p",`Exigências de ingresso · ${requisitos.join(", ")}`,ficha);
+  }
+  bt("Abrir registro geral das guildas",()=>{ runtime.contextoSede=null; menu(); },ficha);
+  return true;
+}
+
 export function apresentarOrdem(pai, chave) {
   const ordem = ORDENS[chave];
   const linha = el("div","",pai);
   linha.className = "ordem-era";
   selo(linha,ordem.cor,ordem.emblema);
+  retratoMestre(linha,chave);
   const ficha = el("div","",linha);
   el("h3",ordem.nome,ficha);
   el("p",ordem.historia,ficha);
@@ -133,6 +197,10 @@ async function operar(comando, dados = {}) {
   }
 }
 
+export function solicitarIngresso(chave) {
+  return operar("join", { order:chave });
+}
+
 function ação(rotulo, comando, dados, pai, bloqueio = false) {
   return bt(rotulo,() => void operar(comando,typeof dados === "function" ? dados() : dados),pai,bloqueio || gravando || runtime.ativo);
 }
@@ -146,7 +214,7 @@ function seletor(pai, legenda, pares, selecionado) {
 
 function fundação(pai) {
   el("h3","Fundação de guilda",pai);
-  el("p","Registro presencial para rank oficial S ou SS. Taxa de 300 Cristais de Mana e conferência dos feitos da Associação.",pai);
+  el("p","A fundação exige rank S ou SS certificado e 300 Cristais do registro de incursões.",pai);
   const nome=el("input","",el("label","Nome da guilda ",pai));
   nome.maxLength=32;
   const especialidade = seletor(pai,"Especialidade",ESPECIALIDADES_GUILDA.map(n=>[n,n]));
@@ -154,7 +222,7 @@ function fundação(pai) {
   const cor = seletor(pai,"Paleta",Object.keys(DADOS.cores).map(n=>[n,n]));
   const sede = seletor(pai,"Sede inicial",[["treino","Pátio de exercícios"],["associacao","Salão de arquivo"],["presidencia","Câmara nobre"]]);
   ação("Fundar guilda","found",()=>({name:nome.value,specialty:especialidade.value,emblem:brasão.value,sede:sede.value,color:cor.value}),
-    pai,runtime.local !== "associacao" || meuRank()<5 || s.cristaisMana<300).className="primario";
+    pai,runtime.local !== "associacao" || (registroAtual()?.rank ?? 0)<5 || (registroAtual()?.cristais ?? 0)<300).className="primario";
 }
 
 function retrato(pai,perfil) {
@@ -226,7 +294,7 @@ function equipes(pai,g) {
 function cronômetro(elemento,liberar,fim) {
   const atualização=()=>{
     if(!elemento.isConnected) return;
-    const espera=Math.max(0,fim-Math.floor(Date.now()/1000));
+    const espera=Math.max(0,fim-Math.floor(Date.now()/1000+diferençaRelógio));
     elemento.textContent=espera ? `Retorno estimado em ${espera} s` : "Equipe de volta à sede";
     liberar.disabled = espera>0 || gravando || runtime.ativo;
     if(espera) setTimeout(atualização,1000);
@@ -266,7 +334,7 @@ function operações(pai,g) {
   };
   setTimeout(atualizarValidade, 0);
   const noCampo = g.equipe.some(nome => aliados.some(npc => npc.n === nome));
-  const evento=eventoAtual();
+  const evento=quadro.crisis;
   for (const contrato of quadro.offers) {
     const item=el("article","",pai);
     item.className="atlas-info";
@@ -277,15 +345,13 @@ function operações(pai,g) {
       "dispatch",{cycle:ciclo,option:contrato.option},item,!g.equipe.length || noCampo ||
       g.concluidos.includes(contrato.id) || g.ativos.some(op=>op.id===contrato.id)).className="primario";
   }
-  if(evento?.fase === "ruptura" || evento?.fase === "instavel") {
-    el("p",`Ordem de Odran Veyl · Central de Incursões em alerta. Rank estimado ${RK[evento.indice]}.`,pai);
-    if (evento.fase === "ruptura") {
-      const vínculo = 1_000_000_000 + evento.id;
-      ação("Delegar defesa convocada por Odran","dispatch",{cycle:ciclo,emergency:true},pai,
-        !g.equipe.length || noCampo || (g.ultimaRuptura ?? 0)>=evento.id || g.concluidos.includes(vínculo) || g.ativos.some(op=>op.id===vínculo));
-    }
+  if (evento) {
+    el("p", `Ordem de Odran Veyl · ${evento.nome} · rank certificado ${RK[evento.rank]}`, pai);
+    ação("Delegar defesa convocada por Odran","dispatch",{cycle:ciclo,emergency:true},pai,
+      !g.equipe.length || noCampo || (registroAtual()?.rank ?? 0)<evento.rank ||
+      (g.ultimaRupturaCertificada ?? -1)>=evento.id);
   }
-  if (g.resgate && g.resgate.até > Date.now()/1000) {
+  if (g.resgate && g.resgate.até > Date.now()/1000 + diferençaRelógio) {
     el("p",`Equipe desaparecida · ${g.resgate.grupo.join(" · ")}`,pai);
     ação("Enviar equipe de resgate","dispatch",{cycle:ciclo,rescue:true},pai,
       !g.equipe.length || noCampo || g.equipe.some(nome=>g.resgate.grupo.includes(nome)) || g.ativos.some(op=>op.id===g.resgate.id));
@@ -303,7 +369,11 @@ export function painelEra(pai) {
   if(!contaAtiva()) return;
   const g=s.guildaFundada;
   if(!g) {
-    if(runtime.local === "associacao") fundação(pai);
+    if(runtime.local === "associacao") {
+      if (mensagem) el("p", mensagem, pai).setAttribute("role", "status");
+      painelRegistro(pai, true);
+      fundação(pai);
+    }
     return;
   }
   const bloco=el("section","",pai);
@@ -341,7 +411,8 @@ export function painelEra(pai) {
   if(aba==="Operações") operações(bloco,era);
   if(aba==="Tesouraria") {
     el("p",`Tesouro coletivo ${era.tesouro} Cristais · Depósito coletivo ${era.minerais ?? 0} minerais`,bloco);
-    ação("Depositar 100 Cristais","deposit",{},bloco,s.cristaisMana<100);
+    painelRegistro(bloco, true);
+    ação("Depositar 100 Cristais","deposit",{},bloco,(registroAtual()?.cristais ?? 0)<100);
     const preço = Object.values(era.membros).includes("Oficial de recursos") ? 50 : 45;
     ação(`Vender três minerais coletivos · ${preço} Cristais`,"trade",{},bloco,(era.minerais??0)<3);
   }

@@ -132,3 +132,24 @@ Os testes cobrem encaixe e recorte do atlas em caminhada e ataque, retirada e de
 | Sistemas anteriores | A regressão exercita campanhas, HUD, encaixes LPC, forja até +15, saque em +0, expedições, invocações e as rotas da Associação. O banco de produção fica fora da validação. |
 
 O resgate de desaparecidos e os convites das seis ordens têm desdobramentos jogáveis. Um teste em navegador verificou o Cárcere, o bloqueio da saída até eliminar a escolta e o prêmio único. O combate sincronizado entre contas e a autoridade de servidor sobre os feitos pessoais requerem implementação adicional.
+
+## Etapa 5.1 — Consolidação das Guildas
+
+| Área | Implementação |
+| --- | --- |
+| Sedes oficiais | Seis cenários 2.5D originais, com malhas feitas sobre a própria arte. O Juramento tem pátio militar, o Arquivo tem galerias de expedição, os Rebites têm bastiões laterais, o Meridiano tem rotunda e cristal contornável, o Véu tem passagens assimétricas e as Sete Mesas têm galerias de comando em meia-lua. Cada sede abre a própria ficha de recepção, chefia ou operações. Uniformes, armas, capas e retratos dos mestres usam o arsenal LPC. |
+| Registro certificado | Na Associação, Auren inscreve o personagem em incursões certificadas por turnos. O servidor mantém a ficha com classe, vida e mana da incursão, nível, XP, rank, Segundo Despertar, selos de guardiões, histórico, conquistas e Cristais certificados. O navegador escolhe a ação da rodada. A mesma transação encerra a incursão e concede a recompensa. |
+| Ingresso e fundação | A inscrição em ordens NPC considera rank certificado, nível, poder, classe, reputação e vitórias. A fundação exige rank certificado S ou SS, vitórias de rank A e 300 Cristais certificados. A tesouraria recebe contribuições dessa carteira. Os cargos, a central de disputas, a formação de equipes de cinco, o resgate e as ampliações da sede própria continuam inscritos na campanha. |
+| Rupturas | O quadro da Associação registra os momentos de convocação de Odran pelo relógio do servidor. A guilda pode despachar uma equipe elegível uma vez por convocação. Resultados continuam disponíveis depois de recarregar. |
+| Migração | A campanha mantém os personagens, inventários, saldos de aventura e guildas canônicas anteriores em seus slots originais. Cada pessoa abre a própria ficha com Auren. Feitos, ranks e dinheiro de saves antigos ficam na aventura e não são promovidos ao registro certificado. O registro é gravado fora do objeto do personagem editável pelo cliente. Um campo de mesmo nome presente em saves anteriores ou enviado por uma gravação genérica é ignorado. |
+
+### Validação e pendências
+
+- A suíte cobre o bloqueio de fundação por rank e saldo importados, verificação de ações por rodada, isolamento de contas, preservação de campanhas anteriores, duas contribuições ou dois pagamentos concorrentes e arquivamento único das operações. No navegador, foram exercitados o caminho entre a entrada e os postos das seis sedes e a retomada de uma incursão certificada pela conta após recarregar.
+- O cache de cenário mantém a cidade e a arte carregada da área atual. Os personagens e a ronda são criados apenas para a sede visitada. A decoração de brasões é composta uma vez por área, em vez de recalcular os motivos a cada quadro.
+- A aventura de tempo real, seus drops, o baú legado, os contratos locais e o progresso antigo ainda dependem do cliente. A autoridade entregue cobre o registro e as transações de guilda. Unificar esses dois caminhos exige executar o combate, a movimentação e a geração de saques de aventura no servidor. A visita física e a posição do personagem ainda são validadas pelo jogo no navegador.
+- A autenticação, a seleção de personagens e a recuperação foram testadas com SMTP simulado. A produção exige conferir a entrega real com o SMTP do VPS. Consulte o [guia de publicação e recuperação](VPS-ERA-DAS-GUILDAS.md).
+
+A regressão desta etapa passou em 53 testes de Chromium, além das suítes de salvamento, campanha, autenticação e das sete verificações de transações de guilda. O fluxo autenticado confirmou que um save antigo com rank SS de aventura não habilita a fundação. Dez vitórias certificadas deram acesso a rank S, fundação e depósito pela interface, com o saldo de aventura intacto.
+
+Em Chromium a 1920 × 1080, foram medidos 55 intervalos entre quadros por sede, durante a caminhada do personagem e a ronda do NPC. A mediana foi 16,7 ms nas seis sedes. O percentil 95 variou de 16,8 a 50 ms, com máximo observado de 83,3 ms. As transições das seis visitas levaram de 17 a 53 ms nesse ambiente, com reaproveitamento do cache HTTP quando presente.

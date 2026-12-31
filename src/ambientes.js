@@ -1,3 +1,4 @@
+import { PLANTAS_GUILDA } from "./plantas-guildas.js";
 import { pisoEntreMóveis } from "./sedes-guildas.js";
 import { s } from "./save.js";
 import { REFUGIOS, ILHAS, CAVERNAS } from "./primordiais-mapas.js";
@@ -171,7 +172,7 @@ export async function ativarAmbiente(chave) {
 
 function malha() {
   if (runtime.local === "cidade") return malhas.cidade;
-  return malhas[runtime.arteCampo] ?? REFUGIOS[runtime.arteCampo] ?? ILHAS[runtime.arteCampo] ?? CAVERNAS[runtime.arteCampo] ?? campoPorArte(runtime.arteCampo);
+  return PLANTAS_GUILDA[runtime.arteCampo] ?? malhas[runtime.arteCampo] ?? REFUGIOS[runtime.arteCampo] ?? ILHAS[runtime.arteCampo] ?? CAVERNAS[runtime.arteCampo] ?? campoPorArte(runtime.arteCampo);
 }
 
 function dentro([x1, y1, x2, y2], x, y) {
@@ -179,7 +180,7 @@ function dentro([x1, y1, x2, y2], x, y) {
 }
 
 export function pisoLivre(x, y) {
-  if (runtime.local === "sede" && !pisoEntreMóveis(runtime.sedeGuilda,s.guildaFundada,x,y,runtime.salaSede)) return false;
+  if (runtime.local === "sede" && runtime.sedeGuilda === "propria" && !pisoEntreMóveis(runtime.sedeGuilda,s.guildaFundada,x,y,runtime.salaSede)) return false;
   const mapa = malha();
   return mapa
     ? mapa.salas.some((a) => dentro(a, x, y)) &&

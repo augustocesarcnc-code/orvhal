@@ -3,8 +3,10 @@ import json
 import re
 if __package__:
     from .guilds import mutate_guild
+    from .registry import FIELD, mutate_registry
 else:
     from guilds import mutate_guild
+    from registry import FIELD, mutate_registry
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (
@@ -34,7 +36,12 @@ def load(conn, account):
 
 def public_state(revision, state):
     characters = []
-    for character in state["characters"]:
+    registers = state.get("registers", [None, None, None])
+    for slot, character in enumerate(state["characters"]):
+        if character is not None:
+            character = {key: value for key, value in character.items() if key != FIELD}
+            if registers[slot] is not None:
+                character[FIELD] = registers[slot]
         guild = character and character.get("guildaFundada")
         if guild and guild.get("era") == 5:
             # The operation outcome becomes public to the owner on settlement.
@@ -133,18 +140,19 @@ def mutate(conn, account, data):
         return 409, {"error": "Outro dispositivo atualizou a campanha. Abra novamente a seleção antes de transferir."}
     characters = state["characters"]
     kind = data.get("action")
+    registers = state.setdefault("registers", [None, None, None])
     try:
         if kind == "save":
             value = data["character"]
             validate_character(value)
             if value is not None:
                 antigo = characters[slot] or {}
+                value.pop(FIELD, None)
                 if "guildaFundada" in antigo:
                     value["guildaFundada"] = antigo["guildaFundada"]
                 else:
                     value.pop("guildaFundada", None)
-                if value.get("guildaFundada"):
-                    value["guilda"] = None
+                value["guilda"] = None if value.get("guildaFundada") else antigo.get("guilda")
                 sistema = value.get("sistema")
                 anterior = antigo.get("sistema")
                 marcas = anterior.get("marcas") if isinstance(anterior, dict) else None
@@ -156,9 +164,20 @@ def mutate(conn, account, data):
                     sistema["marcas"]["testemunha"] = True
                 elif isinstance(sistema, dict) and isinstance(sistema.get("marcas"), dict):
                     sistema["marcas"].pop("testemunha", None)
+            else:
+                registers[slot] = None
             characters[slot] = value
-        elif kind == "guild":
-            mutate_guild(characters[slot], data)
+        elif kind in ("registry", "guild"):
+            character = characters[slot]
+            if character is not None:
+                # Legacy saves predate the reserved field. Only the campaign
+                # ledger, outside the client-writable character, is trusted.
+                character.pop(FIELD, None)
+                if registers[slot] is not None:
+                    character[FIELD] = registers[slot]
+            apply = mutate_registry if kind == "registry" else mutate_guild
+            apply(character, data)
+            registers[slot] = character.pop(FIELD, None)
         elif kind == "transfer":
             transfer(state, characters[slot], data)
         else:

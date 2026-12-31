@@ -1,3 +1,5 @@
+import { contaAtiva } from "./campaign-account.js";
+import { painelRegistro } from "./registro-associacao.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
 import { ENTIDADES } from "./entidades-catalogo.js";
 import { grauTalento, tecnicaSecreta } from "./skills.js";
@@ -763,12 +765,22 @@ function atualizarRecursosStatus() {
 }
 
 function abaDespertar(d) {
+  const autenticado = contaAtiva();
+  if (autenticado) {
+    painelRegistro(d, runtime.aba !== "avaliacao");
+    const aventura = el("details", "", d);
+    aventura.className = "atlas-info";
+    aventura.open = Boolean(runtime.medindoEnergia || runtime.exibirAvaliacaoAventura);
+    aventura.addEventListener("toggle", () => { runtime.exibirAvaliacaoAventura = aventura.open; });
+    el("summary", "Medição da aventura", aventura);
+    d = aventura;
+  }
   const r = meuRank();
   const leituras = el("dl", "", d);
   leituras.className = "status-valores";
   for (const [rotulo, valor] of [
     ["Nível", s.lv], ["Reserva de mana", energiaMax()],
-    ["Poder de combate", leituraDePoder()], ["Rank oficial", RK[r]],
+    ["Poder de combate", leituraDePoder()], [autenticado ? "Rank de aventura" : "Rank oficial", RK[r]],
   ]) {
     const cartao = el("div", "", leituras);
     el("dt", rotulo, cartao);
@@ -800,7 +812,7 @@ function abaDespertar(d) {
     instrumento.setAttribute("aria-hidden", "true");
     el("i", "", instrumento);
     bt(
-      "Medir energia",
+      autenticado ? "Medir energia de aventura" : "Medir energia",
       () => {
         if (runtime.medindoEnergia) return;
         medirEnergia();
@@ -821,7 +833,7 @@ function abaDespertar(d) {
   } else {
     el(
       "p",
-      "A avaliação oficial é realizada por Auren, junto ao cristal na Associação.",
+      "Auren realiza a avaliação junto ao cristal na Associação.",
       proximo,
     );
   }

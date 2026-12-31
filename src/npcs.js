@@ -232,6 +232,7 @@ export function trajeNpc(nome) {
     n.tom ? "corpo|" + n.tom : "corpo",
     "calca",
     "botas0",
+    n.capa,
     n.roupa,
     n.tom ? "cabeca|" + n.tom : "cabeca",
     n.cabelo,

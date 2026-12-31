@@ -8,6 +8,11 @@ from pathlib import Path
 from time import time
 from random import SystemRandom
 
+if __package__:
+    from .registry import AFFINITIES, FIELD, crisis, ledger
+else:
+    from registry import AFFINITIES, FIELD, crisis, ledger
+
 DATA = json.loads((Path(__file__).resolve().parents[1] / "src" / "guildas-dados.json").read_text())
 CANDIDATES = DATA["candidatos"]
 ROLES = DATA["cargos"]
@@ -22,22 +27,6 @@ def check(ok, message):
 
 def number(value, cap=MAX_FUNDS):
     return min(value, cap) if type(value) is int and value >= 0 else 0
-
-
-def rank_valid(char):
-    rank = char.get("rankOficial")
-    tot = char.get("tot") or {}
-    if not isinstance(tot, dict):
-        return False
-    previous = tot.get("por") or {}
-    if isinstance(previous, list):
-        previous = dict(enumerate(previous))
-    if not isinstance(previous, dict) or type(rank) is not int or rank not in (5, 6):
-        return False
-    values = (char.get("lv"), tot.get("k"), tot.get("f"), max((i.get("up", 0) for i in char["bag"]), default=0),
-              previous.get(str(rank - 1), previous.get(rank - 1, 0)))
-    minimum = (45, 3500, 100, 8, 12) if rank == 5 else (65, 8000, 200, 10, 20)
-    return all(number(value) >= floor for value, floor in zip(values, minimum))
 
 
 def register(guild, message):
@@ -125,7 +114,7 @@ def board(clock=None):
         result = "extração concluída" if incident >= 4 else "retirada parcial" if incident else "equipe desaparecida"
         recent.append({"id":window,"rival":rival,"tipo":task["tipo"],"local":task["local"],
                        "resultado":result,"hora": window*CYCLE + task["segundos"]})
-    return {"cycle":cycle,"now":now,"expires":(cycle+1)*CYCLE,"offers":offers,"reports":recent}
+    return {"cycle":cycle,"now":now,"expires":(cycle+1)*CYCLE,"offers":offers,"reports":recent,"crisis":crisis(cycle)}
 
 
 def mutate_guild(char, data, clock=None, random=None):
@@ -133,6 +122,25 @@ def mutate_guild(char, data, clock=None, random=None):
     now = int(time()) if clock is None else clock
     action = data.get("command")
     guild = char.get("guildaFundada")
+    if action == "join":
+        key = data.get("order")
+        official = char.get(FIELD)
+        check(isinstance(key, str) and key in DATA["ordens"] and guild is None,
+              "Ordem indisponível para ingresso.")
+        check(official and official["classe"], "Registre-se com Auren antes de solicitar ingresso.")
+        order = DATA["ordens"][key]
+        wins = sum(official["vitorias"])
+        wanted = order["prestigio"] + (4 if order["rank"] >= 2 and
+                                      official["classe"] not in AFFINITIES[order["especialidade"]] else 0)
+        if official["despertar"]:
+            wanted = wanted * 78 // 100
+        power = 60 + 12*official["nivel"] + 8*official["rank"]
+        check(official["rank"] >= order["rank"] and official["nivel"] >= order["nivel"]
+              and power >= order["poder"] and wins >= order["fendas"] and wins*4 >= wanted,
+              "O registro certificado ainda não atende às exigências de ingresso.")
+        char["guilda"] = key
+        return
+
     if action == "found":
         name = data.get("name")
         emblem, sede, specialty = data.get("emblem"), data.get("sede"), data.get("specialty")
@@ -143,19 +151,23 @@ def mutate_guild(char, data, clock=None, random=None):
         check(emblem in DATA["emblemas"] and sede in ("treino", "associacao", "presidencia")
               and specialty in [o["especialidade"] for o in DATA["ordens"].values()] and isinstance(color,str)
               and color in DATA["cores"], "Identidade da guilda inválida.")
-        check(rank_valid(char), "Fundação exige rank oficial S ou SS e os feitos correspondentes no registro.")
-        check(number(char.get("cristaisMana"), 9007199254740991) >= 300, "A taxa de registro é de 300 Cristais.")
+        official = char.get(FIELD)
+        check(official and official["rank"] >= 5 and official["vitorias"][4] >= 2,
+              "A fundação exige rank S ou SS certificado por Auren.")
+        check(official["cristais"] >= 300, "A taxa é de 300 Cristais do registro oficial.")
         guild = initialize({"nome": name.strip(), "especialidade": specialty, "registro": ["Guilda registrada na Associação"]})
         guild.update(emblema=emblem, sede=sede, cor=color)
-        char.update(guildaFundada=guild, guilda=None, cristaisMana=char["cristaisMana"]-300)
+        char.update(guildaFundada=guild, guilda=None)
+        official["cristais"] -= 300
         return
 
     check(isinstance(guild, dict), "Registre uma guilda antes de administrá-la.")
     initialize(guild)
     if action == "deposit":
-        check(char.get("cristaisMana", 0) >= 100, "Saldo pessoal insuficiente.")
+        official = ledger(char)
+        check(official["cristais"] >= 100, "Saldo certificado insuficiente.")
         credit(guild, 100, "contribuição do mestre")
-        char["cristaisMana"] -= 100
+        official["cristais"] -= 100
     elif action == "hire":
         name = data.get("member")
         check(isinstance(name, str) and name in CANDIDATES and name not in guild["membros"]
@@ -216,7 +228,7 @@ def mutate_guild(char, data, clock=None, random=None):
     elif action == "dispatch":
         cycle = now // CYCLE
         emergencia = data.get("emergency") is True
-        evento = char.get("incursao")
+        evento = crisis(cycle)
         rescue = guild.get("resgate") if data.get("rescue") is True else None
         check(data.get("rescue") is not True or rescue and rescue["até"] >= now, "O chamado de resgate expirou.")
         option = data.get("option",0)
@@ -225,14 +237,13 @@ def mutate_guild(char, data, clock=None, random=None):
         task_index = (cycle + (0,2,4)[option]) % len(DATA["contratos"])
         task = DATA["contratos"][task_index]
         if emergencia:
-            check(isinstance(evento,dict) and evento.get("fase") == "ruptura"
-                  and type(evento.get("id")) is int and type(evento.get("indice")) is int
-                  and 0 <= evento["indice"] <= 9
-                  and now*1000-86400000 <= evento["id"] <= now*1000+60000,
-                  "Odran ainda não convocou a defesa ou a janela expirou.")
-            check(evento["id"] > guild.get("ultimaRuptura",0), "A guilda já respondeu a esta convocação.")
+            official = char.get(FIELD)
+            check(evento and official and official["rank"] >= evento["rank"],
+                  "Odran exige convocação vigente e rank certificado para esta defesa.")
+            check(evento["id"] > guild.get("ultimaRupturaCertificada",-1),
+                  "A guilda já respondeu a esta convocação.")
             identity = 1_000_000_000 + evento["id"]
-            task = dict(DATA["contratos"][-1], rank=min(5,evento["indice"]), risco=34+evento["indice"]*5)
+            task = dict(DATA["contratos"][-1], rank=evento["rank"], risco=34+evento["rank"]*5)
         if rescue:
             check(not set(rescue["grupo"]).intersection(guild["equipe"]), "Envie caçadores que não faziam parte da equipe desaparecida.")
             identity = rescue["id"]
@@ -265,7 +276,7 @@ def mutate_guild(char, data, clock=None, random=None):
         guild["ativos"].append({"id":identity,"resgate":bool(rescue),"contrato":task_index,"emergencia":emergencia,"tipo":task["tipo"],"equipe":team[:],"fim":now+task["segundos"],
                                 "chance":chance,"parceira":rival if relation == "cooperar" else None,"resultado":"sucesso" if roll < chance else "parcial" if roll < chance+16 else "retirada"})
         if emergencia:
-            guild["ultimaRuptura"] = evento["id"]
+            guild["ultimaRupturaCertificada"] = evento["id"]
         register(guild, f"{team[0]} partiu para {task['local']}")
     elif action == "claim":
         identity = data.get("contract")
@@ -281,7 +292,7 @@ def mutate_guild(char, data, clock=None, random=None):
         if result == "sucesso":
             guild["vitorias"] += 1
             sistema = char.get("sistema")
-            if isinstance(sistema, dict) and sistema.get("manifesto") is True and task["tipo"] == "Resposta emergencial":
+            if isinstance(sistema, dict) and char.get(FIELD, {}).get("despertar") and task["tipo"] == "Resposta emergencial":
                 sistema["sigilos"] = number(sistema.get("sigilos")) + 2
                 if op.get("emergencia"):
                     if not isinstance(sistema.get("marcas"), dict):

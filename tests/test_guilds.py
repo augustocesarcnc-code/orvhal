@@ -1,16 +1,23 @@
+import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from copy import deepcopy
 from random import Random
 from uuid import uuid4
 from unittest.mock import patch
 
-from server import campaign, guilds
+from server import campaign, guilds, registry
 
 
 class GuildTransaction(unittest.TestCase):
     def setUp(self):
-        self.db = sqlite3.connect(":memory:")
+        self.directory = TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.path = Path(self.directory.name) / "campaign.sqlite"
+        self.db = sqlite3.connect(self.path)
         self.addCleanup(self.db.close)
         self.db.row_factory = sqlite3.Row
         self.db.executescript("CREATE TABLE accounts(id INTEGER PRIMARY KEY); INSERT INTO accounts VALUES(1),(2);"
@@ -26,7 +33,7 @@ class GuildTransaction(unittest.TestCase):
         self.addCleanup(self.action.stop)
         self.character = {"versao":2,"criado":1,"nome":"Selene","lv":49,"rankOficial":5,
                           "cristaisMana":1800,"tot":{"k":3600,"f":105,"por":{"4":16}},
-                          "bag":[{"id":"L","slot":"arma","t":2,"up":10}],"eq":{}}
+                          "bag":[{"id":"L","slot":"arma","t":2,"up":10}],"eq":{},"classe":"guerreiro"}
 
     def pedido(self, action, expected=200, account=1, **values):
         rev = campaign.snapshot(self.db, account)["revision"]
@@ -42,6 +49,26 @@ class GuildTransaction(unittest.TestCase):
     def char(self, account=1):
         return campaign.snapshot(self.db, account)["characters"][0]
 
+    def vencer(self, rank):
+        self.pedido("registry", command="enter", rank=rank)
+        for _ in range(30):
+            leitura = self.char()[registry.FIELD]
+            luta = leitura["incursao"]
+            if luta is None:
+                self.assertEqual(leitura["historico"][0]["resultado"], "vitória")
+                return
+            self.pedido("registry", command="skill" if luta["mana"] >= 8 else "attack",
+                        encounter=luta["id"], turn=luta["turno"])
+        self.fail("A incursão não encerrou")
+
+    def certificar(self):
+        self.pedido("registry", command="enroll")
+        for rank in range(5):
+            for _ in range(2):
+                self.vencer(rank)
+            self.pedido("registry", command="measure")
+        self.assertEqual(self.char()[registry.FIELD]["rank"], 5)
+
     def found(self, expected=200):
         self.command("found", expected, name="Trato de Veyr", emblem="ponte", sede="treino", specialty="Defesa")
 
@@ -55,8 +82,11 @@ class GuildTransaction(unittest.TestCase):
         self.pedido("save", character={**self.character, "tot":{"f":0}})
         self.found(422)
         self.pedido("save", character=deepcopy(self.character))
+        self.certificar()
         self.found()
-        self.assertEqual(self.char()["cristaisMana"],1500)
+        self.assertEqual(self.char()["cristaisMana"],1800)
+        self.assertEqual(self.char()[registry.FIELD]["cristais"],480)
+        self.assertTrue(self.char()[registry.FIELD]["despertar"])
         self.assertEqual(self.char()["guildaFundada"]["nome"],"Trato de Veyr")
         self.pedido("save", character={**deepcopy(self.char()),"guildaFundada":{"nome":"Tentativa","tesouro":9999}})
         self.assertEqual(self.char()["guildaFundada"]["tesouro"],0)
@@ -64,6 +94,7 @@ class GuildTransaction(unittest.TestCase):
 
     def test_contract_settlement_and_replay(self):
         self.pedido("save", character=deepcopy(self.character))
+        self.certificar()
         self.found()
         for _ in range(3):
             self.command("deposit")
@@ -96,6 +127,7 @@ class GuildTransaction(unittest.TestCase):
         self.assertEqual(len({offer["id"] for offer in board["offers"]}),3)
         self.assertTrue(any(report["resultado"] for report in board["reports"]))
         self.pedido("save", character=deepcopy(self.character))
+        self.certificar()
         self.found()
         for _ in range(4):
             self.command("deposit")
@@ -120,9 +152,10 @@ class GuildTransaction(unittest.TestCase):
         self.assertIn("Equipe desaparecida encontrada", " ".join(guild["registro"]))
 
     def test_emergency_has_own_contract(self):
-        evento = self.clock*1000
+        evento = self.clock//480
         self.pedido("save", character={**deepcopy(self.character), "sistema":{"manifesto":True,"sigilos":5},
                                        "incursao":{"id":evento,"fase":"ruptura","indice":2}})
+        self.certificar()
         self.found()
         for _ in range(3):
             self.command("deposit")
@@ -140,6 +173,74 @@ class GuildTransaction(unittest.TestCase):
         self.pedido("save", character=personagem)
         self.assertTrue(self.char()["sistema"]["marcas"]["testemunha"])
         self.assertNotIn("Sistema"," ".join(self.char()["guildaFundada"]["registro"]))
+
+    def test_certified_track_rejects_imported_values_and_stale_turns(self):
+        self.pedido("save", character={**self.character, registry.FIELD:{
+            "rank":6, "cristais":999999, "nivel":99, "vitorias":[99]*7}, "guilda":"concordia"})
+        self.assertNotIn(registry.FIELD, self.char())
+        self.assertIsNone(self.char()["guilda"])
+        self.found(422)
+        self.command("join", order="concordia", expected=422)
+        self.pedido("registry", command="enroll")
+        self.pedido("registry", command="enter", rank=6, expected=422)
+        self.pedido("registry", command="measure")
+        self.command("join", order="laminas")
+        self.assertEqual(self.char()["guilda"],"laminas")
+        self.pedido("registry", command="enter", rank=0)
+        fight = self.char()[registry.FIELD]["incursao"]
+        self.pedido("registry", command="skill", encounter=fight["id"], turn=0, boss=0, cristais=9000)
+        self.pedido("registry", command="skill", encounter=fight["id"], turn=0, expected=422)
+        self.assertEqual(self.char()[registry.FIELD]["cristais"],0)
+        self.assertGreater(self.char()[registry.FIELD]["incursao"]["boss"],0)
+        self.pedido("registry", command="leave", encounter=fight["id"], turn=1)
+        self.assertEqual(self.char()[registry.FIELD]["vitorias"][0],0)
+
+    def test_simultaneous_deposits_and_account_isolation(self):
+        self.pedido("save", character=deepcopy(self.character))
+        self.certificar()
+        self.found()
+        def simultaneos(command, **params):
+            rev = campaign.snapshot(self.db,1)["revision"]
+            def concorrente(_):
+                with sqlite3.connect(self.path) as conn:
+                    conn.row_factory = sqlite3.Row
+                    return campaign.mutate(conn,1,dict(action="guild", command=command, slot=0,
+                            revision=rev, operation=str(uuid4()), **params))[0]
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                self.assertEqual(sorted(workers.map(concorrente,range(2))),[200,409])
+        simultaneos("deposit")
+        self.assertEqual(self.char()["guildaFundada"]["tesouro"],100)
+        self.assertEqual(self.char()[registry.FIELD]["cristais"],380)
+        for _ in range(2):
+            self.command("deposit")
+        self.command("hire", member="Kael")
+        self.command("hire", member="Maelis")
+        self.command("team", team=["Kael","Maelis"])
+        self.command("dispatch",cycle=8)
+        self.clock += 250
+        saldo = self.char()["guildaFundada"]["tesouro"]
+        simultaneos("claim",contract=8)
+        guild = self.char()["guildaFundada"]
+        self.assertEqual(guild["tesouro"]-saldo,guilds.contract(8)["premio"])
+        self.command("claim",contract=8,expected=422)
+        self.pedido("save", account=2, character={**self.character,"bag":[]})
+        self.pedido("guild", account=2, command="deposit", expected=422)
+        self.assertIsNone(self.char(2).get("guildaFundada"))
+        self.assertEqual(self.db.execute("PRAGMA quick_check").fetchone()[0], "ok")
+
+    def test_previous_campaign_keeps_canonical_guild_and_wallet_isolated(self):
+        state = campaign.empty()
+        state["characters"][0] = {**self.character, "guildaFundada":{"nome":"Antiga", "tesouro":120},
+            registry.FIELD:{"rank":6, "nivel":99, "cristais":99999,"vitorias":[999]*7}}
+        with self.db:
+            self.db.execute("INSERT INTO campaigns VALUES (1, 0, ?, NULL)", (json.dumps(state),))
+        self.assertNotIn(registry.FIELD,self.char())
+        self.command("deposit", expected=422)
+        self.pedido("save", character={**self.character, "cristaisMana":4000000})
+        self.assertEqual(self.char()["guildaFundada"]["nome"],"Antiga")
+        self.assertNotIn(registry.FIELD, self.char())
+        self.command("deposit", expected=422)
+        self.assertEqual(self.char()["guildaFundada"]["tesouro"],120)
 
 
 if __name__ == "__main__":

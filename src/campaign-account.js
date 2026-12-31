@@ -75,11 +75,15 @@ function operacao(slot, dados) {
 }
 
 async function enviar(dados) {
+  const conta = id;
   try {
-    estado = await pedido(dados);
+    const resposta = await pedido(dados);
+    if (id !== conta)
+      throw Object.assign(new Error("A conta foi trocada durante a operação."), { status: 409 });
+    estado = resposta;
     erro = "";
   } catch (e) {
-    erro = e.message || "Progresso ainda não sincronizado.";
+    if (id === conta) erro = e.message || "Progresso ainda não sincronizado.";
     throw e;
   }
 }
@@ -122,6 +126,10 @@ export async function gerirGuilda(slot, pedido) {
   return transacaoCampanha(slot, "guild", pedido);
 }
 
+export async function registrarIncursao(slot, pedido) {
+  return transacaoCampanha(slot, "registry", pedido);
+}
+
 async function transacaoCampanha(slot, action, pedido) {
   await sincronizarCampanha();
   if (transferindo) throw new Error("Aguarde a transação em andamento.");
@@ -154,6 +162,10 @@ async function transacaoCampanha(slot, action, pedido) {
         backup(pendente);
       }
       return { character, cristais, sigilos };
+    }
+    if (action === "registry" && pendente) {
+      pendente.revision = estado.revision;
+      backup(pendente);
     }
     return character;
   } finally {

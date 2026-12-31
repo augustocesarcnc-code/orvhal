@@ -375,3 +375,22 @@
 }
 
 .retrato-guilda { float:left; width:52px; height:52px; margin:0 .65rem .2rem 0; border:1px solid #475778; background:#172132; image-rendering:pixelated; }
+
+.retrato-mestre {
+  flex: 0 0 auto;
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+  border-radius: 8px;
+  border: 1px solid #b7a4db55;
+  background: radial-gradient(ellipse at 50% 38%, #564873, #141728 72%);
+}
+.registro-certificado {
+  margin-block: 0.75rem;
+}
+.registro-certificado h4 {
+  color: #f3dcab;
+}
+@media (max-width: 540px) {
+  .retrato-mestre { width: 42px; height: 42px; }
+}
