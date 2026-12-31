@@ -1,3 +1,4 @@
+import { dadosSede } from "./sedes-guildas.js";
 import { objetivoMar, acaoMar } from "./primordiais.js";
 import { REFUGIOS, ILHAS, CAVERNAS } from "./primordiais-mapas.js";
 import { iconeCombate } from "./combat-art.js";
@@ -94,7 +95,7 @@ export function atualizarHUD() {
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
   const prova = runtime.provaAtiva;
-  const local = (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
+  const local = (runtime.local === "sede" ? dadosSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede)?.bastião : null) ?? (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
     ? PROVAS[prova.tipo].nome
     : runtime.treino
       ? "Salão de Treinamento"

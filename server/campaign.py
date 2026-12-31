@@ -1,6 +1,10 @@
 """Account campaign and vault. Both sides of a transfer commit together."""
 import json
 import re
+if __package__:
+    from .guilds import mutate_guild
+else:
+    from guilds import mutate_guild
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS campaigns (
@@ -28,9 +32,22 @@ def load(conn, account):
     return (row["revision"], json.loads(row["content"]), row["last_operation"]) if row else (0, empty(), None)
 
 
+def public_state(revision, state):
+    characters = []
+    for character in state["characters"]:
+        guild = character and character.get("guildaFundada")
+        if guild and guild.get("era") == 5:
+            # The operation outcome becomes public to the owner on settlement.
+            active = [{key: value for key, value in op.items() if key != "resultado"}
+                      for op in guild["ativos"]]
+            character = {**character, "guildaFundada": {**guild, "ativos": active}}
+        characters.append(character)
+    return {"revision": revision, "characters": characters, "vault": state["vault"]}
+
+
 def snapshot(conn, account):
     revision, state, _ = load(conn, account)
-    return {"revision": revision, **state}
+    return public_state(revision, state)
 
 
 def integer(value, minimum=0, maximum=LIMIT):
@@ -109,7 +126,7 @@ def mutate(conn, account, data):
         return 400, {"error": "Operação inválida."}
     conn.execute("BEGIN IMMEDIATE")
     revision, state, last = load(conn, account)
-    reply = lambda rev: {"revision": rev, **state}
+    reply = lambda rev: public_state(rev, state)
     if last == operation:
         return 200, reply(revision)
     if not integer(data.get("revision"), 0, 9007199254740991) or data["revision"] != revision:
@@ -120,7 +137,17 @@ def mutate(conn, account, data):
         if kind == "save":
             value = data["character"]
             validate_character(value)
+            if value is not None:
+                antigo = characters[slot] or {}
+                if "guildaFundada" in antigo:
+                    value["guildaFundada"] = antigo["guildaFundada"]
+                else:
+                    value.pop("guildaFundada", None)
+                if value.get("guildaFundada"):
+                    value["guilda"] = None
             characters[slot] = value
+        elif kind == "guild":
+            mutate_guild(characters[slot], data)
         elif kind == "transfer":
             transfer(state, characters[slot], data)
         else:

@@ -115,9 +115,19 @@ export function sincronizarCampanha() {
 }
 
 export async function moverNoBau(slot, pedido) {
+  return transacaoCampanha(slot, "transfer", pedido);
+}
+
+export async function gerirGuilda(slot, pedido) {
+  return transacaoCampanha(slot, "guild", pedido);
+}
+
+async function transacaoCampanha(slot, action, pedido) {
   await sincronizarCampanha();
+  if (transferindo) throw new Error("Aguarde a transação em andamento.");
   transferindo = true;
-  const dados = operacao(slot, { action: "transfer", ...pedido });
+  const dados = operacao(slot, { ...pedido, action });
+  const anterior = estado.characters[slot];
   try {
     try {
       await enviar(dados);
@@ -126,8 +136,29 @@ export async function moverNoBau(slot, pedido) {
       // A resposta pode ter se perdido depois do commit.
       await enviar(dados);
     }
-    return estado.characters[slot];
+    const character = estado.characters[slot];
+    if (action === "guild") {
+      const cristais = (character.cristaisMana ?? 0) - (anterior.cristaisMana ?? 0);
+      const sigilos = (character.sistema?.sigilos ?? 0) - (anterior.sistema?.sigilos ?? 0);
+      if (pendente) {
+        pendente.revision = estado.revision;
+        if (pendente.slot === slot && pendente.character) {
+          const salvo = pendente.character;
+          salvo.cristaisMana += cristais;
+          if (sigilos && salvo.sistema) salvo.sistema.sigilos += sigilos;
+          salvo.guilda = character.guilda;
+          salvo.guildaFundada = character.guildaFundada;
+        }
+        backup(pendente);
+      }
+      return { character, cristais, sigilos };
+    }
+    return character;
   } finally {
     transferindo = false;
+    if (pendente) {
+      clearTimeout(timer);
+      timer = setTimeout(() => void sincronizarCampanha().catch(() => {}), 320);
+    }
   }
 }

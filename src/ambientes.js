@@ -1,3 +1,5 @@
+import { pisoEntreMóveis } from "./sedes-guildas.js";
+import { s } from "./save.js";
 import { REFUGIOS, ILHAS, CAVERNAS } from "./primordiais-mapas.js";
 import { campoPorArte } from "./territorios.js";
 import { ctx } from "./canvas.js";
@@ -177,6 +179,7 @@ function dentro([x1, y1, x2, y2], x, y) {
 }
 
 export function pisoLivre(x, y) {
+  if (runtime.local === "sede" && !pisoEntreMóveis(runtime.sedeGuilda,s.guildaFundada,x,y,runtime.salaSede)) return false;
   const mapa = malha();
   return mapa
     ? mapa.salas.some((a) => dentro(a, x, y)) &&

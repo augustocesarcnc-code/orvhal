@@ -166,6 +166,7 @@ function mostrar(dt) {
     return;
   }
   area.classList.remove("dissolvendo");
+  area.classList.toggle("associacao-publica", nota.mundo && nota.origem === "ASSOCIAÇÃO");
   const frase = desenharNota(area, nota);
   ativa = { nota, tempo: nota.restante ?? TEMPO[nota.nivel], frase };
   area.hidden = false;

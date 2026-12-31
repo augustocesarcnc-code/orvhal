@@ -1,3 +1,6 @@
+import DADOS_GUILDA from "./guildas-dados.json" with { type: "json" };
+import { CLASSES } from "./catalogs.js";
+import { PECAS } from "./arsenal.js";
 import { dissiparEntidade } from "./reliquias.js";
 import { ENTIDADES } from "./entidades-catalogo.js";
 import { moverNoPiso } from "./ambientes.js";
@@ -132,7 +135,7 @@ $("chat").querySelector("input").onkeydown = (e) => {
     );
 };
 
-function convidar(n) {
+function convidar(n, perfil = null) {
   const i = aliados.findIndex((a) => a.n === n);
   if (i >= 0) {
     aliados.splice(i, 1);
@@ -140,7 +143,8 @@ function convidar(n) {
   } else if (aliados.length < 4) {
     aliados.push({
       n,
-      funcao: EQUIPE_NPC[n],
+      funcao: perfil ? CLASSES[perfil.classe][0] : EQUIPE_NPC[n],
+      traje: perfil ? trajeContratado(n,perfil) : null,
       assist: 5,
       x: runtime.h.x + 40,
       y: runtime.h.y + 30,
@@ -154,6 +158,27 @@ function convidar(n) {
     chat("grupo", n + " (NPC)", "Pode contar comigo.");
   }
   menu();
+}
+
+function trajeContratado(nome,perfil) {
+  const grau = s.guildaFundada?.carreira?.[nome]?.kit ?? 0;
+  const cor = { clerigo:"#ccc6a8",mago:"#5e6baa",guardiao:"#444f62",
+    arqueiro:"#59745f",assassino:"#72526d",guerreiro:"#874a4a" }[perfil.classe];
+  const arma = PECAS[perfil.arma]?.desenho;
+  return ["corpo","calca","botas"+grau,grau ? "@peito-"+perfil.classe : "camisa|"+cor,
+    "cabeca",grau>=2 ? "@elmo-"+perfil.classe : "cab2|#725c51",arma ? "@"+arma : null].filter(Boolean);
+}
+
+export function acompanharEquipeGuilda(nomes) {
+  if (runtime.ativo) return false;
+  const guilda = s.guildaFundada;
+  const ocupados = new Set((guilda?.ativos ?? []).flatMap(op => op.equipe));
+  const disponíveis = nomes.filter(n => DADOS_GUILDA.candidatos[n] && guilda?.membros[n] &&
+    !ocupados.has(n) && (guilda.carreira?.[n]?.indisponivel ?? 0) <= Date.now()/1000);
+  if (!disponíveis.length) return false;
+  aliados.splice(0);
+  for (const nome of disponíveis.slice(0,4)) convidar(nome,DADOS_GUILDA.candidatos[nome]);
+  return true;
 }
 
 function grupo(dt) {

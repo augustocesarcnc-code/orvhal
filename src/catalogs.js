@@ -65,6 +65,9 @@ const GUILDAS = {
   laminas: ["Lâminas de Veyr", "Cristais de Mana"],
   vigias: ["Vigias da Fenda", "XP"],
   forja: ["Forja Antiga", "desconto na forja"],
+  meridiano: ["Meridiano Partido", "acesso ao observatório"],
+  veu: ["Véu de Ardósia", "reconhecimento discreto"],
+  concordia: ["Concórdia da Última Ponte", "convocações estratégicas"],
 };
 
 const GEMAS = {

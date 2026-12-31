@@ -1,3 +1,4 @@
+import { pintarDecoraçãoSede } from "./sedes-guildas.js";
 import { ENTIDADES } from "./entidades-catalogo.js";
 import { pintarMar, pontoMar } from "./primordiais.js";
 import { pintarArteCombate, pintarClimax, pintarPreparacao, pintarProtecao } from "./combat-art.js";
@@ -168,6 +169,7 @@ function desenhar(t) {
   if (runtime.tremor > 0 && s.cfg.tremor && !movimentoReduzido.matches)
     ctx.translate(Math.random() * 6 - 3, Math.random() * 6 - 3);
   const arte = pintarAmbiente();
+  if (runtime.local === "sede") pintarDecoraçãoSede(ctx, runtime.sedeGuilda,s.guildaFundada,runtime.salaSede);
   if (!arte) {
     if (runtime.local === "cripta" && !runtime.criptaNova) {
       ctx.drawImage(fundo, 0, 0);
@@ -298,7 +300,7 @@ function desenhar(t) {
         o,
         o === runtime.h ? heroi : o.entidade
           ? inimigo(ENTIDADES[o.entidade])
-          : o.aliado || o.p ? trajeNpc(o.n) : inimigo(o),
+          : o.aliado || o.p ? o.traje ?? trajeNpc(o.n) : inimigo(o),
         o === runtime.h
           ? null
           : (o.utensilio ?? (o.aliado ? perfilNpc(o.n)?.utensilio : null)),

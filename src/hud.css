@@ -355,3 +355,23 @@
 .intervalo-cartao ol small {
   display: block;
 }
+
+.ordem-era { display:flex; align-items:flex-start; gap:.8rem; }
+.brasao-era { width:50px; height:50px; flex:0 0 50px; padding:0; border:0; }
+.ordem-era h3, .ordem-era p { margin:0 0 .35rem; }
+.painel-era { margin-top:1rem; padding:.75rem; background:#151d31; border:1px solid #374466; }
+.abas-era { display:flex; flex-wrap:wrap; gap:.3rem; margin:.75rem 0; }
+.abas-era button[aria-pressed="true"] { background:#3e4975; border-color:#b092de; }
+.painel-era label { display:inline-flex; gap:.35rem; align-items:center; margin:.25rem .35rem .25rem 0; }
+.painel-era article { margin:.4rem 0; }
+.painel-era [role="status"] { color:#aaddf9; }
+#jogo #notificacao.associacao-publica {
+  position: fixed;
+  top: clamp(52px, 9vh, 84px);
+  left: 50%;
+  width: min(380px, calc(100vw - 64px));
+  transform: translateX(-50%);
+  z-index: 21;
+}
+
+.retrato-guilda { float:left; width:52px; height:52px; margin:0 .65rem .2rem 0; border:1px solid #475778; background:#172132; image-rendering:pixelated; }

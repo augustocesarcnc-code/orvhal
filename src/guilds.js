@@ -1,5 +1,7 @@
+import { contaAtiva } from "./campaign-account.js";
+import { ORDENS, ESPECIALIDADES_GUILDA, apresentarOrdem, critériosIngresso, recebeuProposta, painelEra } from "./guildas-era.js";
 import { aliados, EQUIPE_NPC } from "./party.js";
-import { reputacao, nomeGuilda, temLicenca } from "./association.js";
+import { nomeGuilda, temLicenca } from "./association.js";
 import { meuRank } from "./progression.js";
 import { runtime } from "./runtime.js";
 import { avisar } from "./sistema.js";
@@ -45,9 +47,10 @@ function abaGuilda(d) {
       [4, "4+"],
     ]);
   }
-  for (const k in GUILDAS) {
-    const [n, x] = GUILDAS[k];
-    const p = PERFIS[k];
+  if (departamento || !contaAtiva() || !s.guildaFundada) for (const k in GUILDAS) {
+    const [, x] = GUILDAS[k];
+    const p = ORDENS[k];
+    const requisitos = critériosIngresso(p);
     if (
       departamento &&
       ((FILTROS.rank && p.rank > +FILTROS.rank) ||
@@ -58,16 +61,17 @@ function abaGuilda(d) {
       continue;
     const item = el("article", "", d);
     item.className = "atlas-info";
-    el("h3", n, item);
+    apresentarOrdem(item,k);
     el(
       "p",
       `${p.especialidade} · Rank ${RK[p.rank]} · reputação ${p.prestigio} · ${p.vagas} vagas · bônus de ${x}`,
       item,
     );
+    if (requisitos.length) el("small", "Exige " + requisitos.join(", "), item);
     bt(
-      s.guilda === k ? "Membro" : "Solicitar ingresso",
+      s.guilda === k ? "Membro · Recruta" : recebeuProposta(p) && !requisitos.length ? "Aceitar convite" : "Solicitar ingresso",
       () => {
-        if (s.guildaFundada || meuRank() < p.rank || reputacao() < p.prestigio)
+        if (s.guildaFundada || requisitos.length)
           return;
         s.guilda = k;
         feito();
@@ -75,12 +79,12 @@ function abaGuilda(d) {
       item,
       Boolean(s.guildaFundada) ||
         s.guilda === k ||
-        meuRank() < p.rank ||
-        reputacao() < p.prestigio,
+        requisitos.length,
     );
   }
+  if (contaAtiva()) painelEra(d);
   if (departamento) {
-    telaFundacao(d);
+    if (!contaAtiva()) telaFundacao(d);
     if (nomeGuilda()) telaMandato(d);
   }
   if (s.guilda)
@@ -97,12 +101,7 @@ function abaGuilda(d) {
 }
 export { bonusG, abaGuilda };
 
-const PERFIS = {
-  laminas: { rank: 0, especialidade: "Ofensiva", prestigio: 0, vagas: 4 },
-  vigias: { rank: 1, especialidade: "Exploração", prestigio: 8, vagas: 3 },
-  forja: { rank: 0, especialidade: "Logística", prestigio: 0, vagas: 2 },
-};
-const ESPECIALIDADES = ["Ofensiva", "Exploração", "Logística"];
+const ESPECIALIDADES = ESPECIALIDADES_GUILDA;
 const FILTROS = {};
 const FUNCOES = ["Recruta", "Oficial", "Estrategista"];
 

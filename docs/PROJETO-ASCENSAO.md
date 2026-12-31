@@ -102,3 +102,33 @@ As animações dos portais da Fenda Vermelha, da Câmara de Compensação e do P
 A galeria compara o render da Etapa 3 com a Etapa 4. A [relação do arsenal](./ARSENAL-ETAPA-4.md) registra as peças cuja arte entrou nesta entrega. As 24 coleções antigas fora da bancada-piloto tiveram elmo, couraça, capa, perneiras, botas, manoplas e arma redesenhados. Armas, armaduras avulsas e peças já identificadas como legadas também estão na relação. O elmo de aço LPC original continua como referência de acabamento.
 
 Os testes cobrem encaixe e recorte do atlas em caminhada e ataque, retirada e derrota abaixo do rank recomendado, transições de fase, reforços e evolução de Astério. Personagens, NPCs e monstros permanecem LPC nos cenários 2.5D. Os avisos de apresentação usam a faixa acima das habilidades.
+
+## Etapa 5 — Era das Guildas
+
+| Área | Implementação |
+| --- | --- |
+| Mundo e sede | Seis ordens NPC com liderança, níveis de entrada, forças militares, patrimônios iniciais e brasões. As sedes são visitáveis a partir do Registro de Guildas. O mobiliário e os personagens distinguem suas especialidades. A sede própria abre pontos de tesouraria, arsenal e formação. A ampliação instala mobiliário, libera vagas e abre anexos visitáveis de arsenal, conselho, depósito e treinamento. |
+| Fundação e administração | A conta conectada registra a guilda com rank S ou SS, feitos correspondentes e taxa de 300 Cristais. Nome, sede inicial, brasão e paleta são escolhidos na Associação. Cargos de comando, recrutamento e recursos alteram operações, contratação e comércio. O mestre da conta é o administrador. |
+| Recrutamento e equipes | Sete candidatos têm classe, rank, nível, equipamento, especialidade, custos e carreira próprios. Formação de até cinco NPCs para delegação ou quatro e o jogador para combate. Soldos e infraestruturas são debitados ao despachar. Experiência, equipamento de serviço, lealdade e recuperação influenciam as próximas operações. |
+| Contratos e diplomacia | A Associação publica três ofertas por janela de oito minutos. O relógio do servidor determina a disponibilidade e o boletim das operações NPC. Especialidade, composição, liderança e reputação influenciam a disputa. Negociações alteram a chance e podem dar apoio à operação. Uma composição em campo ocupa suas vagas até o relatório. |
+| Tesouraria, categorias e crises | A tesouraria recebe contribuições, contratos e venda de minerais. Equipamento coletivo, contratação, soldo, manutenção e ampliação têm lançamentos no histórico. A evolução combina patrimônio, reputação, equipe, vitórias e infraestrutura. Rupturas podem mobilizar o grupo do jogador ou uma resposta delegada de Odran. Uma retirada pode abrir resgate. O Sistema pode recompensar uma resposta sem publicar o segredo no livro da guilda. |
+| Segurança e persistência | Fundação, tesouraria, contratação, ofertas, resultados e relatórios administrados ficam no registro autenticado, com validação de revisão no SQLite. O save genérico preserva o registro oficial mantido no servidor. Arquivar uma operação consome sua identidade na mesma transação que paga a recompensa. Contas e personagens continuam isolados e o baú usa a operação anterior. |
+
+### Auditoria e limites
+
+- O mundo das ordens é uma simulação NPC determinística, calculada sob demanda. As disputas são contra NPCs e as guildas fundadas são administradas pelo próprio personagem. A revisão da campanha impede que duas alterações concorrentes paguem o mesmo relatório. Permissões de cargos para jogadores distintos dependem de multiplayer.
+- As sedes reutilizam três interiores 2.5D do jogo com mobiliário, colisão, NPCs, decoração e pontos de serviço específicos. A autoria de seis bases arquitetônicas inéditas e raids sincronizadas entre várias contas seguem como trabalho futuro.
+- A presença na Associação é verificada na interface. O servidor confere rank oficial e feitos registrados na campanha. Combate, XP e saldo pessoal ainda usam o sistema anterior de sincronização de saves. Autoridade integral sobre a progressão depende de tornar esses sistemas autoritativos no servidor.
+- O save local mantém a fundação legada. A administração transacional exige conta conectada. Guildas que já estavam na campanha autenticada preservam seu registro e recebem os novos campos na primeira ação. A importação de um personagem local para uma conta traz o inventário e o progresso pessoal, e o registro oficial de guilda precisa ser criado pelo fluxo da Associação.
+- Guias de implantação, backup e recuperação da Etapa 5 estão em [Atualização segura do VPS](./VPS-ERA-DAS-GUILDAS.md).
+
+### Validação jogável e pendências
+
+| Área | Verificação |
+| --- | --- |
+| Jogabilidade e arte | Em Chromium a 1440 × 900, um caçador com rank S visitou as seis sedes, voltou à Associação, fundou a própria guilda, contratou dois caçadores, promoveu um comandante, montou uma equipe, disputou um contrato e visitou o arsenal após ampliar a sede. |
+| Conta, salvamento e segurança | Os testes exercitam cadastro, login, recuperação de senha, perfis isolados, cópia de saves antigos, baú compartilhado, bloqueio de fundação por rank insuficiente, pagamentos únicos, retirada com resgate e resposta emergencial. A API omite o resultado das operações ativas até o arquivamento do relatório. |
+| Desempenho | A amostra no arsenal em Chromium registrou 84 intervalos entre quadros, com mediana de 16,7 ms e percentil 95 de 16,8 ms. A amostra cobre uma sede em repouso. O boletim das ordens é calculado por janela de tempo com histórico limitado e o mobiliário é reutilizado pelo renderizador. |
+| Sistemas anteriores | A regressão exercita campanhas, HUD, encaixes LPC, forja até +15, saque em +0, expedições, invocações e as rotas da Associação. O banco de produção fica fora da validação. |
+
+O resgate de desaparecidos e os convites das seis ordens têm desdobramentos jogáveis. A recompensa privada em emergências integra os Créditos do Sistema. Missões secretas inéditas de guilda com chefes e incursões próprias, combate sincronizado entre contas e autoridade de servidor sobre os feitos pessoais requerem implementação e validação adicionais.

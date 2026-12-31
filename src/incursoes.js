@@ -262,15 +262,21 @@ async function responder() {
   });
   if (e.indice >= 2) {
     runtime.invasao = { onda: 1, indice: e.indice };
-    if (s.guilda) {
-      const reforco = ["Kael", "Maelis", "Élia"].find(nome => !aliados.some(a => a.n === nome));
+    const própria = s.guildaFundada;
+    const organização = própria?.nome ?? GUILDAS[s.guilda]?.[0];
+    if (organização && aliados.length < 4) {
+      const emCampo = new Set((própria?.ativos ?? []).flatMap(op => op.equipe));
+      const candidatos = própria ? Object.keys(própria.membros ?? {}) : ["Kael", "Maelis", "Élia"];
+      const reforco = candidatos.find(nome => EQUIPE_NPC[nome] && !emCampo.has(nome)
+        && (própria?.carreira?.[nome]?.indisponivel ?? 0) <= Date.now()/1000
+        && !aliados.some(a => a.n === nome));
       if (reforco) {
         runtime.invasao.recruta = {
           n: reforco, funcao: EQUIPE_NPC[reforco], aliado: true,
           x: 795, y: 680, ang: 0, dir: 2, cd: 0, anda: 0, golpe: 0,
         };
         aliados.push(runtime.invasao.recruta);
-        avisar("mundo", `${GUILDAS[s.guilda][0]} enviou ${reforco} para defender Veyr.`);
+        avisar("mundo", `${organização} enviou ${reforco} para defender Veyr.`);
       }
     }
   }

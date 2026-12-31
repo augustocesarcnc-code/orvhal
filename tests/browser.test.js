@@ -1080,8 +1080,10 @@ test("0.4 abre a campanha com o registro, manifesta o Sistema e conclui as duas 
     async () =>
       (await import("/src/runtime.js")).runtime.provaAtiva?.etapa === 2,
   );
-  await frames(page, 1);
-  await page.getByText(/Margem 2\/2/).waitFor();
+  await page.waitForFunction(() => {
+    window.avancarFrames(1);
+    return document.getElementById("hud-objetivo").textContent.includes("Margem 2/2");
+  });
   await page.screenshot({
     path: "artifacts/04-segunda-margem.png",
     animations: "disabled",

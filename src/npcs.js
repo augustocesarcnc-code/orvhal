@@ -1,3 +1,5 @@
+import { equipeSede } from "./sedes-guildas.js";
+import { s } from "./save.js";
 import { NPCS_NOVOS } from "./primordiais-mapas.js";
 import { runtime } from "./runtime.js";
 import { moverNoPiso } from "./ambientes.js";
@@ -208,12 +210,20 @@ const FUNCIONARIOS = [
   dor: 0,
 }));
 
-export const npcsDaArea = () =>
-  NPCS_NOVOS[runtime.local] ?? (runtime.local === "associacao" ? FUNCIONARIOS : NPCS);
-export const areaCivil = () => ["cidade", "associacao"].includes(runtime.local) || Object.hasOwn(NPCS_NOVOS, runtime.local);
+let sedeNPC;
+export const npcsDaArea = () => {
+  if (runtime.local === "sede") {
+    if (sedeNPC?.chave !== runtime.sedeGuilda || sedeNPC?.sala !== runtime.salaSede || sedeNPC?.nível !== s.guildaFundada?.infraestrutura) sedeNPC = {
+      chave:runtime.sedeGuilda,sala:runtime.salaSede,nível:s.guildaFundada?.infraestrutura, pessoas:equipeSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede),
+    };
+    return sedeNPC.pessoas;
+  }
+  return NPCS_NOVOS[runtime.local] ?? (runtime.local === "associacao" ? FUNCIONARIOS : NPCS);
+};
+export const areaCivil = () => ["cidade", "associacao", "sede"].includes(runtime.local) || Object.hasOwn(NPCS_NOVOS, runtime.local);
 const PERFIS = new Map([...NPCS, ...FUNCIONARIOS, ...Object.values(NPCS_NOVOS).flat()].map(n => [n.n, n]));
 PERFIS.set("Élia", { roupa: "camisa|#cae0d4", cabelo: "cab2|#9890cf", utensilio: "cajado" });
-export const perfilNpc = (nome) => PERFIS.get(nome);
+export const perfilNpc = (nome) => (runtime.local === "sede" ? npcsDaArea().find(n => n.n === nome) : null) ?? PERFIS.get(nome);
 
 export function trajeNpc(nome) {
   const n = perfilNpc(nome);
@@ -231,8 +241,8 @@ export function trajeNpc(nome) {
 }
 
 export function circularVeyr(dt) {
-  if (runtime.local !== "cidade") return;
-  for (const n of NPCS) {
+  if (!["cidade", "sede"].includes(runtime.local)) return;
+  for (const n of npcsDaArea()) {
     if (!n.rota) continue;
     if ((n.parada -= dt) > 0) {
       n.anda = 0;

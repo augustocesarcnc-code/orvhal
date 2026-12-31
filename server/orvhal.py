@@ -18,8 +18,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 if __package__:
+    from .guilds import board as guild_board
     from .campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
 else:
+    from guilds import board as guild_board
     from campaign import SCHEMA as CAMPAIGN_SCHEMA, mutate as mutate_campaign, snapshot as campaign_snapshot
 
 DAY = 86400
@@ -135,6 +137,8 @@ class Application:
 class Request(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == "/api/guild-board":
+            return self.reply(200, guild_board())
         if path == "/api/session":
             account = self.server.app.identify(self.session())
             return self.reply(200, {
