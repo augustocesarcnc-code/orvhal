@@ -158,6 +158,7 @@ function reconciliar(atual, resposta) {
     m.preparaMundo = prepara;
     return m;
   });
+  reconciliarProjéteis(resposta,anterior);
   const movimento = (ação,classe)=>MOVIMENTOS[["suprema","tecnica"].includes(ação) ? classe : ação==="egide" ? "barreira" : ação];
   const companheiros = new Map(runtime.grupoMundo.map(e=>[e.id,e]));
   runtime.grupoMundo = (resposta.party ?? []).filter(p=>p.state!=="retirada").map(p=>{
@@ -219,6 +220,39 @@ function reconciliar(atual, resposta) {
       alvo.dor = .16;
       efeitoCombate(perfil.efeito, alvo.x, alvo.y, evento.critical ? 40 : 25, runtime.h.ang);
       texto(alvo.x, alvo.y-20, String(evento.damage), evento.critical ? "#fbe7a8" : "#d7e9ff");
+    }
+  }
+}
+
+function reconciliarProjéteis(resposta, anterior) {
+  const remotos = new Map((anterior.party ?? []).map(p=>[p.id,p]));
+  const fontes = [[resposta,anterior],...(resposta.party ?? []).map(p=>[p,remotos.get(p.id)])];
+  const projéteis = (runtime.h.projeteis ??= []);
+  for (const [fonte,antiga] of fontes) {
+    const dono = fonte === resposta ? "local" : fonte.id;
+    const anteriores = new Set((antiga?.projectiles ?? []).map(p=>p.id));
+    const impactos = new Set((antiga?.impacts ?? []).map(p=>p.id));
+    for (const tiro of fonte.projectiles ?? []) {
+      if (anteriores.has(tiro.id)) continue;
+      const a = {x:tiro.x,y:tiro.y-7};
+      const b = {x:tiro.tx,y:tiro.ty-7};
+      const dur = (tiro.arrives-tiro.launched)/1000;
+      const tempo = Math.max(0,(resposta.serverTime-tiro.launched)/1000);
+      if (tempo<dur) projéteis.push({
+        chave:dono+":"+tiro.id,tipo:GOLPES[tiro.weapon].efeito,a,b,x:a.x,y:a.y,
+        ang:Math.atan2(b.y-a.y,b.x-a.x),dur,tempo,impacto:()=>{},
+      });
+    }
+    for (const impacto of fonte.impacts ?? []) {
+      if (impactos.has(impacto.id)) continue;
+      const pendente = projéteis.findIndex(tiro=>tiro.chave===dono+":"+impacto.id);
+      if (pendente>=0) projéteis.splice(pendente,1);
+      efeitoCombate(impacto.weapon==="arco" ? "estocada" : "arcano",impacto.x,impacto.y-7,22,0,.28);
+      if (impacto.damage>0) {
+        if (dono==="local")
+          somVFX(GOLPES[impacto.weapon].efeito,impacto.weapon==="arco" ? 382 : 510,"impacto");
+        texto(impacto.x,impacto.y-20,String(impacto.damage),impacto.critical ? "#fbe7a8" : "#d7e9ff");
+      }
     }
   }
 }

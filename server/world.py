@@ -196,6 +196,9 @@ def combat_profile(register):
             "defense":3+build.get("vigor",0)+(3 if register.get("titulo")=="Sobrevivente do Limiar" else 2*bool(register.get("titulo")))+
                       sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2+2*min(3,imbuements.count("guarda")),
             "lifesteal":min(3,imbuements.count("sede")),
+            "projectile": (weapon_type if weapon_type in ("arco","cajado") else
+                           {"arqueiro":"arco","mago":"cajado","clerigo":"cajado"}.get(register["classe"])
+                           if not weapon_type and unified else None),
             "skill":register.get("habilidade",0), "specialty":register.get("especializacao"),
             "arcane": 1+min(.45,spirit*.015), "healing": 1+min(.3,spirit*.01)}
 
@@ -410,6 +413,58 @@ def strike(fight, target, amount):
         fight["count"] += 1
 
 
+def launch_projectile(fight, target, power, critical, now, weapon, action=None):
+    x, y = fight["x"],fight["y"]
+    distance = hypot(target["x"]-x,target["y"]-y)
+    speed = 490 if weapon=="arco" else 310
+    if action in ("tecnica","suprema"):
+        speed = 500
+    flight = max(110,ceil(1000*distance/speed))
+    flights = fight.setdefault("projectiles",[])
+    if len(flights)<32:
+        flights.append({"id":fight["seq"]*32+len(flights),"weapon":weapon,"action":action,
+                        "x":x,"y":y,"tx":target["x"],"ty":target["y"],"target":target["id"],
+                        "launched":now,"arrives":now+flight,"power":power,"critical":critical,"room":fight["room"]["arte"]})
+
+
+def practice(fight, action):
+    if fight["type"]!="treino":
+        practiced = fight.setdefault("practiced",{})
+        practiced[action] = min(10,practiced.get(action,0)+1)
+
+
+def tick_projectiles(fight, now):
+    if "projectiles" not in fight:
+        return
+    effects = [impact for impact in fight.get("impacts",[]) if now-impact["time"]<=750]
+    remaining = []
+    for shot in fight["projectiles"]:
+        if shot["room"]!=fight["room"]["arte"]:
+            continue
+        if now<shot["arrives"]:
+            remaining.append(shot)
+            continue
+        mob = next((m for m in fight["enemies"] if m["id"]==shot["target"] and m["vida"]>0),None)
+        landed = (mob and hypot(mob["x"]-shot["tx"],mob["y"]-shot["ty"]) <= (37 if mob["chefe"] else 26)
+                  and clear_path(fight.get("room"),shot["x"],shot["y"],mob["x"],mob["y"]))
+        if landed:
+            strike(fight,mob,shot["power"])
+            if shot["action"] and not any(hit.get("action")==shot["action"] and hit["id"]//32==shot["id"]//32
+                                          and hit["damage"] for hit in effects):
+                practice(fight,shot["action"])
+        effects.append({"id":shot["id"],"time":now,"weapon":shot["weapon"],"action":shot["action"],
+                        "x":mob["x"] if landed else shot["tx"],"y":mob["y"] if landed else shot["ty"],
+                        "damage":shot["power"] if landed else 0,"critical":shot["critical"]})
+    fight["projectiles"] = remaining
+    fight["impacts"] = effects
+
+
+def projectile_view(fight):
+    return [{key:value for key,value in shot.items() if key not in ("target","power","critical","room")}
+            for shot in fight.get("projectiles",[])]
+
+
+
 def targets(fight):
     return [m for m in fight["enemies"] if m["vida"] > 0]
 
@@ -558,7 +613,9 @@ def tick(fight, t):
             tick_companions(fight,t)
     if fight["vida"] <= 0:
         fight["state"] = "derrota"
-    elif fight["type"]=="prova":
+    else:
+        tick_projectiles(fight,t)
+    if fight["state"]=="active" and fight["type"]=="prova":
         trial_tick(fight,t)
 
 
@@ -622,6 +679,7 @@ def ability(fight, name, now, random, allies=()):
                 healed += amount
         fight["contribution"] = fight.get("contribution",0)+healed
     hits = []
+    ranged = classe=="arqueiro" and name in ("tecnica","suprema")
     if multiplier:
         for mob in mobs:
             if hypot(mob["x"]-origin["x"],mob["y"]-origin["y"])>profile["radius"]:
@@ -634,14 +692,16 @@ def ability(fight, name, now, random, allies=()):
             if classe == "mago":
                 power *= 1.35*stats.get("arcane",1)
             damage = round(power)
+            if ranged:
+                launch_projectile(fight,mob,damage,critical,now,"arco",name)
+                continue
             strike(fight,mob,damage)
             hits.append({"id":mob["id"],"x":mob["x"],"y":mob["y"],"damage":damage,"critical":critical})
             if name in ("gelo","pulso") or name=="tecnica" and classe not in ("arqueiro","assassino"):
                 mob["frozen"] = now+(450 if mob["chefe"] else 1250)
     if fight["type"]!="treino" and (hits or healed or fight["vida"]>life_before
             or name in ("barreira","furia") and nearest and distance(nearest)<130):
-        practiced = fight.setdefault("practiced",{})
-        practiced[name] = min(10,practiced.get(name,0)+1)
+        practice(fight,name)
     fight["event"] = {"seq":fight["seq"],"action":name,"hits":hits,
                       "x":origin["x"],"y":origin["y"],"damage":sum(hit["damage"] for hit in hits)}
 
@@ -673,6 +733,7 @@ def command(fight, action, target, now, random, allies=()):
         fight["next"]["contact"] = now+min(stats["cadence"], 360)
         dealt = 0
         critical = False
+        projectile = stats.get("projectile") if action=="attack" else None
         if (mob and hypot(mob["x"]-fight["x"], mob["y"]-fight["y"]) <= stats["reach"]+(55 if mana else 0)
                 and clear_path(fight.get("room"), fight["x"], fight["y"], mob["x"], mob["y"])):
             critical = random.randrange(100) < 12+8*(especialidade == "assassino")
@@ -683,7 +744,11 @@ def command(fight, action, target, now, random, allies=()):
                 dealt += 8*(especialidade in ("mago","guerreiro"))
                 if especialidade == "clerigo":
                     fight["vida"] = min(fight["vidaMax"],fight["vida"]+11)
-            strike(fight, mob, dealt)
+            if projectile:
+                launch_projectile(fight,mob,dealt,critical,now,projectile)
+                dealt = 0
+            else:
+                strike(fight,mob,dealt)
         fight["event"] = {"seq": fight["seq"], "action": action, "target": mob["id"] if mob else None,
                           "damage": dealt, "critical": critical}
     elif action == "guard" and fight["stamina"] >= 12:
@@ -913,4 +978,5 @@ def describe(fight, now):
             "summonCooldowns":{identity:max(0,fight["next"].get("summon:"+identity,0)-now) for identity in fight.get("army",{})},
             "cooldowns": {action:max(0,fight["next"].get(action,0)-now)
                           for action in (*COMMANDS,*fight.get("abilities",{}))},
+            "projectiles":projectile_view(fight),"impacts":fight.get("impacts",[]),
             "enemies": [{k:v for k,v in m.items() if k != "next"} for m in targets(fight)]}

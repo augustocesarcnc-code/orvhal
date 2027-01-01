@@ -3033,7 +3033,13 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
     await page.keyboard.up("w");
   }
   await botao(page,"Atacar · 1").click();
-  await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo.event?.damage>0);
+  await page.evaluate(async()=>{
+    const {runtime} = await import("/src/runtime.js");
+    const fim = Date.now()+5500;
+    while (Date.now()<fim && !runtime.mundo?.impacts?.some(hit=>hit.damage>0))
+      await new Promise(resolve=>setTimeout(resolve,30));
+    if (!runtime.mundo?.impacts?.some(hit=>hit.damage>0)) throw Error("Flecha oficial não acertou o alvo");
+  });
   await page.screenshot({path:"artifacts/ascensao53-cripta.png",animations:"disabled"});
   await page.reload();
   await entrar(page);
@@ -3080,8 +3086,9 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   } finally {
     await page.keyboard.up("s");
   }
-  await botao(page,"Fugir").click();
-  await page.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
+  const fugir = botao(page,"Fugir");
+  if (await fugir.isVisible()) await fugir.click();
+  await page.locator("body.em-combate").waitFor({state:"hidden"});
   const estado = await (await page.request.get(url+"/api/campaign")).json();
   assert.equal(estado.characters[0].registroOficial.migration,1);
   assert.equal(estado.characters[0].cristaisMana,0);
@@ -3105,7 +3112,7 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   assert.equal(combate.loot.item.up,0);
   await page.keyboard.press("Tab");
   await page.keyboard.press("e");
-  await page.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
+  await page.locator("body.em-combate").waitFor({state:"hidden"});
   const final = await (await page.request.get(url+"/api/campaign")).json();
   assert.equal(final.characters[0].cristaisMana,42);
   assert.equal(final.characters[0].bag[0].id,combate.loot.item.id);

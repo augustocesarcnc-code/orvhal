@@ -311,10 +311,37 @@ class WorldTransaction(unittest.TestCase):
                 world.advance(fight,{"seq":1,"command":"suprema","mana":9999},self.clock)
                 self.assertEqual(fight["mana"],mana-40)
                 self.assertEqual(fight["event"]["action"],"suprema")
-                self.assertEqual(fight["event"]["damage"]>0,classe!="guardiao")
+                if classe=="arqueiro":
+                    self.assertTrue(fight["projectiles"])
+                    self.assertEqual(fight["event"]["damage"],0)
+                    world.tick_projectiles(fight,max(shot["arrives"] for shot in fight["projectiles"]))
+                    self.assertTrue(any(hit["damage"]>0 for hit in fight["impacts"]))
+                else:
+                    self.assertEqual(fight["event"]["damage"]>0,classe!="guardiao")
                 fight["mana"] = mana
                 world.advance(fight,{"seq":2,"command":"suprema","cooldown":0},self.clock+700)
                 self.assertEqual(fight["event"]["seq"],1)
+
+    def test_ranged_attack_uses_server_flight_time_and_can_miss(self):
+        register = self.official()
+        register.update(migration=1,classe="arqueiro")
+        fight = world.start(register,{"rank":0,"type":"comum"},self.clock)
+        target = fight["enemies"][0]
+        target.update(x=fight["x"],y=fight["y"]-110)
+        original = target["vida"]
+        world.advance(fight,{"seq":1,"command":"attack","target":target["id"],"damage":99999},self.clock)
+        self.assertEqual(target["vida"],original)
+        shot = fight["projectiles"][0]
+        restored = json.loads(json.dumps(fight))
+        world.tick_projectiles(restored,shot["arrives"]-1)
+        self.assertEqual(restored["enemies"][0]["vida"],original)
+        world.tick_projectiles(restored,shot["arrives"])
+        self.assertLess(restored["enemies"][0]["vida"],original)
+        world.tick_projectiles(fight,shot["arrives"]-1)
+        target["x"] += 65
+        world.tick_projectiles(fight,shot["arrives"])
+        self.assertEqual(target["vida"],original)
+        self.assertEqual(fight["impacts"][0]["damage"],0)
 
     def test_unified_restart_restores_migration_and_live_instance(self):
         self.change("migrate")

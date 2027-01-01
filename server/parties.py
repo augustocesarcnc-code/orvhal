@@ -81,6 +81,7 @@ def player_view(arena, seat, now):
     result["party"] = [{"id":key,"name":p["name"],"class":p["class"],"looks":p["looks"],
                         "x":p["x"],"y":p["y"],"life":max(0,p["vida"]),"maxLife":p["vidaMax"],
                         "direction":p["dir"],"event":p["event"],"state":p["state"],"team":p.get("team"),
+                        "projectiles":world.projectile_view(p),"impacts":p.get("impacts",[]),
                         "summons":list(p.get("activeSummons",{}).values()) if p["state"]=="active" and now-p["seen"]<=RECONNECT_WINDOW else [],
                         "online":now-p["seen"]<=RECONNECT_WINDOW}
                        for key,p in arena["players"].items() if key!=seat]
@@ -141,6 +142,7 @@ def tick(arena, now):
 def step_actor(arena, actor, now, summon=False):
     simulation = {**arena,**actor}
     if summon:
+        world.tick_projectiles(simulation,now)
         world.tick_summon(simulation,now)
     else:
         world.tick_actor(simulation,now)
