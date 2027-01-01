@@ -1,3 +1,4 @@
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
 import { notificar } from "./sistema.js";
 import { telaOperacoes } from "./operations.js";
 import { ganharXP } from "./progression.js";
@@ -19,11 +20,13 @@ const QUESTS = [
 ];
 
 function abaQuests(d) {
-  const q = dia();
+  const oficial = modoOficial();
+  const q = oficial ? fichaOficial()?.agendaCampo ?? {pego:{}} : dia();
   for (const [k, n, meta] of QUESTS)
     bt(
-      `${n}: ${Math.min(q[k], meta)}/${meta}${q.pego[k] ? " (recebida)" : " · 50 Cristais de Mana e 1 ponto"}`,
+      `${n}: ${Math.min(q[k] ?? 0, meta)}/${meta}${q.pego[k] ? " (recebida)" : " · 50 Cristais de Mana e 1 ponto"}`,
       () => {
+        if (oficial) return void açãoOficial("claimFieldQuest",{objective:k});
         q.pego[k] = true;
         s.cristaisMana += 50;
         s.pts++;
@@ -32,7 +35,7 @@ function abaQuests(d) {
         feito();
       },
       el("div", "", d),
-      q[k] < meta || q.pego[k],
+      (q[k] ?? 0) < meta || q.pego[k],
     );
 }
 

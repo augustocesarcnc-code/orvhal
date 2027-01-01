@@ -72,6 +72,7 @@ import { abaGuilda } from "./guilds.js";
 import { telaForja } from "./forja.js";
 import {
   HAB,
+  CHAVES_HABILIDADES,
   habilidade,
   suprema,
   pulsoIntervalar,
@@ -413,6 +414,8 @@ function menu() {
         b.title = `${HAB[i][0]} · ${cost} EN · ${cooldown/1000} s`;
       });
       ações.push(["Suprema","suprema","E","pulso"]);
+      if (oficiais.tecnica?.available) ações.push([oficiais.tecnica.name,"tecnica","P","pulso"]);
+      if (oficiais.pulso?.available) ações.push([oficiais.pulso.name,"pulso","Y","pulso"]);
     } else ações.push(["Técnica","skill","2","pulso"]);
     ações.push(["Guarda","guard","H","escudo"],["Esquiva","dash",oficiais ? "C" : "X","avanco"]);
     if (runtime.mundo.raid) slot(iconeCombate("pulso"),"Canal da raid",()=>abrir("canalRaid"),null,"");
@@ -626,7 +629,7 @@ function menu() {
         d,
       );
   }
-  if (runtime.aba === "quests") modoOficial() ? telaSistema(d) : abaQuests(d);
+  if (runtime.aba === "quests") abaQuests(d);
   if (runtime.aba === "sistema") telaSistema(d);
   if (runtime.aba === "exp") {
     bt("Rotas do continente", () => abrir("rotaMaritima"), d, runtime.ativo);
@@ -961,6 +964,20 @@ export function abaPoderes(d) {
     el("p",`Técnica oficial · grau ${ficha.habilidade ?? 0}/5. O aprendizado consome uma Pedra Rúnica.`,d);
     bt("Aprimorar técnica",()=>void açãoOficial("skill"),d,!s.materiais.runa ||
       (ficha.habilidade ?? 0)>=5 || s.lv<3+(ficha.habilidade ?? 0));
+    const especialidade = ESPECIALIZACOES[s.classe];
+    if (ficha.especializacao===s.classe && especialidade) {
+      const grau = ficha.talentosOficiais?.[s.classe] ?? 0;
+      const nível = Math.floor((ficha.dominioHabilidades?.[CHAVES_HABILIDADES[especialidade.pratica]] ?? 0)/10);
+      el("h3",especialidade.nome,d);
+      el("p",`Talento ${grau}/3 · ${especialidade.secreto} ${grau>=2 ? "· P" : "no grau 2"}`,d);
+      if (grau<3) bt(`Desenvolver talento · ${3*(grau+1)} Créditos`,()=>void açãoOficial("learnTalent"),d,
+        nível<grau+1 || (ficha.creditosSistema ?? 0)<3*(grau+1));
+    }
+    el("h3","Domínio das técnicas",d);
+    for (const [i,chave] of CHAVES_HABILIDADES.entries()) {
+      const usos = ficha.dominioHabilidades?.[chave] ?? 0;
+      el("p",`${HAB[i][0]} · ${Math.floor(usos/10)}/5 · ${usos}/50 usos confirmados`,d);
+    }
     return;
   }
   el(

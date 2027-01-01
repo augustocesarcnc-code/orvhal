@@ -481,6 +481,7 @@ export function telaSistema(pai) {
   if (modoOficial()) {
     const ficha = fichaOficial();
     jornada(pai);
+    if (ficha.especializacao) bt("Abrir habilidades e talentos",()=>abrir("poder"),pai);
     const hoje = new Date().toISOString().slice(0,10);
     const tarefa = ficha.diario?.dia === hoje ? ficha.diario : null;
     const missões = secao(pai,"INTERVALO","Tarefa diária",`${tarefa?.vitorias ?? 0}/2 vitórias oficiais · 25 Cristais de Mana e 3 Créditos do Sistema`);

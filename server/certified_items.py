@@ -271,6 +271,18 @@ def manage(register, shared, stacks, data, random=None):
         current = register.setdefault("atributos",{})
         current[attribute] = current.get(attribute,0)+1
         register["pontos"] -= 1
+    elif command=="learnTalent":
+        classe = register["classe"]
+        talents = register.setdefault("talentosOficiais",{})
+        grade = talents.get(classe,0)
+        base = world.ABILITIES[world.SPECIALTIES[classe]["pratica"]][0]
+        practice = register.get("dominioHabilidades",{}).get(base,0)
+        price = 3*(grade+1)
+        require(register.get("migration")==1 and register.get("especializacao")==classe and grade<3
+                and practice>=10*(grade+1) and register.get("creditosSistema",0)>=price,
+                "O talento exige especialização, domínio da técnica-base e Créditos do Sistema.")
+        register["creditosSistema"] -= price
+        talents[classe] = grade+1
     elif command == "skill":
         level = register.get("habilidade",0)
         require(level < 5 and register["nivel"] >= 3+level and materials.get("runa",0)>0,

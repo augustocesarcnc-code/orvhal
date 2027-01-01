@@ -14,7 +14,7 @@ CONTRACTS = {
     row[0]:tuple(row[4:9]) for row in json.loads(
         (Path(__file__).resolve().parents[1]/"src"/"contratos-associacao.json").read_text())
 }
-ACTIONS = ("hunterLicense","acceptContract","claimContract","claimContainment","authorizeVoyage","purchaseTrialKey")
+ACTIONS = ("hunterLicense","acceptContract","claimContract","claimContainment","authorizeVoyage","purchaseTrialKey","claimFieldQuest")
 ISLANDS = json.loads(Path(__file__).with_name("routes.json").read_text())["ilhas"]
 
 
@@ -81,6 +81,30 @@ def finish_trial(register, fight, now):
             titles.append("Vigia do Intervalo")
     register.setdefault("provas",{})[route] = now
     signal(register,"prova:"+route)
+
+
+FIELD_GOALS = {"mortes":15,"fendas":1,"exp":1}
+
+
+def field_journal(register, now):
+    current = register.get("agendaCampo",{})
+    return current if current.get("dia")==now//DAY else {"dia":now//DAY,"pego":{}}
+
+
+def progress_field(register, now, **counts):
+    current = register["agendaCampo"] = field_journal(register,now)
+    for key,value in counts.items():
+        current[key] = min(FIELD_GOALS[key],current.get(key,0)+value)
+
+
+def claim_field(register, objective, now):
+    current = field_journal(register,now)
+    require(isinstance(objective,str) and objective in FIELD_GOALS
+            and current.get(objective,0)>=FIELD_GOALS[objective] and not current["pego"].get(objective),
+            "Cumpra o objetivo de campo válido ou aguarde a próxima missão.")
+    current["pego"][objective] = True
+    register["cristais"] = min(999999,register["cristais"]+50)
+    register["pontos"] = register.get("pontos",0)+1
 
 
 def license_for(register):
@@ -202,6 +226,9 @@ def manage(register, character, data, now=None):
     now = int(time()) if now is None else now
     require(register and register.get("migration")==1,"Ative seu registro oficial em Auren.")
     command = data["command"]
+    if command=="claimFieldQuest":
+        claim_field(register,data.get("objective"),now)
+        return
     if command=="hunterLicense":
         license_for(register)
         return

@@ -6,8 +6,10 @@ from time import time
 from uuid import uuid4
 
 if __package__:
+    from .journey import progress_field
     from .registry import association_reputation, grant_experience, require
 else:
+    from journey import progress_field
     from registry import association_reputation, grant_experience, require
 
 ASSETS = Path(__file__).resolve().parents[1]/"src"
@@ -100,6 +102,7 @@ def claim(register, data, now):
     register["cristais"] = min(999999,register["cristais"]+reward)
     grant_experience(register,mileage)
     if factor:
+        progress_field(register,now,exp=1)
         register["patrulhasConcluidas"] = register.get("patrulhasConcluidas",0)+1
         register["merito"] = min(99999,register.get("merito",0)+(5 if factor==1 else 3))
         stash = register.setdefault("materiais",{})

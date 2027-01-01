@@ -255,3 +255,17 @@ O Comando da Associação usa o relógio e a resolução da patrulha no servidor
 ### Mercado e retorno oficiais
 
 Armeiros e comerciantes regionais voltam ao catálogo do personagem oficial. O registro valida o produto, preço, requisitos, vaga e estoque diário antes de creditar a peça em +0. Pedras de Retorno são compradas na Alquimia e consumidas atomicamente com a retirada nas rotas permitidas. As Fendas Vermelhas, as provações e as operações marítimas mantêm suas próprias condições de saída.
+
+### Auditoria de encerramento da Etapa 5.3
+
+O percurso principal disponível, da licença de Seren ao epílogo das Duas Margens, foi concluído por uma personagem nova em teste automatizado. Os testes também abriram uma raid pelo painel Grupo e pelo embarque em Valdrak, enviaram uma mensagem entre grupos e entraram na Caverna das Marés com duas contas no Chromium. Neste último cenário, a vitória de superfície foi preparada no banco de teste para verificar a transição. O teste ao vivo de carga usou contas de jogo distintas sob automação.
+
+| Área | Fonte oficial nesta revisão | Pendência para encerrar |
+| --- | --- | --- |
+| Combate e habilidades | `server/world.py` resolve mana, vida, dano, recargas, invocações e validade da ação. Após vitórias, registra usos que contribuíram para o combate, evolução dos talentos, técnicas de especialização e Pulso do Intervalo. | A regra de chegada do projétil e a Égide Rúnica precisam de paridade completa em `server/world.py` e `src/skills.js`. |
+| Campanha e missões | `server/journey.py` e `server/patrols.py` controlam capítulos, provas, créditos, missões diárias da Associação, patrulhas, credenciais e arquivos de Inteligência. A interface exibe dados confirmados e envia intenções. | Cena, diálogos e eventos secundários das rotas continentais ainda precisam de integração em `src/roteiro.js`, `src/expedicoes.js` e `server/world.py`. |
+| Itens, comércio e patrimônio | `server/certified_items.py` valida catálogo, estoque diário, cristais, forja, baús, posse, troféus e transferência. A interface usa o arsenal e os modelos existentes. | Faltam regras de coleta e saques de campo, imbuimento, reciclagem e equivalência de algumas receitas entre `src/expedicoes.js`, `src/forja.js` e `server/certified_items.py`. |
+| Grupos, raids e cavernas | `server/parties.py`, `server/raids.py` e `server/world.py` controlam formação, embarque, luta, comunicação, contribuição, portas e segredos. | Medir sessões prolongadas e múltiplas instâncias simultâneas antes de ampliar a capacidade publicada. A validação em Chromium cobre duas contas automatizadas. A carga local cobre dez sessões automatizadas. |
+| Migração e transição | `server/campaign.py` e `server/migration.py` isolam os registros verificados e preservam os originais arquivados. O salvamento genérico fica restrito às preferências após a migração. | As partidas legadas continuam disponíveis para personagens ainda não migrados. `src/save.js`, `src/combat.js`, `server/campaign.py` e `server/migration.py` concentram a retirada após comprovar a paridade restante e testar recuperação em homologação. |
+
+A Etapa 5.3 permanece em validação. A avaliação de prontidão mantém a Etapa 6 bloqueada pela paridade de jogabilidade, encerramento dos fluxos legados e validação prolongada do multiplayer.

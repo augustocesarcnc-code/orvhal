@@ -592,6 +592,35 @@ class WorldTransaction(unittest.TestCase):
         self.assertEqual(self.send("input",**package)["state"],"retirada")
         self.assertEqual(self.official()["materiais"]["retorno"],2)
 
+    def test_daily_field_objective_and_mastery_use_authoritative_progress(self):
+        self.change("migrate")
+        self.change("certified",422,command="claimFieldQuest",objective="fendas")
+        self.win()
+        self.change("certified",command="claimFieldQuest",objective="fendas")
+        self.change("certified",422,command="claimFieldQuest",objective="fendas")
+        self.assertEqual(self.official()["cristais"],92)
+        register = self.official()
+        register.update(especializacao="guerreiro",nivel=8,creditosSistema=20,
+                        dominioHabilidades={"onda":19})
+        fight = world.start(register,{"rank":0},self.clock)
+        self.assertFalse(fight["abilities"]["tecnica"]["available"])
+        self.assertEqual(fight["abilities"]["onda"]["cooldown"],7800)
+        boss = fight["enemies"][0]
+        boss.update(x=fight["x"],y=fight["y"]-55)
+        class FixedDraw:
+            def randrange(self, bound):
+                return bound-1
+        world.command(fight,"onda",None,self.clock,FixedDraw())
+        self.assertEqual(register["dominioHabilidades"]["onda"],19)
+        world.gain_practice(register,fight)
+        self.assertEqual(register["dominioHabilidades"]["onda"],20)
+        for _ in range(2):
+            certified_items.manage(register,[],{},{"command":"learnTalent"})
+        rebuilt = world.start(register,{"rank":0},self.clock)
+        self.assertEqual(rebuilt["abilities"]["tecnica"]["name"],"Cisma de Aço")
+        self.assertTrue(rebuilt["abilities"]["tecnica"]["available"])
+        self.assertEqual(register["creditosSistema"],11)
+
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()
         register.update(rank=3, despertar=self.clock//1000)

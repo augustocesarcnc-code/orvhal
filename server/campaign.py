@@ -75,6 +75,7 @@ def public_state(revision, state):
                     character[FIELD]["entidades"] = summons.roster(registered)
                     character[FIELD]["evidenciasPatrulha"] = patrols.evidence(registered)
                     character[FIELD]["credenciaisDisponiveis"] = patrols.credentials(registered)
+                    character[FIELD]["agendaCampo"] = journey.field_journal(registered,time_ns()//1_000_000_000)
                     if active_patrol := registered.get("patrulhaAtiva"):
                         character[FIELD]["patrulhaAtiva"] = {key:active_patrol[key]
                                                            for key in ("id","nome","local","equipe","fim")}
@@ -293,6 +294,7 @@ def settle_world(register, fight, now):
         record(register,{"id":fight["id"],"guardiao":fight["trial"]["name"],"quando":now//1000,
                          "resultado":fight["state"],"tipo":"prova"})
         if fight["state"]=="vitória":
+            world.gain_practice(register,fight)
             loot = certified_items.exclusive_reward(register,fight,SystemRandom())
             if loot:
                 register.setdefault("itens",[]).append(loot)
@@ -310,6 +312,11 @@ def settle_world(register, fight, now):
             if "players" in fight:
                 register["vitoriasGrupo"] = register.get("vitoriasGrupo",0)+1
             journey.finish(register,fight,now//1000)
+            world.gain_practice(register,fight)
+            if fight["type"] in ("expedicao","maritima"):
+                journey.progress_field(register,now//1000,exp=1)
+            elif fight["type"] in ("comum","dupla","vermelha","secreta","oculta","individual"):
+                journey.progress_field(register,now//1000,fendas=1,mortes=fight["count"])
         loot = certified_items.reward(register,fight,now=now//1000)
         if loot:
             register["historico"][0]["saque"] = loot

@@ -31,6 +31,7 @@ PROFILES = {
     "guerreiro": (96, 450, 23), "arqueiro": (235, 620, 21), "mago": (205, 650, 20),
     "clerigo": (150, 570, 20), "guardiao": (91, 510, 22), "assassino": (78, 370, 22),
 }
+SPECIALTIES = json.loads((Path(__file__).resolve().parents[1]/"src"/"especializacoes.json").read_text())
 WEAPONS = {
     "espada": (101,445,0), "montante": (123,680,8), "machado": (116,620,6),
     "lanca": (159,495,2), "maça": (95,600,5), "adaga": (77,345,0),
@@ -152,7 +153,7 @@ def spawn_trial_wave(fight, phase):
     hp = (62 if strong else 23)+min(18,phase*3)
     for n,x in enumerate((548,599,651)):
         invader = enemy(phase*10+n,"Vigia do Intervalo",x,579+n*6,hp)
-        invader["tema"] = ["vampire","#9c91c4"] if strong else ["caveira","#a9a6d3"]
+        invader["tema"] = SPECIALTIES[trial["target"]]["inimigos"] if strong else ["caveira","#a9a6d3"]
         fight["enemies"].append(invader)
 
 
@@ -193,6 +194,34 @@ def combat_profile(register):
                       sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2,
             "skill":register.get("habilidade",0), "specialty":register.get("especializacao"),
             "arcane": 1+min(.45,spirit*.015), "healing": 1+min(.3,spirit*.01)}
+
+
+def ability_profiles(register):
+    practice = register.get("dominioHabilidades",{})
+    result = {}
+    for name,cost,cooldown,level,radius,multiplier in ABILITIES:
+        grade = min(5,practice.get(name,0)//10)
+        result[name] = {"cost":cost,"cooldown":round(cooldown*(1-.025*grade)),
+                        "level":level,"radius":radius,"multiplier":multiplier,
+                        "available":register["nivel"]>=level,"grade":grade}
+    classe = register["classe"]
+    specialty = SPECIALTIES[classe]
+    talent = register.get("talentosOficiais",{}).get(classe,0)
+    if register.get("especializacao")==classe:
+        result["tecnica"] = {"cost":28,"cooldown":19000,"level":1,"radius":specialty["raio"],
+                             "multiplier":2.25,"available":talent>=2,"name":specialty["secreto"]}
+        if talent==3:
+            result["suprema"]["ascended"] = True
+    if register.get("missoes",{}).get("individual"):
+        result["pulso"] = {"cost":26,"cooldown":22000,"level":1,"radius":115,
+                          "multiplier":1.4,"available":True,"name":"Pulso do Intervalo"}
+    return result
+
+
+def gain_practice(register, fight):
+    learned = register.setdefault("dominioHabilidades",{})
+    for name,count in fight.get("practiced",{}).items():
+        learned[name] = min(50, learned.get(name,0)+count)
 
 
 def start(register, data, now, guild_member=False):
@@ -255,11 +284,7 @@ def start(register, data, now, guild_member=False):
         room = room or plan(rank,kind)
         fight["room"] = room
         fight["route"] = route if expedition else None
-        fight["abilities"] = {
-            name: {"cost":cost,"cooldown":cooldown,"level":level,"radius":radius,"multiplier":multiplier,
-                   "available":register["nivel"]>=level}
-            for name,cost,cooldown,level,radius,multiplier in ABILITIES
-        }
+        fight["abilities"] = ability_profiles(register)
         fight["class"] = register["classe"]
         fight["returnStones"] = register.get("materiais",{}).get("retorno",0)
         fight["returnStonesUsed"] = 0
@@ -537,6 +562,9 @@ def ability(fight, name, now, random, allies=()):
     nearest = min(mobs,key=distance,default=None)
     if name == "meteoro" and (not nearest or distance(nearest)>stats["reach"]+55):
         return
+    if name=="tecnica" and classe not in ("guardiao","clerigo") and (not nearest or distance(nearest)>profile["radius"]):
+        return
+    life_before = fight["vida"]
     fight["mana"] -= profile["cost"]
     fight["next"][name] = now+profile["cooldown"]
     fight["next"]["contact"] = now+650
@@ -555,8 +583,18 @@ def ability(fight, name, now, random, allies=()):
         fight["evade"] = now+(7000 if classe=="guardiao" else 5000)
     elif name == "furia":
         fight["fury"] = now+8000
+    elif name=="tecnica":
+        if classe=="guardiao":
+            fight["evade"] = now+5000
+        elif classe=="clerigo":
+            fight["vida"] = min(fight["vidaMax"],fight["vida"]+round(fight["vidaMax"]*.30))
+        elif classe=="assassino":
+            mobs.sort(key=lambda mob:mob["vida"]/mob["max"])
+            mobs = [mob for mob in mobs if distance(mob)<=profile["radius"]][:1]
+        elif classe=="arqueiro":
+            mobs = sorted(mobs,key=distance)[:3]
     elif name == "suprema":
-        multiplier = SUPREMES[classe]
+        multiplier = SUPREMES[classe]*(1.12 if profile.get("ascended") else 1)
         if classe in ("clerigo","guardiao"):
             fight["vida"] = fight["vidaMax"]
         if classe == "guardiao":
@@ -576,15 +614,21 @@ def ability(fight, name, now, random, allies=()):
             if hypot(mob["x"]-origin["x"],mob["y"]-origin["y"])>profile["radius"]:
                 continue
             critical = random.randrange(100)<12
-            power = stats["power"] * multiplier * (1+.15*stats["skill"])
+            power = stats["power"] * multiplier * (1+.15*stats["skill"]+.04*profile.get("grade",0))
+            if name=="tecnica" and classe=="assassino" and mob["vida"]<mob["max"]*.4:
+                power *= 1.55
             power *= (1.5 if fight.get("fury",0)>now else 1)*(1.5 if critical else 1)
             if classe == "mago":
                 power *= 1.35*stats.get("arcane",1)
             damage = round(power)
             strike(fight,mob,damage)
             hits.append({"id":mob["id"],"x":mob["x"],"y":mob["y"],"damage":damage,"critical":critical})
-            if name == "gelo":
-                mob["frozen"] = now+1250
+            if name in ("gelo","pulso") or name=="tecnica" and classe not in ("arqueiro","assassino"):
+                mob["frozen"] = now+(450 if mob["chefe"] else 1250)
+    if fight["type"]!="treino" and (hits or healed or fight["vida"]>life_before
+            or name in ("barreira","furia") and nearest and distance(nearest)<130):
+        practiced = fight.setdefault("practiced",{})
+        practiced[name] = min(10,practiced.get(name,0)+1)
     fight["event"] = {"seq":fight["seq"],"action":name,"hits":hits,
                       "x":origin["x"],"y":origin["y"],"damage":sum(hit["damage"] for hit in hits)}
 

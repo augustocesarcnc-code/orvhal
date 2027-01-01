@@ -202,7 +202,7 @@ export function telaEmbarque(pai) {
   );
   aviso.type = "checkbox";
   const apto = oficial ? Boolean(oficial.convocacoes?.[escolha] &&
-    (modo!=="raid" || s.guilda || s.guildaFundada) && s.lv>=ilha.nivel && meuRank()>=ilha.rank) : podeEmbarcar(escolha,modo);
+    (modo!=="raid" || s.guilda || s.guildaFundada) && s.lv>=ilha.nivel && oficial.rank>=ilha.rank) : podeEmbarcar(escolha,modo);
   if (!apto)
     el(
       "p",

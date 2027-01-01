@@ -169,7 +169,7 @@ function reconciliar(atual, resposta) {
       vida:p.life,max:p.maxLife,opacidade:p.online && (p.life>0 || p.id.startsWith("npc:")) ? 1 : .42});
     if (p.event && p.event.seq!==aliado.seq && (p.life>0 || p.id.startsWith("npc:"))) {
       aliado.seq = p.event.seq;
-      const perfil = MOVIMENTOS[p.event.action==="suprema" ? p.class : p.event.action] ?? GOLPES[armas[p.class]];
+      const perfil = MOVIMENTOS[["suprema","tecnica"].includes(p.event.action) ? p.class : p.event.action] ?? GOLPES[armas[p.class]];
       if (p.event.action==="attack" || p.event.hits)
         animarCombate(aliado,perfil,()=>{},{classe:p.class,habilidade:Boolean(p.event.hits)});
     }
@@ -187,7 +187,7 @@ function reconciliar(atual, resposta) {
     if (alvo) runtime.h.ang = Math.atan2(alvo.y-runtime.h.y,alvo.x-runtime.h.x);
     const classe = fichaDoMundo()?.classe;
     if (evento.hits) {
-      const especial = evento.action === "suprema";
+      const especial = ["suprema","tecnica"].includes(evento.action);
       const perfil = MOVIMENTOS[especial ? classe : evento.action];
       const h = runtime.h;
       const primeiro = evento.hits[0];
