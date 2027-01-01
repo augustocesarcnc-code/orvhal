@@ -643,6 +643,20 @@ class WorldTransaction(unittest.TestCase):
                 self.assertEqual(slot["cristais"],0)
         self.assertEqual(self.db.execute("PRAGMA quick_check").fetchone()[0],"ok")
 
+        request(1,"raidReady",ready=True)
+        request(3,"raidReady",ready=True)
+        expired = request(1,"raidStart",route="nharok")["world"]
+        self.clock = expired["deadline"]+1
+        # Readiness after a period of inactivity must close the old encounter first.
+        request(1,"raidReady",ready=True)
+        request(3,"raidReady",ready=True)
+        replacement = request(1,"raidStart",route="nharok")["world"]
+        self.assertNotEqual(replacement["id"],expired["id"])
+        for account in (1,2,3,4):
+            official = campaign.snapshot(self.db,account)["characters"][0]["registroOficial"]
+            results = [row["resultado"] for row in official["historico"] if row["id"]==expired["id"]]
+            self.assertEqual(results,["expirada"])
+
     def test_cave_passages_trap_and_unique_relic(self):
         register = self.official()
         register.update(migration=1,nivel=20,rank=1,convocacoes={"nharok":True},despertar=1)

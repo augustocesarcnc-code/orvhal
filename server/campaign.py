@@ -353,45 +353,63 @@ def debit_consumption(register, used):
         register["materiais"][item] -= count
 
 
+def settle_party(conn, group, arena, now, account=None, used=None, gathering_reward=None):
+    ended = arena["state"]!="active"
+    roster = raids.members(conn,arena["raid"]) if arena.get("raid") else parties.members(conn,group["id"])
+    for row in roster:
+        own = row["account"]==account
+        if row["seat"] not in arena["players"] or not ended and not own:
+            continue
+        revision, state, last = load(conn,row["account"])
+        register = state["registers"][row["slot"]]
+        if register is None:
+            # An expired encounter cannot act on a slot subsequently deleted.
+            continue
+        if own and used:
+            debit_consumption(register,used)
+        if own and gathering_reward:
+            certified_items.collect(register,arena,gathering_reward)
+        if ended:
+            actor = arena["players"][row["seat"]]
+            outcome = actor["state"] if actor["state"]!="active" else arena["state"]
+            returned = arena["type"]=="expedicao" and actor["state"]=="vitória"
+            if (outcome=="vitória" and not returned and (actor.get("contribution",0)<=0
+                    or now-actor["seen"]>parties.RECONNECT_WINDOW)):
+                outcome = "sem participação"
+            actor["state"] = outcome
+            fight = {**arena,**actor}
+            settle_world(register,fight,now)
+            if "loot" in fight:
+                actor["loot"] = fight["loot"]
+        content = json.dumps(state,ensure_ascii=False,separators=(",",":"))
+        save_campaign(conn,row["account"],revision+1,content,last)
+    parties.save_arena(conn,group,arena)
+
+
+def expire_party(conn, group, now):
+    if not group or not group["arena"] or not 0<group["active_until"]<=now:
+        return
+    arena = json.loads(group["arena"])
+    if arena["state"]=="active":
+        arena["state"] = "expirada"
+        settle_party(conn,group,arena,arena["deadline"])
+
+
 def party_input(conn, account, group, arena, data, now):
     seat = group["seat"]
-    previous = consumption(arena["players"][seat])
+    actor = arena["players"][seat]
+    previous = consumption(actor)
     status, changed = parties.advance(arena,seat,data,now)
     if status==429:
         return status,{"error":"Aguarde o próximo passo da simulação."}
     if changed:
-        used = applied_consumption(previous,arena["players"][seat])
-        actor = arena["players"][seat]
+        used = applied_consumption(previous,actor)
         gathering_reward = actor.pop("gatherReward",None)
-        ended = arena["state"]!="active"
-        if used or gathering_reward or ended:
-            for row in (raids.members(conn,arena["raid"]) if arena.get("raid") else parties.members(conn,group["id"])):
-                own = row["account"]==account
-                if row["seat"] not in arena["players"] or not ended and not own:
-                    continue
-                revision, state, last = load(conn,row["account"])
-                register = state["registers"][row["slot"]]
-                if own and used:
-                    debit_consumption(register,used)
-                if own and gathering_reward:
-                    certified_items.collect(register,arena,gathering_reward)
-                if ended:
-                    actor = arena["players"][row["seat"]]
-                    outcome = actor["state"] if actor["state"]!="active" else arena["state"]
-                    returned = arena["type"]=="expedicao" and actor["state"]=="vitória"
-                    if (outcome=="vitória" and not returned and (actor.get("contribution",0)<=0
-                            or now-actor["seen"]>parties.RECONNECT_WINDOW)):
-                        outcome = "sem participação"
-                    actor["state"] = outcome
-                    fight = {**arena,**actor}
-                    settle_world(register,fight,now)
-                    if "loot" in fight:
-                        actor["loot"] = fight["loot"]
-                content = json.dumps(state,ensure_ascii=False,separators=(",",":"))
-                save_campaign(conn,row["account"],revision+1,content,last)
-        parties.save_arena(conn,group,arena)
+        if used or gathering_reward or arena["state"]!="active":
+            settle_party(conn,group,arena,now,account,used,gathering_reward)
+        else:
+            parties.save_arena(conn,group,arena)
     return 200,{"world":parties.player_view(arena,seat,now)}
-
 
 
 def mutate_world(conn, account, data, now=None):
@@ -399,10 +417,15 @@ def mutate_world(conn, account, data, now=None):
     if not integer(slot,0,2):
         return 400, {"error":"Personagem inválido."}
     action = data.get("action")
-    if action not in ("resume","partyStatus",*raids.READ_ACTIONS):
+    writing = action not in ("resume","partyStatus",*raids.READ_ACTIONS)
+    if writing:
         conn.execute("BEGIN IMMEDIATE")
     now = time_ns()//1_000_000 if now is None else now
     group = parties.membership(conn,account,slot)
+    if writing and group and action!="input":
+        active_group = raids.encounter(conn,group,"resume")
+        expire_party(conn,active_group,now)
+        group = parties.membership(conn,account,slot)
     if action in (*parties.ACTIONS,*raids.ACTIONS,*raids.READ_ACTIONS):
         try:
             def character(owner,index):
@@ -460,9 +483,14 @@ def mutate_world(conn, account, data, now=None):
             if not register:
                 raise ValueError("Abra seu registro certificado com Auren.")
             character = state["characters"][slot]
+            expired = fight and fight["state"]=="active" and now>=fight["deadline"]
+            if expired:
+                fight["state"] = "treino" if fight["type"]=="treino" else "expirada"
+                settle_world(register,fight,fight["deadline"])
             fight = world.start(register,data,now,bool(character.get("guilda") or character.get("guildaFundada")))
             if fight["type"]=="prova":
                 journey.begin_trial(register,fight)
+            if expired or fight["type"]=="prova":
                 content = json.dumps(state,ensure_ascii=False,separators=(",",":"))
                 save_campaign(conn,account,revision+1,content,last)
         elif action == "input":
