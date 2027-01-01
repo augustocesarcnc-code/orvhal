@@ -36,6 +36,8 @@ O bloco abaixo pede esse mesmo caminho. Ele cria uma cópia consistente do SQLit
   git cat-file -e "$nova:server/summons.py"
   git cat-file -e "$nova:server/raids.py"
   git cat-file -e "$nova:server/patrols.py"
+  git cat-file -e "$nova:server/gathering.py"
+  git cat-file -e "$nova:src/relatos-expedicao.json"
 
   umask 077
   backup=$(mktemp -d /root/orvhal-era53-XXXXXXXX)
@@ -47,7 +49,8 @@ from pathlib import Path
 fonte = Path(sys.argv[1]).resolve().as_uri() + "?mode=ro"
 with sqlite3.connect(fonte, uri=True) as origem, sqlite3.connect(sys.argv[2]) as copia:
     origem.backup(copia)
-    if copia.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+    if (copia.execute("PRAGMA quick_check").fetchall() != [("ok",)]
+            or copia.execute("PRAGMA foreign_key_check").fetchone() is not None):
         raise SystemExit("Backup não passou na verificação")
 PY
   printf 'Backup validado em %s\n' "$backup"
@@ -73,6 +76,8 @@ PY
 ```
 
 Depois da publicação, faça a validação com uma conta de teste. Abra **Auren → Migrar para a aventura unificada**, baixe a cópia anterior e entre na Cripta pelo menu **Fendas**. Recarregue durante a luta, confirme a retomada e confira o registro depois de uma vitória e de uma ação na forja. A ativação é por personagem. A ficha legada fica arquivada e somente os feitos e bens já verificados entram no registro oficial. Depois, use duas contas de teste para gerar e aceitar um convite, entrar juntas numa Fenda, reconectar e conferir a mesma instância. Confirme no registro que o prêmio foi creditado uma vez aos participantes elegíveis. O grupo, a composição da instância e os recibos ficam no SQLite. Faça a simulação de reinício em homologação antes de levar a atualização ao domínio de produção. Teste também a confirmação de dois grupos, o embarque da raid, a reconexão e a entrega do troféu de uma caverna. As tabelas de grupos, mensagens e migração são criadas ao abrir o banco. Valide que as fichas anteriores ainda podem ser exportadas em Auren.
+
+Em homologação, caminhe até o veio no Bosque, inicie a coleta, recarregue e confirme a entrega ao inventário uma vez. Teste as abas de aprimoramento, imbuimento, engaste e reciclagem, incluindo uma peça protegida. Confira que os equipamentos recém-obtidos entram em +0. Para o teste local e isolado de dois grupos de cinco, execute `node tests/raid-stability.mjs` após instalar as dependências. Compare os resultados com o relatório da versão.
 
 Valide a entrega real de e-mails com um cadastro e uma recuperação em uma caixa controlada por você. A suíte automatizada testa o protocolo e as mensagens em SMTP simulado. O processo de publicação mantém a configuração SMTP da unidade.
 
