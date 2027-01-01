@@ -361,8 +361,10 @@ def party_input(conn, account, group, arena, data, now):
         return status,{"error":"Aguarde o próximo passo da simulação."}
     if changed:
         used = applied_consumption(previous,arena["players"][seat])
+        actor = arena["players"][seat]
+        gathering_reward = actor.pop("gatherReward",None)
         ended = arena["state"]!="active"
-        if used or ended:
+        if used or gathering_reward or ended:
             for row in (raids.members(conn,arena["raid"]) if arena.get("raid") else parties.members(conn,group["id"])):
                 own = row["account"]==account
                 if row["seat"] not in arena["players"] or not ended and not own:
@@ -371,10 +373,13 @@ def party_input(conn, account, group, arena, data, now):
                 register = state["registers"][row["slot"]]
                 if own and used:
                     debit_consumption(register,used)
+                if own and gathering_reward:
+                    certified_items.collect(register,arena,gathering_reward)
                 if ended:
                     actor = arena["players"][row["seat"]]
                     outcome = actor["state"] if actor["state"]!="active" else arena["state"]
-                    if (outcome=="vitória" and (actor.get("contribution",0)<=0
+                    returned = arena["type"]=="expedicao" and actor["state"]=="vitória"
+                    if (outcome=="vitória" and not returned and (actor.get("contribution",0)<=0
                             or now-actor["seen"]>parties.RECONNECT_WINDOW)):
                         outcome = "sem participação"
                     actor["state"] = outcome
@@ -474,11 +479,14 @@ def mutate_world(conn, account, data, now=None):
             fight["received"] = now
             ended = before == "active" and fight["state"] != "active"
             used = applied_consumption(previous,fight)
-            if ended or used:
+            gathering_reward = fight.pop("gatherReward",None)
+            if ended or used or gathering_reward:
                 revision, state, last = load(conn,account)
                 register = state["registers"][slot]
                 if used:
                     debit_consumption(register,used)
+                if gathering_reward:
+                    certified_items.collect(register,fight,gathering_reward)
                 if ended:
                     if fight["state"]=="vitória" and fight.get("companions") and not fight.get("contribution",0):
                         fight["state"] = "sem participação"

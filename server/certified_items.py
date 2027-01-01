@@ -39,7 +39,7 @@ ROUTE_TROPHIES = {"vermelha":("vinco-rubro","elmo-cicatriz","peito-cicatriz"),"o
 
 SUPPLIES = {"pocao":20, "fragmento":12, "mana":32, "essencia":58,
             "rubi":38, "safira":38, "esmeralda":38, "topazio":38,"retorno":55}
-MATERIALS = frozenset(SUPPLIES) | {"runa", "retorno"}
+MATERIALS = frozenset(SUPPLIES) | {"runa", "erva", "resina"}
 GEMS = ("rubi", "safira", "esmeralda", "topazio")
 
 
@@ -135,6 +135,32 @@ def reward(register, fight, random=None, now=None):
     elif register.get("despertar") and rank >= 2:
         register["eco"] = {"id":fight["id"], "rank":rank}
     return loot
+
+
+def collect(register, fight, reward_data):
+    identity = reward_data["id"]
+    if reward_data["unique"]:
+        spent = register.setdefault("veiosEsgotados",[])
+        if identity in spent:
+            return
+        spent.append(identity)
+    discoveries = register.setdefault("marcosExpedicao",[])
+    if identity not in discoveries:
+        discoveries.append(identity)
+    for material,amount in reward_data["materials"].items():
+        materials = register.setdefault("materiais",{})
+        materials[material] = min(99999,materials.get(material,0)+amount)
+    register["cristais"] = min(999999,register["cristais"]+reward_data["crystals"])
+    if reward_data["chest"]:
+        inventory = register.setdefault("itens",[])
+        if len(inventory)<CAPACITY:
+            collection = next(model for model,(slot,tier,classe,_) in MARKET.items()
+                              if slot=="elmo" and tier==1 and classe==register["classe"])
+            inventory.append(named_item(collection,fight["id"]))
+            if (len(inventory)<CAPACITY and fight.get("route")=="bosque"
+                    and not register.get("exclusivoBosque") and SystemRandom().random()<TROPHIES["silvestre"]["chance"]):
+                inventory.append(named_item("silvestre",fight["id"]))
+                register["exclusivoBosque"] = True
 
 
 def debit(register, cost):

@@ -141,8 +141,11 @@ def finish(register, fight, now):
         island = fight.get("route")
         if island in ISLANDS:
             wins[island] = wins.get(island,0)+1
-    if variant=="expedicao" and fight.get("route")=="bosque":
-        register["descobertaBosque"] = True
+    if variant=="expedicao":
+        if fight.get("expeditionReport"):
+            register["cristais"] = min(999999,register["cristais"]+14)
+        if fight.get("route")=="bosque" and all(m["vida"]<=0 for m in fight["enemies"] if m["chefe"]):
+            register["descobertaBosque"] = True
     if variant=="comum" and (chapter==2 or chapter==1 and fight["rank"]==0):
         register["capitulo"] = chapter+1
         if chapter==1:

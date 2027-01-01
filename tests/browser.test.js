@@ -3126,6 +3126,64 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   assert.deepEqual(errors,[]);
 });
 
+test("Expedição oficial entrega o veio de mana uma vez pelo HUD", async (t) => {
+  const page = await browser.newPage({viewport:{width:1366,height:768}});
+  t.after(()=>page.close());
+  const register = await page.request.post(url+"/api/register", {
+    data:{email:"minera53@example.test",password:"Expedicao-Registro-5483"},
+  });
+  assert.equal(register.status(),201);
+  await page.goto(url);
+  await entrar(page);
+  await page.getByLabel("Nome").fill("Taris");
+  await page.getByLabel("Classe inicial").selectOption("arqueiro");
+  await botao(page,"Começar aventura").click();
+  await page.locator("#painel").waitFor({state:"hidden"});
+  await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
+  await page.getByText("Migrar para a aventura unificada",{exact:true}).click();
+  await botao(page,"Ativar aventura oficial").click();
+  await page.getByText("Registro oficial de Auren",{exact:true}).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#topo").getByRole("button",{name:"Expedições",exact:true}).click();
+  await botao(page,"Bosque Sombrio").click();
+  await botao(page,"Explorar Bosque Sombrio").click();
+  const snap = async()=> (await page.evaluate(async()=> (await import("/src/runtime.js")).runtime.mundo));
+  await page.locator("body.em-combate").waitFor();
+  const aguardarEstado = async (condição) => {
+    const prazo = Date.now()+12000;
+    do {
+      const estado = await snap();
+      if (estado && condição(estado)) return estado;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    } while (Date.now()<prazo);
+    assert.fail("Estado de expedição não atingido");
+  };
+  const andar = async (tecla, eixo, limite) => {
+    await page.keyboard.down(tecla);
+    try {
+      await aguardarEstado(estado=>estado[eixo]<=limite);
+    } finally {
+      await page.keyboard.up(tecla);
+    }
+  };
+  await andar("a","x",530);
+  await andar("w","y",505);
+  const prazo = Date.now()+24000;
+  let luta = await snap();
+  while (luta.enemies.some(m=>Math.hypot(m.x-luta.x,m.y-luta.y)<215) && Date.now()<prazo) {
+    await page.keyboard.press(!luta.cooldowns.onda && luta.mana>=16 ? "3" : "1");
+    await new Promise(resolve=>setTimeout(resolve,160));
+    luta = await snap();
+  }
+  assert.equal(luta.state,"active");
+  await page.keyboard.press("e");
+  const coleta = await aguardarEstado(estado=>estado.event?.action==="gathered");
+  const campanha = await (await page.request.get(url+"/api/campaign")).json();
+  assert.equal(coleta.event.name,"Veio de mana");
+  assert.equal(campanha.characters[0].materiais.mana,2,JSON.stringify(campanha.characters[0].exploracao));
+  assert.equal(campanha.characters[0].cristaisMana,9);
+});
+
 test("Grupo oficial sincroniza dois navegadores autenticados e retoma a mesma Fenda", async (t)=>{
   const líder = await browser.newPage({viewport:{width:1440,height:900}});
   const membro = await browser.newPage({viewport:{width:1440,height:900}});

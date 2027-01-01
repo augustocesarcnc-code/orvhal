@@ -8,6 +8,8 @@ export const MATERIAIS = {
   essencia: "Pedra de Essência",
   retorno: "Pedra de Retorno",
   runa: "Pedra Rúnica",
+  erva: "Erva-de-bruma",
+  resina: "Resina de expedição",
   ...Object.fromEntries(Object.entries(GEMAS).map(([k, g]) => [k, g[0]])),
 };
 
@@ -32,6 +34,7 @@ export function alterarMaterial(chave, valor) {
 const TONS = {
   fragmento: ["#687985", "#d3d8d2"], mana: ["#3287b3", "#b6f9ff"],
   essencia: ["#7342aa", "#ead3ff"], retorno: ["#387774", "#b9ffdf"],
+  erva: ["#416956", "#b0e7b3"], resina: ["#89562e", "#fbc572"],
   runa: ["#865753", "#ffe4aa"], pocao: ["#b63961", "#ffadc2"],
 };
 

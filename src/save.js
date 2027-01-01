@@ -58,7 +58,7 @@ export function migrar(dados) {
     guilda: Object.hasOwn(GUILDAS, fonte.guilda) ? fonte.guilda : null,
     doado: contadores(fonte.doado, Object.keys(GUILDAS)),
     gemas: contadores(fonte.gemas, Object.keys(GEMAS)),
-    materiais: contadores(fonte.materiais, ["fragmento", "mana", "essencia", "retorno", "runa"]),
+    materiais: contadores(fonte.materiais, ["fragmento", "mana", "essencia", "retorno", "runa", "erva", "resina"]),
     comercio:
       typeof fonte.comercio?.dia === "string"
         ? { dia: fonte.comercio.dia, itens: registro(fonte.comercio.itens) }

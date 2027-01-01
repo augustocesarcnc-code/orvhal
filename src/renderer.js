@@ -257,6 +257,7 @@ function desenhar(t) {
   }
   for (const passagem of runtime.mundo?.passages ?? []) {
     if (passagem.action==="relic") brilho(ctx,passagem.x,passagem.y,26,"#e3c898b0");
+    else if (passagem.action==="gather") brilho(ctx,passagem.x,passagem.y,22,"#7ed8ac90");
     else pintarPortal(passagem.x,passagem.y,.67,runtime.mundo.rank,t,"oculta");
   }
   if (runtime.mundo?.seal) {

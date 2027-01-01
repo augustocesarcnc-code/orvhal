@@ -110,8 +110,8 @@ export function retirarMundo() {
 export function passagemOficial() {
   const luta = runtime.mundo;
   if (!luta || luta.state!=="active") return null;
-  const alvo = (luta.passages ?? []).find(p=>Math.hypot(luta.x-p.x,luta.y-p.y)<=55);
-  return alvo ? {rotulo:alvo.label,executar:()=>intençãoMundo(alvo.action)} : null;
+  const alvo = (luta.passages ?? []).find(p=>Math.hypot(luta.x-p.x,luta.y-p.y)<=(p.action==="gather" || p.action==="expeditionReturn" ? 46 : 55));
+  return alvo ? {rotulo:alvo.label,executar:()=>intençãoMundo(alvo.action,alvo.target)} : null;
 }
 
 function entrada() {
@@ -180,6 +180,7 @@ function reconciliar(atual, resposta) {
   const evento = resposta.event;
   if (evento && evento.seq > atual.ultimoEvento) {
     atual.ultimoEvento = evento.seq;
+    if (evento.action==="gathered") return;
     if (["guard","dash","potion"].includes(evento.action)) {
       efeitoCombate({guard:"escudo",dash:"avanco",potion:"cura"}[evento.action], runtime.h.x, runtime.h.y, 35, runtime.h.ang);
       return;
@@ -290,7 +291,9 @@ async function enviar(atual, x, y, sprint) {
       transicaoPortal(true,resposta.rank,resposta.type);
       avisar("mundo",resposta.room.nome);
     }
+    const coleta = resposta.event?.action==="gathered" && resposta.event.seq!==atual.snap.event?.seq;
     reconciliar(atual,resposta);
+    if (coleta) avisar("mundo",`Coleta registrada · ${resposta.event.name}`);
     if (resposta.state !== "active") {
       atual.encerrando = true;
       if (resposta.state === "vitória" && resposta.loot && modoOficial()) {

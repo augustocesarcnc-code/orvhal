@@ -5,9 +5,10 @@ from random import SystemRandom
 from uuid import uuid4
 
 if __package__:
-    from . import world
+    from . import gathering, world
     from .registry import require
 else:
+    import gathering
     import world
     from registry import require
 
@@ -181,10 +182,14 @@ def advance(arena, seat, data, now):
         simulation = {**arena,**actor}
         allies = [p for p in active_actors(arena,now) if p is not actor]
         phase = arena["phase"]
-        if world.voyage_action(arena,actor,data.get("command"),arena["players"].values(),allies+[actor]):
+        gathering.advance(arena,actor,now,world.clear_path)
+        handled = gathering.intention(arena,actor,data,now,world.clear_path)
+        if handled and actor["state"]!="active":
+            actor.update(entity=None,activeSummons={})
+        if not handled and world.voyage_action(arena,actor,data.get("command"),arena["players"].values(),allies+[actor]):
             if arena["phase"]!=phase:
                 scale_wave(arena)
-        else:
+        elif not handled:
             world.command(simulation,data.get("command"),data.get("target"),now,SystemRandom(),allies)
             update_actor(actor,simulation)
         if arena["state"]!="active":
@@ -195,10 +200,11 @@ def advance(arena, seat, data, now):
             world.wave(arena)
             scale_wave(arena)
     if not any(p["state"]=="active" for p in arena["players"].values()):
-        arena["state"] = "derrota" if any(p["state"]=="derrota" for p in arena["players"].values()) else "retirada"
+        outcomes = {p["state"] for p in arena["players"].values()}
+        arena["state"] = next(state for state in ("vitória","derrota","retirada") if state in outcomes)
     elif not arena.get("seal") and not world.targets(arena):
         phase = arena["phase"]
-        if world.voyage_progress(arena):
+        if world.voyage_progress(arena) or arena["type"]=="expedicao":
             if arena["phase"]!=phase:
                 scale_wave(arena)
         elif world.next_phase(arena):

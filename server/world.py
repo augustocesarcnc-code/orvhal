@@ -7,9 +7,10 @@ from uuid import uuid4
 
 if __package__:
     from .registry import GUARDIANS, GUILD_CYCLE, crisis, require
-    from . import summons, journey
+    from . import gathering, summons, journey
 else:
     from registry import GUARDIANS, GUILD_CYCLE, crisis, require
+    import gathering
     import summons
     import journey
 
@@ -318,6 +319,8 @@ def start(register, data, now, guild_member=False):
     if unified:
         if kind=="maritima":
             fight["voyage"] = {"stage":"boss","island":route}
+        if kind=="expedicao":
+            fight["spentSites"] = list(register.get("veiosEsgotados",[]))
         journey.watch(register,fight,now//1000)
         assign_companions(fight,data,guild_member)
     return fight
@@ -850,7 +853,9 @@ def advance(fight, data, now, random=None):
         if fight["state"] == "active":
             intention(fight,data,now)
             fight["seq"] = seq
-            if not voyage_action(fight,fight,data.get("command"),[fight],[fight]):
+            gathering.advance(fight,fight,now,clear_path)
+            if (not gathering.intention(fight,fight,data,now,clear_path)
+                    and not voyage_action(fight,fight,data.get("command"),[fight],[fight])):
                 command(fight,data.get("command"),data.get("target"),now,random)
             if fight["state"]!="active":
                 return True
@@ -860,7 +865,7 @@ def advance(fight, data, now, random=None):
                     fight["seal"] = None
                     wave(fight)
             elif not targets(fight):
-                if voyage_progress(fight):
+                if voyage_progress(fight) or fight["type"]=="expedicao":
                     return True
                 if fight["type"]=="prova" and fight["trial"]["remaining"]>0:
                     return True
@@ -878,7 +883,7 @@ def describe(fight, now):
                                            "deadline","mana","manaMax","stamina","phase","event","entity")},
             "serverTime": now, "bounds": BOUNDS, "seal": fight.get("seal"),
             "returnStones":fight.get("returnStones",0) if fight["type"] in RETURN_TYPES else 0,
-            "passages": [point for point in voyage_points(fight) if point["action"]!="relic" or not fight.get("relicFound")],
+            "passages": [point for point in voyage_points(fight) if point["action"]!="relic" or not fight.get("relicFound")]+gathering.passages(fight,now),
             "hazard": {"x":605,"y":485,"active":(now//1000)%6==0} if fight.get("voyage",{}).get("stage")=="cave" else None,
             "room": fight.get("room"), "loot": fight.get("loot"), "pocoes": fight.get("pocoes",0), "contacts": fight.get("contacts"), "damage": fight.get("damage"),
             "party":fight.get("companions",[]), "abilities":fight.get("abilities"),"army":fight.get("army"),"containment":fight.get("containment"),"trial":fight.get("trial"),

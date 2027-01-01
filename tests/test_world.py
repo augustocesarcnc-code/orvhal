@@ -83,6 +83,59 @@ class WorldTransaction(unittest.TestCase):
         self.assertEqual(self.official()["cristais"],0)
         self.change("certified",422,command="buy")
 
+    def test_expedition_collects_only_nearby_resources_and_commits_after_reconnect(self):
+        self.change("migrate")
+        state = self.send("start",type="expedicao",route="bosque",rank=6)
+        encounter = state["id"]
+
+        def input_(**intent):
+            nonlocal state
+            self.clock += 125
+            state = self.send("input",encounter=encounter,seq=state["seq"]+1,**intent)
+
+        input_(command="gather",target="veio-bosque")
+        self.assertFalse(self.official().get("veiosEsgotados"))
+        for _ in range(55):
+            dx,dy = 518-state["x"],468-state["y"]
+            if abs(dx)<18 and abs(dy)<18:
+                break
+            input_(x=(1 if dx>0 else -1) if abs(dx)>12 else 0,
+                   y=(1 if dy>0 else -1) if abs(dy)>12 else 0)
+        input_(command="gather",target="capela")
+        self.assertFalse(self.official().get("marcosExpedicao"))
+        input_(command="gather",target="veio-bosque")
+        self.assertTrue(any("1.2" in p["label"] for p in state["passages"]))
+        input_(x=1)
+        self.assertTrue(any(p["label"].startswith("Minerar") for p in state["passages"]))
+        # Isolate the stationary work interval from the separately tested combat loop.
+        with self.db:
+            row = self.db.execute("SELECT body FROM world_instances").fetchone()
+            fight = json.loads(row["body"])
+            fight["enemies"] = []
+            self.db.execute("UPDATE world_instances SET body=?",(json.dumps(fight),))
+        input_(command="gather",target="veio-bosque")
+        self.assertTrue(any("1.2" in p["label"] for p in state["passages"]),state["passages"])
+        original = self.db
+        self.db = sqlite3.connect(self.path)
+        self.db.row_factory = sqlite3.Row
+        self.addCleanup(self.db.close)
+        self.assertEqual(self.send("resume")["id"],encounter)
+        self.assertFalse(self.official().get("veiosEsgotados"))
+        for _ in range(10):
+            input_()
+        self.assertEqual(self.official()["materiais"]["mana"],2)
+        self.assertEqual(self.official()["cristais"],9)
+        seq = state["seq"]
+        self.send("input",encounter=encounter,seq=seq,command="gather",target="veio-bosque")
+        for _ in range(12):
+            input_(command="gather",target="veio-bosque")
+        self.assertEqual(self.official()["materiais"]["mana"],2)
+        self.assertEqual(self.official()["marcosExpedicao"],["veio-bosque"])
+        input_(command="leave")
+        state = self.send("start",type="expedicao",route="bosque",rank=0)
+        self.assertFalse(any(p.get("target")=="veio-bosque" for p in state["passages"]))
+        self.assertEqual(original.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+
     def test_unified_forge_persists_recipes_and_rejects_duplicate_or_protected_items(self):
         from unittest.mock import patch
 
