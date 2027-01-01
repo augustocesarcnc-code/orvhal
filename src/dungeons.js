@@ -1,3 +1,5 @@
+import { modoOficial, rotaPendente } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { FAUNA, GUARDIOES, RISCOS, TÁTICAS_POR_ESPÉCIE } from "./bestiario.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
 import { ganharExclusivo, nome } from "./items.js";
@@ -131,6 +133,11 @@ const RK = ["E", "D", "C", "B", "A", "S", "SS", "SSS", "X", "Z"],
 let fenda = 0;
 
 async function entrar(r, tipo = "comum") {
+  if (modoOficial()) {
+    const rota = tipo === "oculta" ? "secreta" : tipo;
+    if (!["comum","vermelha","dupla","secreta","individual"].includes(rota)) return rotaPendente();
+    return abrirMundo(r,rota);
+  }
   if (runtime.carregando || (s.fendaRubra && (tipo !== "vermelha" || runtime.ativo)) ||
       (tipo === "vermelha" && (r !== 2 || runtime.ativo || (!s.fendaRubra && s.rankOficial < 2))))
     return false;

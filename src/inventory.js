@@ -1,3 +1,4 @@
+import { modoOficial, açãoOficial } from "./aventura-oficial.js";
 import { imagemVeyr } from "./colecao-veyr.js";
 import { folhaArsenal, MEDIDA_PECA, ordemDasMaos } from "./arsenal-art.js";
 import { PECAS, CONJUNTOS } from "./arsenal.js";
@@ -177,7 +178,8 @@ function mochila(d) {
   const on = s.eq[i.slot] === i.id;
   const compativel = podeEquipar(i);
   const [, atributo] = SLOTS[i.slot];
-  const preco = 15 * (i.t + 1);
+  const oficial = modoOficial();
+  const preco = oficial ? 25+i.tier*12+i.up*3 : 15 * (i.t + 1);
   detalhe.append(icone(i));
   const info = el("div", "", detalhe);
   el("h3", nomeComForja(i), info).style.color = raridade(i)[1];
@@ -227,6 +229,10 @@ function mochila(d) {
   bt(
     on ? "Tirar" : !podeUsar ? "Requisitos pendentes" : compativel ? "Equipar" : "Classe incompatível",
     () => {
+      if (oficial) {
+        void açãoOficial(on ? "unequip" : "equip",{item:i.id,slot:i.slot});
+        return;
+      }
       if (on) delete s.eq[i.slot];
       else s.eq[i.slot] = i.id;
       somInterface("equipar");
@@ -235,7 +241,7 @@ function mochila(d) {
     acoes,
     !on && !compativel,
   ).className = "primario";
-  bt(
+  if (!oficial) bt(
     i.protegido ? "Retirar proteção" : "Proteger peça",
     () => {
       i.protegido = !i.protegido;
@@ -257,6 +263,10 @@ function mochila(d) {
     const confirmar = bt(
       "Confirmar venda",
       () => {
+        if (oficial) {
+          void açãoOficial("sell",{item:i.id});
+          return;
+        }
         s.cristaisMana += preco;
         s.bag = s.bag.filter((x) => x !== i);
         runtime.sel = null;

@@ -2999,3 +2999,89 @@ test("Coleção de Veyr vende, equipa e preserva as peças importadas", async (t
     assert.equal(peça.up,0);
   }
 });
+
+test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada", async (t) => {
+  const page = await browser.newPage({viewport:{width:1440,height:900}});
+  t.after(()=>page.close());
+  const errors = [];
+  page.on("pageerror",error=>errors.push(error.message));
+  const resposta = await page.request.post(url+"/api/register",
+    {data:{email:"aventura53@example.test",password:"Aventura-Registro-5483"}});
+  assert.equal(resposta.status(),201);
+  await page.goto(url);
+  await entrar(page);
+  await page.getByLabel("Nome").fill("Dara");
+  await page.getByLabel("Classe inicial").selectOption("arqueiro");
+  await botao(page,"Começar aventura").click();
+  await page.locator("#painel").waitFor({state:"hidden"});
+  await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
+  await page.getByText("Migrar para a aventura unificada",{exact:true}).click();
+  await botao(page,"Ativar aventura oficial").click();
+  await page.getByText("Registro oficial de Auren",{exact:true}).waitFor();
+  await page.keyboard.press("Escape");
+  await page.evaluate(async()=> (await import("/src/interface.js")).abrir("portal"));
+  await botao(page,"E · Cripta").click();
+  const lerMundo = async()=> (await import("/src/runtime.js")).runtime.mundo;
+  await page.waitForFunction(lerMundo);
+  const anterior = await page.evaluate(lerMundo);
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(async y=>(await import("/src/runtime.js")).runtime.mundo.y<y-40,anterior.y);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  await botao(page,"Atacar · 1").click();
+  await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo.event?.damage>0);
+  await page.screenshot({path:"artifacts/ascensao53-cripta.png",animations:"disabled"});
+  await page.reload();
+  await entrar(page);
+  await page.waitForFunction(lerMundo);
+  assert.equal((await page.evaluate(lerMundo)).id,anterior.id);
+  let atraso = 0;
+  let requests = 0;
+  await page.route("**/api/world",async route=>{
+    requests++;
+    if (atraso) await new Promise(resolve=>setTimeout(resolve,atraso));
+    await route.continue();
+  });
+  const medir = async () => {
+    const sessao = await page.context().newCDPSession(page);
+    await sessao.send("Performance.enable");
+    const métricas = async () => Object.fromEntries((await sessao.send("Performance.getMetrics")).metrics.map(m=>[m.name,m.value]));
+    for (const latencia of [0,80,180]) {
+      atraso = latencia;
+      const início = requests;
+      const antes = await métricas();
+      const medida = await page.evaluate(()=>new Promise(resolve=>{
+        let inicio, anterior;
+        const tempos = [];
+        const quadro = (agora)=>{
+          inicio ??= agora;
+          if (anterior !== undefined) tempos.push(agora-anterior);
+          anterior = agora;
+          if (agora-inicio<1500) return requestAnimationFrame(quadro);
+          tempos.sort((a,b)=>a-b);
+          resolve({p50:tempos[Math.floor(tempos.length*.5)],p95:tempos[Math.floor(tempos.length*.95)]});
+        };
+        requestAnimationFrame(quadro);
+      }));
+      const depois = await métricas();
+      console.log("ascensao53-amostra",JSON.stringify({...medida,atraso:latencia,requests:requests-início,
+        tarefaMs:Math.round((depois.TaskDuration-antes.TaskDuration)*1000),heapMiB:Math.round(depois.JSHeapUsedSize/1048576)}));
+    }
+    atraso = 0;
+    await sessao.detach();
+  };
+  await page.keyboard.down("s");
+  try {
+    await medir();
+  } finally {
+    await page.keyboard.up("s");
+  }
+  await botao(page,"Fugir").click();
+  await page.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
+  const estado = await (await page.request.get(url+"/api/campaign")).json();
+  assert.equal(estado.characters[0].registroOficial.migration,1);
+  assert.equal(estado.characters[0].cristaisMana,0);
+  assert.deepEqual(errors,[]);
+});

@@ -1,3 +1,5 @@
+import { modoOficial } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { desenharDrop } from "./drops.js";
 import { descobrirPassagem } from "./system-journey.js";
 import { TERRITORIOS } from "./territorios.js";
@@ -266,6 +268,7 @@ export function telaExpedicoes(d) {
 }
 
 async function iniciarExpedicao() {
+  if (modoOficial()) return abrirMundo(0,"expedicao",ARTES[regiao]);
   if (runtime.carregando || meuRank() < REGIOES[regiao].rank) return;
   const indice = regiao;
   const arte = ARTES[indice];

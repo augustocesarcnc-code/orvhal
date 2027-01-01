@@ -5,6 +5,7 @@ import { runtime } from "./runtime.js";
 import { alcancavel, descricaoDrop, recolherDrop } from "./economy.js";
 
 const botoes = new Map();
+const visível = d => d.oficial || alcancavel(d);
 const camada = document.createElement("div");
 camada.className = "rotulos-saque";
 $("jogo").append(camada);
@@ -21,7 +22,7 @@ export function tratarTabSaque(e) {
     e.target.closest("button, a, input, select, textarea, [contenteditable]")
   )
     return false;
-  if (!runtime.lootVisivel && !runtime.drops.some(alcancavel)) return false;
+  if (!runtime.lootVisivel && !runtime.drops.some(visível)) return false;
   e.preventDefault();
   if (!e.repeat)
     runtime.lootVisivel =
@@ -36,7 +37,7 @@ export function atualizarRotulos() {
     const largura = camada.clientWidth;
     const altura = camada.clientHeight;
     const caixas = [];
-    for (const d of runtime.drops.filter(alcancavel).slice(0, 16)) {
+    for (const d of runtime.drops.filter(visível).slice(0, 16)) {
       const x = ((d.x - C.x) * C.zoom * largura) / VW;
       const y = ((d.y - C.y) * C.zoom * altura) / VH;
       if (x < 0 || x > largura || y < 0 || y > altura) continue;
@@ -47,7 +48,8 @@ export function atualizarRotulos() {
         botao.type = "button";
         botao.textContent = nome + " ×" + quantidade;
         botao.style.setProperty("--saque", cor);
-        botao.onclick = () => recolherDrop(d);
+        if (d.oficial) botao.textContent += " · recebido";
+        else botao.onclick = () => recolherDrop(d);
         botoes.set(d, botao);
         camada.append(botao);
       }

@@ -1,4 +1,5 @@
-import { fichaDoMundo, intençãoMundo, retirarMundo } from "./mundo-certificado.js";
+import { modoOficial, açãoOficial } from "./aventura-oficial.js";
+import { fichaDoMundo, intençãoMundo, retirarMundo, abrirMundo } from "./mundo-certificado.js";
 import { contaAtiva } from "./campaign-account.js";
 import { painelRegistro } from "./registro-associacao.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
@@ -332,10 +333,11 @@ function menu() {
       () => (k === "sair" ? (runtime.mundo ? retirarMundo() : fim("Você fugiu.")) : abrir(k)),
       ["sair", "inv", "quests", "sistema", "portal", "config"].includes(k) ? acesso : extras,
     );
-    if (k === "sair" && (s.fendaRubra || runtime.mundo?.type === "vermelha")) {
+    if (k === "sair" && (s.fendaRubra || runtime.mundo?.type === "vermelha" && runtime.mundo.state === "active")) {
       b.disabled = true;
       MI[k][0] = "Retirada selada";
     }
+    if (k === "sair" && runtime.mundo?.state === "vitória") MI[k][0] = "Retornar à Associação";
     b.title = MI[k][0];
     b.setAttribute("aria-label", MI[k][0]);
     b.innerHTML = svg(MI[k][1]);
@@ -392,10 +394,22 @@ function menu() {
     return b;
   };
   if (runtime.mundo) {
-    const ações = [
-      ["Atacar","attack","1","corte"],["Técnica","skill","2","pulso"],
-      ["Guarda","guard","H","escudo"],["Esquiva","dash","X","avanco"],
-    ];
+    const oficiais = runtime.mundo.abilities;
+    slot(iconeCombate("corte"),"Atacar",()=>intençãoMundo("attack"),null,"1").dataset.mundo = "attack";
+    const ações = [];
+    if (oficiais) {
+      const técnicas = ["avanco","onda","cura","furia","gelo","meteoro","barreira"];
+      técnicas.forEach((comando,i)=>{
+        const {available,level,cost,cooldown} = oficiais[comando];
+        const nome = available ? HAB[i][0] : "Nv "+level;
+        const b = slot(skillIcon(i),nome,()=>intençãoMundo(comando),null,String(i+2));
+        b.dataset.mundo = comando;
+        b.title = `${HAB[i][0]} · ${cost} EN · ${cooldown/1000} s`;
+      });
+      ações.push(["Suprema","suprema","E","pulso"]);
+    } else ações.push(["Técnica","skill","2","pulso"]);
+    ações.push(["Guarda","guard","H","escudo"],["Esquiva","dash",oficiais ? "C" : "X","avanco"]);
+    if (runtime.mundo.pocoes) ações.push(["Poção","potion","9","cura"]);
     if (fichaDoMundo()?.vestigio) ações.push(["Convocar","summon","L","pulso"],["Dispensar","dismiss","J","gelo"]);
     for (const [nome,comando,tecla,ícone] of ações)
       slot(iconeCombate(ícone),nome,()=>intençãoMundo(comando),null,tecla).dataset.mundo = comando;
@@ -553,6 +567,15 @@ function menu() {
   }
   if (runtime.aba === "config") config(d);
   if (runtime.aba === "editarBarra") editarHabilidades(d);
+  if (runtime.aba === "joias" && modoOficial()) {
+    for (const item of s.bag) {
+      const área = el("article","",d);
+      área.className = "atlas-info";
+      el("strong",nomeComForja(item),área);
+      for (const gema of ["rubi","safira","esmeralda","topazio"])
+        if(s.gemas[gema]) bt("Inserir "+gema,()=>void açãoOficial("gem",{item:item.id,gem: gema}),área,item.g.length>=2);
+    }
+  }
   if (runtime.aba === "forja") telaForja(d);
   if (runtime.aba === "guilda") abaGuilda(d);
   if (["rank", "avaliacao"].includes(runtime.aba)) abaDespertar(d);
@@ -574,7 +597,7 @@ function menu() {
         d,
       );
   }
-  if (runtime.aba === "quests") abaQuests(d);
+  if (runtime.aba === "quests") modoOficial() ? telaSistema(d) : abaQuests(d);
   if (runtime.aba === "sistema") telaSistema(d);
   if (runtime.aba === "exp") {
     bt("Rotas do continente", () => abrir("rotaMaritima"), d, runtime.ativo);
@@ -585,6 +608,17 @@ function menu() {
   if (runtime.aba === "loja") telaLoja(d);
   if (runtime.aba === "portal") {
     if (contaAtiva()) painelRegistro(d, true);
+    if (modoOficial()) {
+      for(let i=0;i<=meuRank();i++)
+        bt(i===0 ? "E · Cripta" : `${RK[i]} · ${TEMAS[i][0]}`,()=>void entrar(i),d);
+      if(meuRank()>=1) bt("Entrar na Fenda Dupla",()=>void abrirMundo(1,"dupla"),d);
+      if(meuRank()>=2) bt("Entrar na Fenda Vermelha",()=>void entrar(2,"vermelha"),d);
+      if(s.segundoDespertar) {
+        bt("Entrar na Fenda Individual",()=>void abrirMundo(2,"individual"),d);
+        if(meuRank()>=3) bt("Entrar na Fenda Secreta",()=>void abrirMundo(3,"secreta"),d);
+      }
+      return;
+    }
     quadroIncursao(d);
     el("p", "Uma incursão acima do rank oficial tem inimigos reforçados. Cair pode custar até 16% do XP de um nível.", d);
     el("h3", "Treinamento de campo", d);
@@ -650,7 +684,9 @@ function barraViva() {
   if (runtime.mundo) {
     for (const {b} of runtime.botoes) {
       const ação = b.dataset.mundo;
+      const técnica = runtime.mundo.abilities?.[ação];
       b.disabled = (runtime.mundo.cooldowns[ação] ?? 0)>0 ||
+        Boolean(técnica && (!técnica.available || runtime.mundo.mana < técnica.cost)) ||
         (ação === "skill" && runtime.mundo.mana<8) || (ação === "summon" && Boolean(runtime.mundo.entity));
     }
     return;
@@ -673,6 +709,7 @@ const formato = (valor) =>
   valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 export function abaStatus(d) {
+  const oficial = modoOficial() ? fichaDoMundo().combate : null;
   const arma = usa("arma");
   const classe = CLASSES[s.classe];
   if (classe) {
@@ -708,13 +745,20 @@ export function abaStatus(d) {
       "Golpes críticos causam o dobro de dano",
     ],
   ];
-  for (const [rotulo, valor, detalhe, id] of selos) {
+  const leitura = oficial ? [
+    ["Nível",s.lv,"Registro de Auren"],["Rank oficial",RK[s.rankOficial],"Registro de Auren"],
+    ["Ataque",oficial.power,"Dano básico antes de crítico"],["Defesa",oficial.defense,"Reduz o dano recebido"],
+    ["Vida máxima",oficial.hp,"Valor na entrada da incursão"],["Reserva de mana",oficial.mana,"Valor na entrada da incursão"],
+    ["Cadência",`${formato(1000/oficial.cadence)} golpes/s`,"Ataques básicos"],["Alcance",oficial.reach,"Unidades"],
+  ] : selos;
+  for (const [rotulo, valor, detalhe, id] of leitura) {
     const linha = el("div", "", valores);
     el("dt", rotulo, linha);
     const numero = el("dd", valor, linha);
     if (id) numero.dataset.recursoStatus = id;
     el("small", detalhe, linha);
   }
+  if (!oficial) {
   atualizarRecursosStatus();
   el(
     "p",
@@ -731,6 +775,7 @@ export function abaStatus(d) {
       `Energia: +${formato(bonusCura() * 100)}% de cura das habilidades`,
       d,
     );
+  }
   el(
     "h3",
     `${s.pts} ${s.pts === 1 ? "ponto disponível" : "pontos disponíveis"}`,
@@ -761,6 +806,10 @@ export function abaStatus(d) {
       `${nome} ${s[campo]} +1`,
       () => {
         if (s.pts <= 0) return;
+        if (modoOficial()) {
+          void açãoOficial("attribute",{attribute:campo==="energia" ? "espirito" : campo});
+          return;
+        }
         s[campo]++;
         s.pts--;
         feito();
@@ -788,6 +837,7 @@ function abaDespertar(d) {
   const autenticado = contaAtiva();
   if (autenticado) {
     painelRegistro(d, runtime.aba !== "avaliacao");
+    if (modoOficial()) return;
     const aventura = el("details", "", d);
     aventura.className = "atlas-info";
     aventura.open = Boolean(runtime.medindoEnergia || runtime.exibirAvaliacaoAventura);
@@ -869,6 +919,13 @@ function abaDespertar(d) {
 }
 
 export function abaPoderes(d) {
+  if (modoOficial()) {
+    const ficha = fichaDoMundo();
+    el("p",`Técnica oficial · grau ${ficha.habilidade ?? 0}/5. O aprendizado consome uma Pedra Rúnica.`,d);
+    bt("Aprimorar técnica",()=>void açãoOficial("skill"),d,!s.materiais.runa ||
+      (ficha.habilidade ?? 0)>=5 || s.lv<3+(ficha.habilidade ?? 0));
+    return;
+  }
   el(
     "p",
     `${pontosH()} pontos disponíveis · +15% de dano e −6% de recarga por grau`,

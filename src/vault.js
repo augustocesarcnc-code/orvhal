@@ -1,3 +1,4 @@
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
 import { campanha, contaAtiva, moverNoBau } from "./campaign-account.js";
 import { slotAtivo } from "./slots.js";
 import { s, migrar, salvar } from "./save.js";
@@ -25,7 +26,46 @@ let aba = "deposit",
   categoria = "todas",
   termo = "";
 
+let baúOficial = "shared";
+function cofreOficial(pai) {
+  const escolha = el("select","",el("label","Baú ",pai));
+  for(const [id,nome] of [["shared","Compartilhado"],["personal","Pessoal"]])
+    el("option",nome,escolha).value = id;
+  escolha.value = baúOficial;
+  const lista = el("div","",pai);
+  lista.className = "bau-lista";
+  const listar = () => {
+    lista.replaceChildren();
+    const banco = baúOficial === "shared" ? campanha().certifiedVault : fichaOficial().reserva ?? [];
+    for(const [itens,command,title] of [[s.bag,"deposit","Da mochila"],[banco,"withdraw","Do baú"]]) {
+      el("h3",title,lista);
+      for(const item of itens) {
+        const dado = {slot:"arma",t:Math.min(item.tier,4),...item};
+        const linha = el("article","",lista);
+        linha.append(icone(dado));
+        el("strong",nomeComForja(dado),linha);
+        bt(command==="deposit" ? "Guardar" : "Retirar",
+          ()=>void açãoOficial(command,{item:item.id,vault:baúOficial}),linha,
+          command==="deposit" && Object.values(s.eq).includes(item.id));
+      }
+    }
+    if (baúOficial !== "shared") return;
+    for(const [key,rotulo] of Object.entries({pocao:"Poção de cura",...MATERIAIS})) {
+      const saldo = fichaOficial().materiais?.[key] ?? 0;
+      const estocado = campanha().certifiedMaterials?.[key] ?? 0;
+      if (!saldo && !estocado) continue;
+      const linha = el("article","",lista);
+      el("strong",`${rotulo} · mochila ${saldo} · baú ${estocado}`,linha);
+      bt("Guardar 1",()=>void açãoOficial("bankMaterial",{material:key}),linha,!saldo);
+      bt("Retirar 1",()=>void açãoOficial("takeMaterial",{material:key}),linha,!estocado);
+    }
+  };
+  escolha.onchange = () => { baúOficial=escolha.value; listar(); };
+  listar();
+}
+
 export function telaBau(pai) {
+  if (modoOficial()) return cofreOficial(pai);
   if (!contaAtiva()) {
     el(
       "p",

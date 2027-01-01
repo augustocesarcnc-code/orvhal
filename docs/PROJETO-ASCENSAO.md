@@ -177,3 +177,33 @@ O transporte atual é HTTP autenticado na mesma origem, com uma solicitação em
 As incursões de aventura já existentes, expedições marítimas, capítulos, inventário e baú legados ainda executam regras de jogo no cliente. A base 5.2 arbitra as Fendas certificadas e o seu patrimônio. Faltam migrar os roteiros, saques e chefes próprios de todas as rotas, a biblioteca completa de habilidades e invocações, equipamentos além da arma certificada e as transações da economia de aventura. A cidade compartilhada, grupos reais, raids, chat em rede, PvP e eventos mundiais continuam fora da entrega. A Etapa 6 depende de concluir essa integração.
 
 A validação passou em 54 testes de Chromium, 11 testes de transações em Python e nas suítes de conta, campanha e salvamento. O teste de navegador executou movimento e ataque pelo canvas, recarregou a página, retomou o mesmo ID e verificou a retirada sem crédito. Os testes de servidor fecharam uma Fenda, verificaram vitória paga uma vez, saque em +0, forja, isolamento de contas, reservas, baú e regras de variantes.
+
+## Etapa 5.3 — Unificação do Núcleo Autoritativo
+
+### Integração em validação
+
+Na Associação, abra **Auren → Migrar para a aventura unificada** com uma conta e um personagem de teste. A partir da ativação, o personagem usa os portais normais e consulta a mesma ficha na Associação, na mochila, na forja e no HUD. A migração grava uma cópia JSON versionada da ficha antiga e do registro anterior, vinculada à conta e ao slot. Auren permite baixar essa cópia. A aparência, o nome, a classe e a associação às guildas são preservados. O servidor continua usando as conquistas e o patrimônio que já haviam sido verificados. As peças, os saldos e o progresso vindos exclusivamente do navegador permanecem no arquivo de recuperação. A ativação é opcional e a remoção do slot migrado ainda precisa de um fluxo próprio.
+
+### Matriz de autoridade
+
+| Área | Servidor | Navegador e cobertura atual |
+| --- | --- | --- |
+| Aventura | Cria e persiste as instâncias das Fendas E–SS, Dupla, Vermelha, Secreta e Individual, do treinamento, de seis rotas continentais, das duas ilhas em modo solo e da convocação S para membros de guilda. Valida rank, nível quando exigido, Segundo Despertar e geometria. | Portais e mapas usam a arte existente. Várias rotas ainda usam o roteiro de combate comum e precisam recuperar seus eventos, objetivos e chefes específicos. |
+| Combate | Recebe intenções sequenciais, usa o relógio do servidor, resolve posição e colisão, alcance, dano, críticos, defesa, guarda, esquiva, mana, recargas e poções. Resolve Avanço, Onda, Cura, Fúria, Gelo, Meteoro, Barreira e as seis supremas. Controla um vestígio por instância. | O cliente prevê deslocamentos curtos, interpola, reconcilia e apresenta as animações, efeitos e sons do LPC. O domínio individual, as habilidades secretas e as mecânicas completas das especializações ainda precisam de integração. |
+| Patrimônio | Controla Cristais de Mana, equipamentos, materiais, gemas, consumíveis, vendas, compras, forja até +15, baús oficial pessoal e compartilhado, e tesouraria já vinculada ao registro. | O inventário usa as mesmas peças do catálogo e mostra o saque com TAB. A tabela de saques oficial ainda precisa incorporar os troféus, os materiais e as probabilidades de cada rota original. |
+| Progressão | Registra nível, XP, atributos, rank, Segundo Despertar, títulos, especialização, vestígio e histórico em Auren. Credita vitórias, conclusões iniciais da campanha e a missão diária. | O HUD e o perfil usam uma projeção do registro. A história completa, as emergências, as condições ocultas e as penalidades do Sistema precisam ser migradas. |
+| Persistência | SQLite serializa as escritas. A recompensa é registrada junto com a conclusão da instância. Operações oficiais têm identificador próprio. O save genérico de um slot migrado aceita preferências de interface. | Contas e slots ainda legados conservam a aventura anterior. O servidor veta transferências legadas e provas por turnos em slots migrados. |
+
+Os 180 PNGs da Coleção de Veyr foram comparados byte a byte com o ZIP original. O mesmo catálogo dos 36 elmos, 36 peitorais e 36 armas abastece o jogo e o servidor.
+
+### Verificações
+
+- As suítes automatizadas verificam isolamento do arquivo de migração, rejeição de saldo, XP, rank e fichas enviados pelo navegador, repetição de saques, forja, baús, alterações simultâneas, recargas e custo das supremas. O teste de persistência fecha e reabre o arquivo SQLite durante uma incursão.
+- No Chromium, uma conta nova criou uma Arqueira, ativou o registro, entrou pelo menu Fendas, andou, atacou, recarregou, retomou o mesmo ID e saiu sem crédito. As rotinas de cadastro, verificação e recuperação de senha passaram com SMTP simulado.
+- Em amostras de 1,5 s com movimentação na Cripta, a mediana entre quadros foi de 16,7 ms com atrasos artificiais adicionais de 0, 80 e 180 ms. Os percentis 95 foram 33,4, 50 e 50 ms, com 11, 8 e 5 solicitações e heap JavaScript de 10, 6 e 7 MiB. O tempo de tarefas da página acumulado no Chromium foi 1.146, 1.223 e 1.362 ms. A amostra cobre uma sessão e poucos monstros. Carga simultânea, CPU do servidor e múltiplas invocações aguardam validação.
+
+### Pendências que bloqueiam a Etapa 6
+
+- Migrar as raids e os grupos sincronizados entre contas, as operações de campo das guildas, as rupturas e a campanha completa. Recuperar encontros, objetivos, drops, penalidades e rotas de retorno específicos.
+- Integrar o exército de invocações, o domínio de cada habilidade, as técnicas secretas, as árvores avançadas, as missões do Sistema, os contratos e todos os fluxos de patrimônio restantes.
+- Concluir a migração e a retirada das rotas legadas depois de validar as substituições. Testar jornadas completas com especialização, Segundo Despertar, invocações e guilda, além de carga concorrente e retomada do serviço em condições de lançamento.

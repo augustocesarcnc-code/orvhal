@@ -1,3 +1,4 @@
+import { modoOficial, projetarOficial } from "./aventura-oficial.js";
 import { ativarAmbiente } from "./ambientes.js";
 import { campanha, contaAtiva, atualizarCampanha, sincronizarCampanha } from "./campaign-account.js";
 import { animarCombate, avancarMovimento, avancarArte, efeitoCombate, GOLPES, MOVIMENTOS } from "./combat-motion.js";
@@ -15,6 +16,7 @@ export const fichaDoMundo = () => campanha()?.characters[slotAtivo()]?.registroO
 const armas = {guerreiro:"espada", arqueiro:"arco", mago:"cajado",
   clerigo:"cajado", guardiao:"maça", assassino:"adaga"};
 export function aparênciaMundo() {
+  if (modoOficial()) return aplicarRefino(camadasCom(usa));
   const ficha = fichaDoMundo();
   const armaTipo = armas[ficha?.classe] ?? "espada";
   const item = ficha?.itens?.find(peça => peça.id === ficha.equipado);
@@ -35,11 +37,12 @@ async function pedido(data) {
 }
 
 async function montar(fenda) {
-  await ativarAmbiente("cripta");
+  const arte = fenda.room?.arte ?? "cripta";
+  await ativarAmbiente(arte);
   novo();
   const agora = performance.now();
   sessão = { snap:fenda, recebido:agora, envio:agora, plano:null, espera:null, ultimoEvento:0 };
-  Object.assign(runtime, { mundo:fenda, ativo:true, local:"cripta", arteCampo:"cripta", criptaNova:false,
+  Object.assign(runtime, { mundo:fenda, ativo:true, local:"cripta", arteCampo:arte, criptaNova:false,
     campoFenda:null, treino:null, exploracao:null, aba:"", alvo:null, teclas:{}, ms:[], drops:[],
     efeitos:[], meteoros:[], tremor:0, furia:0, barreira:0, rec:Array(9).fill(0), portalAtual:null });
   Object.assign(runtime.h,{x:fenda.x,y:fenda.y,vida:fenda.vida,energia:fenda.mana,golpe:0});
@@ -48,13 +51,14 @@ async function montar(fenda) {
   menu();
 }
 
-export async function abrirMundo(rank, type) {
+export async function abrirMundo(rank, type, route) {
   if (abrindo || runtime.ativo || !contaAtiva()) return;
   abrindo = true;
   try {
     await sincronizarCampanha();
-    const fenda = await pedido({ action:"start", rank, type });
+    const fenda = await pedido({ action:"start", rank, type, route });
     await montar(fenda);
+    return true;
   } catch (erro) {
     avisar("interface", erro.message);
   } finally {
@@ -78,7 +82,10 @@ export function intençãoMundo(action) {
 }
 
 export function retirarMundo() {
-  if (sessão?.snap.type !== "vermelha") intençãoMundo("leave");
+  if (sessão?.aguardaSaída) {
+    sessão.aguardaSaída = false;
+    void fechar(sessão, "vitória");
+  } else if (sessão?.snap.type !== "vermelha") intençãoMundo("leave");
 }
 
 function entrada() {
@@ -109,7 +116,7 @@ function reconciliar(atual, resposta) {
   if (resposta.vida < anterior.vida) runtime.h.dor = .16;
   const anteriores = new Map(runtime.ms.map(m => [m.id,m]));
   runtime.ms = resposta.enemies.map(estado => {
-    const m = anteriores.get(estado.id) ?? criatura(estado.x, estado.y, estado.max, 0, estado.chefe, ["vampire","#927097"]);
+    const m = anteriores.get(estado.id) ?? criatura(estado.x, estado.y, estado.max, 0, estado.chefe, estado.tema ?? ["vampire","#927097"]);
     const dx = estado.x-m.x, dy = estado.y-m.y;
     const direcao = Math.hypot(dx,dy)>2 ? Math.atan2(dy,dx) : m.ang;
     Object.assign(m,{ id:estado.id, ax:estado.x, ay:estado.y, vida:estado.vida, max:estado.max,
@@ -123,17 +130,35 @@ function reconciliar(atual, resposta) {
   const evento = resposta.event;
   if (evento && evento.seq > atual.ultimoEvento) {
     atual.ultimoEvento = evento.seq;
-    if (evento.action === "guard" || evento.action === "dash") {
-      efeitoCombate(evento.action === "guard" ? "escudo" : "avanco", runtime.h.x, runtime.h.y, 35, runtime.h.ang);
+    if (["guard","dash","potion"].includes(evento.action)) {
+      efeitoCombate({guard:"escudo",dash:"avanco",potion:"cura"}[evento.action], runtime.h.x, runtime.h.y, 35, runtime.h.ang);
       return;
     }
     const alvo = runtime.ms.find(m => m.id === evento.target) ?? anteriores.get(evento.target);
     if (alvo) runtime.h.ang = Math.atan2(alvo.y-runtime.h.y,alvo.x-runtime.h.x);
     const classe = fichaDoMundo()?.classe;
+    if (evento.hits) {
+      const especial = evento.action === "suprema";
+      const perfil = MOVIMENTOS[especial ? classe : evento.action];
+      const h = runtime.h;
+      const primeiro = evento.hits[0];
+      if (primeiro) h.ang = Math.atan2(primeiro.y-h.y,primeiro.x-h.x);
+      const impacto = () => {
+        efeitoCombate(perfil.efeito,evento.x,evento.y,
+          Math.max(30,Math.min(140,resposta.abilities[evento.action].radius)),h.ang);
+        for (const hit of evento.hits) {
+          const inimigo = runtime.ms.find(m=>m.id===hit.id);
+          if (inimigo) inimigo.dor = .16;
+          texto(hit.x,hit.y-20,String(hit.damage),hit.critical ? "#fbe7a8" : "#d7e9ff");
+        }
+      };
+      if (!animarCombate(h,perfil,impacto,{classe,habilidade:true})) impacto();
+      return;
+    }
     const assinatura = { guerreiro:"avanco", arqueiro:"onda", mago:"meteoro",
       clerigo:"pulso", guardiao:"barreira", assassino:"furia" }[classe];
     const técnica = evento.action === "skill" && MOVIMENTOS[assinatura];
-    const perfil = técnica || GOLPES[armas[classe] ?? "desarmado"];
+    const perfil = técnica || GOLPES[usa("arma")?.armaTipo] || GOLPES[armas[classe] ?? "desarmado"];
     animarCombate(runtime.h, perfil, () => {}, { classe });
     if (alvo && evento.damage) {
       alvo.dor = .16;
@@ -146,6 +171,7 @@ function reconciliar(atual, resposta) {
 async function fechar(atual, estado) {
   try {
     await atualizarCampanha();
+    projetarOficial();
     await ativarAmbiente("associacao");
   } catch (erro) {
     avisar("interface", erro.message);
@@ -153,11 +179,11 @@ async function fechar(atual, estado) {
     if (sessão !== atual) return;
     sessão = null;
     Object.assign(runtime,{mundo:null,ativo:false,criptaNova:false,local:"associacao",arteCampo:"associacao",
-      ms:[],efeitos:[],alvo:null,teclas:{},aba:"avaliacao"});
+      ms:[],drops:[],efeitos:[],alvo:null,teclas:{},aba:modoOficial() ? "" : "avaliacao"});
     novo();
     Object.assign(runtime.h,{x:600,y:603});
     transicaoPortal(false,atual.snap.rank,atual.snap.type);
-    avisar("mundo", estado === "vitória" ? "Fenda certificada concluída. Auren recebeu o registro." : "Fenda encerrada · "+estado);
+    avisar("mundo", estado === "vitória" ? (modoOficial() ? "Fenda concluída. Auren recebeu o registro." : "Fenda certificada concluída. Auren recebeu o registro.") : "Fenda encerrada · "+estado);
     menu();
   }
 }
@@ -177,7 +203,13 @@ async function enviar(atual, x, y, sprint) {
     reconciliar(atual,resposta);
     if (resposta.state !== "active") {
       atual.encerrando = true;
-      await fechar(atual,resposta.state);
+      if (resposta.state === "vitória" && resposta.loot && modoOficial()) {
+        atual.aguardaSaída = true;
+        const {item,x,y} = resposta.loot;
+        runtime.drops = [{tipo:"item",x,y,oficial:true,v:{slot:"arma",...item,t:Math.min(item.tier,4)}}];
+        avisar("mundo","Saque entregue à mochila · TAB mostra a peça.");
+        menu();
+      } else await fechar(atual,resposta.state);
     }
   } catch (erro) {
     atual.falhas = (atual.falhas ?? 0)+1;
@@ -211,12 +243,19 @@ export function passoMundo(dt) {
   const l = Math.hypot(x,y);
   const velocidade = sprint && f.stamina >= 1.5 ? 158 : 105;
   const previsão = l && t-atual.recebido <= 240 ? Math.min(t-atual.recebido,200)*velocidade/1000 : 0;
-  const [esquerda,direita,topo,base] = f.bounds;
+  const [esquerda,direita,topo,base] = f.room ? [0,1200,0,800] : f.bounds;
   const mx = Math.max(esquerda,Math.min(direita,f.x+(l ? x/l*previsão : 0)));
   const my = Math.max(topo,Math.min(base,f.y+(l ? y/l*previsão : 0)));
   const interpolação = Math.min(1, dt*18);
-  h.x += (mx-h.x)*interpolação;
-  h.y += (my-h.y)*interpolação;
+  const piso = (a,b) => {
+    if (!f.room) return true;
+    const contém = ([x1,y1,x2,y2]) => a>=x1 && a<=x2 && b>=y1 && b<=y2;
+    return f.room.salas.some(contém) && !f.room.obstaculos.some(contém);
+  };
+  const tx = piso(mx,f.y) ? mx : f.x;
+  const ty = piso(tx,my) ? my : f.y;
+  h.x += (tx-h.x)*interpolação;
+  h.y += (ty-h.y)*interpolação;
   if (l && h.golpe <= 0) h.ang = Math.atan2(y,x);
   h.anda = previsão ? h.anda+dt : 0;
   h.golpe = Math.max(0,h.golpe-dt);

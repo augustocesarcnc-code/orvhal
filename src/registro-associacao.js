@@ -1,3 +1,4 @@
+import { modoOficial, projetarOficial, ativarAventuraOficial, baixarArquivoDaMigração } from "./aventura-oficial.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
 import { abrirMundo } from "./mundo-certificado.js";
 import { campanha, registrarIncursao, gerirEquipamentoCertificado } from "./campaign-account.js";
@@ -21,6 +22,7 @@ async function executar(command, dados = {}, patrimônio = false) {
   try {
     const agir = patrimônio ? gerirEquipamentoCertificado : registrarIncursao;
     await agir(slotAtivo(), { command, ...dados });
+    projetarOficial();
   } catch (error) {
     mensagem = error.message;
   } finally {
@@ -32,14 +34,31 @@ async function executar(command, dados = {}, patrimônio = false) {
 export function painelRegistro(pai, resumido = false) {
   const painel = el("section", "", pai);
   painel.className = "atlas-info registro-certificado";
-  el("h3", "Registro certificado de Auren", painel);
+  const oficial = modoOficial();
+  el("h3", oficial ? "Registro oficial de Auren" : "Registro certificado de Auren", painel);
   const registro = registroAtual();
   if (mensagem) el("p", mensagem, painel).setAttribute("role", "status");
   if (resumido) {
-    el("p", `Rank certificado ${registro?.classe ? RK[registro.rank] : "pendente"} · ${registro?.cristais ?? 0} Cristais certificados`, painel);
+    el("p", `Rank ${oficial ? "oficial" : "certificado"} ${registro?.classe ? RK[registro.rank] : "pendente"} · ${registro?.cristais ?? 0} Cristais certificados`, painel);
     bt("Abrir registro em Auren", () => abrir("avaliacao"), painel);
     return;
   }
+  if (oficial) {
+    el("p", `Rank ${RK[registro.rank]} · nível ${registro.nivel} · ${registro.xp}/${registro.nivel * 60} XP · ${registro.cristais} Cristais de Mana`, painel);
+    if (registro.combate)
+      el("p", `${registro.combate.hp} de vida · ${registro.combate.mana} de mana · ${registro.combate.power} de ataque · ${registro.combate.defense} de defesa`, painel);
+    if (registro.despertar) el("p","Segundo Despertar registrado.",painel);
+    if (registro.especializacao) el("p",ESPECIALIZACOES[registro.especializacao]?.nome ?? registro.especializacao,painel);
+    bt("Realizar avaliação oficial",()=>void executar("measure"),painel,aguardando);
+    bt("Baixar cópia do personagem anterior",()=>void baixarArquivoDaMigração(),painel);
+    const ultima = registro.historico[0];
+    if (ultima) el("p",`${ultima.guardiao} · ${ultima.resultado}${ultima.cristais ? " · +"+ultima.cristais+" Cristais" : ""}`,painel);
+    return;
+  }
+  const migração = el("details","",painel);
+  el("summary","Migrar para a aventura unificada",migração);
+  el("p","A migração preserva a ficha anterior em um arquivo. O registro de Auren mantém apenas os feitos e o patrimônio já verificados. Algumas rotas antigas ficam indisponíveis durante a transição.",migração);
+  bt("Ativar aventura oficial",()=>void ativarAventuraOficial(),migração,Boolean(registro?.incursao));
   if (!registro?.classe) {
     el("p", "Inscreva-se para abrir a ficha usada no ingresso e na fundação de guildas.", painel);
     bt("Registrar caçador com Auren", () => void executar("enroll"), painel, aguardando);

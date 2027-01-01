@@ -1,3 +1,5 @@
+import { modoOficial } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { contaAtiva } from "./campaign-account.js";
 import { ORDENS, ESPECIALIDADES_GUILDA, apresentarOrdem, critériosIngresso, recebeuProposta, painelEra, solicitarIngresso, fichaSede } from "./guildas-era.js";
 import { aliados, EQUIPE_NPC } from "./party.js";
@@ -263,6 +265,11 @@ function telaMandato(pai) {
   item.className = "atlas-info";
   el("small", "MANDATO EXCLUSIVO DE GUILDA · RANK S", item);
   el("h3", "Selo do Reino Perdido", item);
+  if (modoOficial()) {
+    el("p","Mandato oficial individual. Requer rank S e vínculo com uma guilda.",item);
+    bt("Iniciar incursão de guilda",()=>void abrirMundo(5,"guilda"),item,meuRank()<5);
+    return;
+  }
   el(
     "p",
     "Feche a Fenda das Ruínas do Reino Perdido com uma equipe. Recompensa: 250 Cristais de Mana, duas essências e 20 de reputação.",

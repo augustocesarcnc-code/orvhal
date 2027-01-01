@@ -1,3 +1,5 @@
+import { modoOficial, rotaPendente } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { selecionarSaqueArsenal } from "./arsenal-expansao.js";
 import { PECAS } from "./arsenal.js";
 import { ILHAS, REFUGIOS } from "./primordiais-mapas.js";
@@ -151,7 +153,7 @@ export function telaEmbarque(pai) {
   el("h3", ilha.ordem, pai);
   el(
     "p",
-    `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
+    modoOficial() ? "Expedição oficial individual. Grupos, raids e cavernas ainda aguardam migração." : `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
     pai,
   );
   el(
@@ -191,7 +193,7 @@ export function telaEmbarque(pai) {
     el("label", " Li e aceito o risco desta expedição ", pai),
   );
   aviso.type = "checkbox";
-  const apto = podeEmbarcar(escolha, modo);
+  const apto = modoOficial() ? modo === "solo" && s.lv>=ilha.nivel && meuRank()>=ilha.rank : podeEmbarcar(escolha, modo);
   if (!apto)
     el(
       "p",
@@ -253,6 +255,7 @@ function equipes(originais, formacao) {
 }
 
 export async function embarcar(id, formacao) {
+  if (modoOficial()) return formacao === "solo" ? abrirMundo(0,"maritima",id) : rotaPendente();
   if (
     runtime.local !== "valdrak" ||
     runtime.ativo ||

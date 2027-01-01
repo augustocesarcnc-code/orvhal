@@ -1,3 +1,4 @@
+import { modoOficial, açãoOficial } from "./aventura-oficial.js";
 import { PECAS_VEYR } from "./colecao-veyr.js";
 import { PECAS } from "./arsenal.js";
 import { runtime } from "./runtime.js";
@@ -105,10 +106,11 @@ let categoria = "armas",
   confirmacao = null;
 const vendavel = (i) => !i.protegido && s.eq[i.slot] !== i.id;
 const titulo = (p) => p.titulo ?? nome(p);
-const valorVenda = (i) => 15 * (i.t + 1) + 2 * (i.up || 0);
+const valorVenda = (i) => modoOficial() ? 25+i.tier*12+i.up*3 : 15 * (i.t + 1) + 2 * (i.up || 0);
 const dia = () => new Date().toLocaleDateString("sv-SE");
 
 function estoque(p) {
+  if (modoOficial()) return p.estoque;
   return (
     p.estoque - (s.comercio?.dia === dia() ? (s.comercio.itens[p.id] ?? 0) : 0)
   );
@@ -118,6 +120,13 @@ function podeComprar(p) {
   return vendidaAqui(p) && (p.cat !== "veyr" || p.classes.includes(s.classe)) && s.cristaisMana >= p.preco && s.lv >= p.nivel && estoque(p) > 0;
 }
 function negociar() {
+  if (modoOficial()) {
+    const vender = selecao.tipo === "venda";
+    void açãoOficial(vender ? "sell" : "purchase",vender ? {item:selecao.id} : {product:selecao.id},()=>{
+      selecao = confirmacao = null;
+    });
+    return;
+  }
   if (selecao.tipo === "venda") {
     const i = s.bag.find((i) => i.id === selecao.id);
     if (!i || !vendavel(i)) return;
@@ -158,9 +167,13 @@ export function telaLoja(d) {
     selecao = null;
     confirmacao = null;
   }
+  const oficial = modoOficial();
+  const guiasOficiais = ["veyr","alquimia","materiais","venda"];
+  if (oficial && !guiasOficiais.includes(categoria)) categoria = "veyr";
   const guias = el("nav", "", d);
   guias.className = "trilhas-tabs";
   for (const c of [...CATEGORIAS, { id: "venda", titulo: "Venda" }]) {
+    if (oficial && !guiasOficiais.includes(c.id)) continue;
     const b = bt(
       c.titulo,
       () => {
@@ -194,7 +207,11 @@ export function telaLoja(d) {
     const recompra = el("div", "", d);
     recompra.className = "filtros";
     for (const [chave, preco] of [["fragmento", 4], ["mana", 10], ["essencia", 22]]) {
-      bt(`Vender 1 ${MATERIAIS[chave]} · ${preco} Cristais`, () => {
+      bt(`Vender 1 ${MATERIAIS[chave]} · ${oficial && chave === "essencia" ? 19 : preco} Cristais`, () => {
+        if (oficial) {
+          void açãoOficial("sellMaterial",{material:chave});
+          return;
+        }
         if (!alterarMaterial(chave, -1)) return;
         s.cristaisMana += preco;
         feito();
@@ -213,7 +230,7 @@ export function telaLoja(d) {
       ? "Somente disponíveis"
       : "Todo o catálogo";
     const vender = categoria === "venda";
-    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && vendidaAqui(p) && (!p.classes || p.classes.includes(s.classe)));
+    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && (!oficial || p.id !== "retorno") && vendidaAqui(p) && (!p.classes || p.classes.includes(s.classe)));
     for (const item of lista) {
       const disponivel = vender ? vendavel(item) : podeComprar(item);
       if (
@@ -241,7 +258,7 @@ export function telaLoja(d) {
           ? disponivel
             ? "Disponível para venda"
             : "Protegido ou equipado"
-          : `${estoque(item)} disponíveis`,
+          : (oficial ? "Estoque permanente" : `${estoque(item)} disponíveis`),
         card,
       );
     }

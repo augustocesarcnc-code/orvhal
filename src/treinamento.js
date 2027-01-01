@@ -1,3 +1,5 @@
+import { modoOficial, fichaOficial } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { notificar } from "./sistema.js";
 import { registrarTreinoArma } from "./proficiencia.js";
 import { ctx } from "./canvas.js";
@@ -56,6 +58,11 @@ export function telaTreino(pai) {
       ).className = "primario";
     bt("Voltar para Veyr", () => fim("Treino encerrado."), pai);
   }
+  if (modoOficial()) {
+    for (const h of fichaOficial().historico.filter(h=>h.resultado==="treino").slice(0,5))
+      el("p", `${Math.floor(h.dano / 30)} DPS · ${h.golpes} acertos`,pai);
+    return;
+  }
   const dados = registro();
   el("h3", "Histórico de exercícios", pai);
   if (!dados.historico.length) el("p", "Nenhuma sessão registrada.", pai);
@@ -110,6 +117,7 @@ function novaSessao() {
 }
 
 async function entrarTreino() {
+  if (modoOficial()) return abrirMundo(0,"treino");
   if (runtime.carregando) return;
   runtime.carregando = true;
   try {

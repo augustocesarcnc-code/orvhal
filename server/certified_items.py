@@ -1,5 +1,8 @@
 """Provenance and transactions for equipment earned in certified incursions."""
+import json
+from pathlib import Path
 from random import SystemRandom
+from datetime import datetime, timezone
 from uuid import uuid4
 
 if __package__:
@@ -9,16 +12,46 @@ else:
 
 CAPACITY = 48
 VAULT_CAPACITY = 60
-ATTRIBUTES = ("forca", "vigor", "espirito")
+ATTRIBUTES = ("forca", "vigor", "espirito", "agil")
 TITLES = {"comum":"Primeira Vigília", "vermelha":"Atravessador do Selo", "dupla":"Vigia das Duas Margens",
-          "secreta":"Cartógrafo do Véu", "individual":"Testemunha do Limiar"}
+          "secreta":"Cartógrafo do Véu", "individual":"Testemunha do Limiar", "expedicao":"Batedor de Veyr", "maritima":"Vigia do Mar", "guilda":"Arauto da Guilda"}
+
+
+PRICES = (90, 180, 360, 700, 1400)
+ROWS = json.loads((Path(__file__).resolve().parents[1] / "src" / "colecao-veyr-dados.json").read_text())
+MARKET = {}
+for classe, number, weapon, weapon_type, tier, outfit, armor_tier in ROWS:
+    family = f"{classe}-{number}"
+    MARKET[f"arma-veyr-{family}"] = ("arma",tier,classe,weapon_type)
+    for slot in ("elmo", "peito"):
+        MARKET[f"{slot}-veyr-{family}"] = (slot,armor_tier,classe,None)
+SUPPLIES = {"pocao":20, "fragmento":12, "mana":32, "essencia":58,
+            "rubi":38, "safira":38, "esmeralda":38, "topazio":38}
+MATERIALS = frozenset(SUPPLIES) | {"runa", "retorno"}
+GEMS = ("rubi", "safira", "esmeralda", "topazio")
+
+
+def named_item(model, origin):
+    slot, tier, _, weapon = MARKET[model]
+    item = dict(issue(tier,origin), slot=slot, modelo=model)
+    if weapon:
+        item["armaTipo"] = weapon
+    return item
+
+
+def owns_equipped(register, item):
+    return item == register.get("equipado") or item in register.get("armadura",{}).values()
 
 
 def issue(tier, origin):
     return {"id":str(uuid4()), "tier":tier, "up":0, "origin":origin}
 
 
-def reward(register, fight, random=None):
+def day(now=None):
+    return datetime.fromtimestamp(now,timezone.utc).date().isoformat() if now is not None else datetime.now(timezone.utc).date().isoformat()
+
+
+def reward(register, fight, random=None, now=None):
     random = random or SystemRandom()
     rank = fight["rank"]
     materials = register.setdefault("materiais", {})
@@ -28,7 +61,12 @@ def reward(register, fight, random=None):
     loot = None
     if len(inventory) < CAPACITY and (not register.get("primeiraArma") or random.randrange(100) < 62):
         tier = min(6, rank + int(random.randrange(100) < 18))
-        loot = issue(tier, fight["id"])
+        if register.get("migration") == 1:
+            eligible = [model for model, (_, rarity, classe, _) in MARKET.items()
+                        if classe == register["classe"] and rarity == min(tier,4)]
+            loot = named_item(random.choice(eligible),fight["id"])
+        else:
+            loot = issue(tier, fight["id"])
         inventory.append(loot)
         register["primeiraArma"] = True
     variant = fight["type"]
@@ -38,6 +76,19 @@ def reward(register, fight, random=None):
     titles = register.setdefault("titulos", [])
     if title not in titles:
         titles.append(title)
+    if register.get("migration") == 1:
+        today = day(now)
+        daily = register.get("diario")
+        if not daily or daily["dia"] != today:
+            daily = register["diario"] = {"dia":today,"vitorias":0,"recebido":False}
+        daily["vitorias"] = min(2,daily["vitorias"]+1)
+        chapter = register.get("capitulo",1)
+        if variant == "comum" and chapter in (1,2):
+            register["capitulo"] = chapter+1
+        elif variant == "dupla" and chapter == 3:
+            register["capitulo"] = 4
+        materials["fragmento"] = min(99999, materials.get("fragmento",0)+1)
+        materials["mana"] = min(99999, materials.get("mana",0)+1)
     if register.get("despertar") and rank >= 2:
         register["eco"] = {"id":fight["id"], "rank":rank}
     return loot
@@ -56,19 +107,55 @@ def manage(register, shared, stacks, data, random=None):
     command = data.get("command")
     key = data.get("item")
     item = next((p for p in inventory if p["id"] == key), None)
-    if command == "buy":
+    if command == "purchase":
+        product = data.get("product")
+        require(register.get("migration")==1 and isinstance(product,str), "Compra indisponível.")
+        if product in SUPPLIES:
+            require(materials.get(product,0)<99999, "Bolsa de materiais cheia.")
+            debit(register,SUPPLIES[product])
+            materials[product] = materials.get(product,0)+1
+        else:
+            offer = MARKET.get(product)
+            require(offer and offer[2]==register["classe"] and len(inventory)<CAPACITY,
+                    "Peça indisponível para este personagem.")
+            debit(register, PRICES[offer[1]])
+            inventory.append(named_item(product,"mercado"))
+    elif command == "sellMaterial":
+        material = data.get("material")
+        require(register.get("migration")==1 and isinstance(material,str) and material in SUPPLIES
+                and materials.get(material,0)>0, "Material indisponível para venda.")
+        materials[material] -= 1
+        register["cristais"] = min(999999, register["cristais"]+SUPPLIES[material]//3)
+    elif command == "buy":
         require(len(inventory) < CAPACITY, "Inventário certificado cheio.")
         debit(register, 70)
         inventory.append(issue(0,"mercado"))
     elif command == "sell":
-        require(item and key != register.get("equipado"), "Desequipe e selecione um item seu.")
+        require(item and not owns_equipped(register,key), "Desequipe e selecione um item seu.")
         inventory.remove(item)
         register["cristais"] = min(999999, register["cristais"]+25+item["tier"]*12+item["up"]*3)
     elif command == "equip":
         require(item is not None, "Selecione uma arma certificada deste personagem.")
-        register["equipado"] = key
+        model = item.get("modelo")
+        require(not model or MARKET[model][2] == register["classe"], "Peça de outra classe.")
+        slot = item.get("slot","arma")
+        if slot == "arma":
+            register["equipado"] = key
+        else:
+            register.setdefault("armadura",{})[slot] = key
     elif command == "unequip":
-        register["equipado"] = None
+        slot = data.get("slot","arma")
+        require(slot in ("arma","elmo","peito"), "Slot indisponível.")
+        if slot == "arma":
+            register["equipado"] = None
+        else:
+            register.setdefault("armadura",{}).pop(slot,None)
+    elif command == "gem":
+        gem = data.get("gem")
+        require(register.get("migration")==1 and item and gem in GEMS and materials.get(gem,0)>0
+                and len(item.get("g",[]))<2, "Gema ou encaixe indisponível.")
+        materials[gem] -= 1
+        item.setdefault("g",[]).append(gem)
     elif command == "forge":
         require(item is not None and item["up"] < 15, "A arma não está disponível para forja.")
         cost = 24+item["up"]*9
@@ -82,14 +169,15 @@ def manage(register, shared, stacks, data, random=None):
         vault = register.setdefault("reserva", []) if personal else shared
         source, destination = (vault, inventory) if withdraw else (inventory, vault)
         selected = next((p for p in source if p["id"] == key), None)
-        require(selected and (withdraw or key != register.get("equipado")) and
+        require(selected and (withdraw or not owns_equipped(register,key)) and
                 len(destination) < (CAPACITY if withdraw else VAULT_CAPACITY),
                 "O item está indisponível ou o destino está cheio.")
         source.remove(selected)
         destination.append(selected)
     elif command in ("bankMaterial","takeMaterial"):
         material = data.get("material")
-        require(material in ("essencia","runa"), "Material certificado inválido.")
+        require(isinstance(material,str) and material in
+                (MATERIALS if register.get("migration")==1 else ("essencia","runa")), "Material oficial inválido.")
         source, destination = (materials, stacks) if command == "bankMaterial" else (stacks, materials)
         require(source.get(material,0)>0 and destination.get(material,0)<99999, "Material indisponível.")
         source[material] -= 1
@@ -106,6 +194,12 @@ def manage(register, shared, stacks, data, random=None):
                 "É necessária uma Pedra Rúnica e nível suficiente.")
         materials["runa"] -= 1
         register["habilidade"] = level+1
+    elif command == "claimDaily":
+        daily = register.get("diario",{})
+        require(register.get("migration")==1 and daily.get("dia")==day()
+                and daily.get("vitorias",0)>=2 and not daily.get("recebido"), "Recompensa diária indisponível.")
+        daily["recebido"] = True
+        register["cristais"] = min(999999,register["cristais"]+25)
     elif command == "specialize":
         require(register.get("despertar") and register.get("missoes",{}).get("individual",0) > 0
                 and register.get("habilidade",0) >= 1 and not register.get("especializacao"),

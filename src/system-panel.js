@@ -1,3 +1,5 @@
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { ganhar } from "./items.js";
 import {
   aprenderEgide, custoEvolucao, dispensarEntidade, evoluirEntidade,
@@ -476,6 +478,30 @@ export function abrirSecaoSistema(nome) {
 
 export function telaSistema(pai) {
   pai.classList.add("intervalo");
+  if (modoOficial()) {
+    const ficha = fichaOficial();
+    jornada(pai);
+    const hoje = new Date().toISOString().slice(0,10);
+    const tarefa = ficha.diario?.dia === hoje ? ficha.diario : null;
+    const missões = secao(pai,"INTERVALO","Tarefa diária",`${tarefa?.vitorias ?? 0}/2 vitórias oficiais · 25 Cristais de Mana`);
+    bt(tarefa?.recebido ? "Recompensa recebida" : "Receber recompensa diária",
+      ()=>void açãoOficial("claimDaily"), missões, !tarefa || tarefa.vitorias<2 || tarefa.recebido);
+    const limites = secao(pai,"PROVAS","Portais do Intervalo");
+    if (ficha.rank>=1) bt("Abrir Fenda dupla",()=>void abrirMundo(1,"dupla"),limites);
+    if (ficha.despertar) {
+      bt("Abrir Fenda individual",()=>void abrirMundo(2,"individual"),limites);
+      if(ficha.rank>=3) bt("Abrir Fenda secreta",()=>void abrirMundo(3,"secreta"),limites);
+      if(!ficha.especializacao) bt("Certificar especialização",()=>void açãoOficial("specialize"),limites,
+        !ficha.missoes?.individual || !ficha.habilidade);
+    }
+    const exército = secao(pai,"EXÉRCITO","Vestígio do Limiar",ficha.vestigio ? `Grau ${ficha.vestigio} · convocação em combate com L` : "Fendas elegíveis podem deixar um eco.");
+    if(ficha.eco && !ficha.vestigio) bt("Extrair vestígio",()=>void açãoOficial("extract",{encounter:ficha.eco.id}),exército);
+    if(ficha.vestigio && ficha.vestigio<3) bt("Evoluir vestígio",()=>void açãoOficial("evolve"),exército);
+    for(const título of ficha.titulos ?? [])
+      bt("Ativar título · "+título,()=>void açãoOficial("title",{title:título}),exército,ficha.titulo===título);
+    historicoSistema(pai);
+    return;
+  }
   const sistema = s.sistema;
   if (!sistema.manifesto) {
     jornada(pai);

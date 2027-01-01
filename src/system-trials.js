@@ -1,3 +1,5 @@
+import { modoOficial, rotaPendente } from "./aventura-oficial.js";
+import { abrirMundo } from "./mundo-certificado.js";
 import { COLECOES } from "./arsenal-expansao.js";
 import { PECAS } from "./arsenal.js";
 import { ESPECIALIZACOES } from "./especializacoes.js";
@@ -117,6 +119,11 @@ export function resolverProva(sucesso) {
 }
 
 export async function iniciarProva(tipo, alvo = "") {
+  if (modoOficial()) {
+    if (tipo === "dupla") return abrirMundo(1,"dupla");
+    if (tipo === "individual" && alvo !== "testemunha") return abrirMundo(2,"individual");
+    return rotaPendente();
+  }
   const sistema = s.sistema;
   if (
     !Object.hasOwn(PROVAS, tipo) ||

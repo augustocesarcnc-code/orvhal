@@ -1,3 +1,4 @@
+import { modoOficial, açãoOficial } from "./aventura-oficial.js";
 import { notificar } from "./sistema.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -76,6 +77,20 @@ function feedbackForja(texto, sucesso = true) {
 }
 
 export function telaForja(d) {
+  if (modoOficial()) {
+    el("p","Cada aprimoramento oficial usa uma Pedra de Essência e Cristais de Mana. Limite +15.",d);
+    for (const item of s.bag) {
+      const linha = el("article","",d);
+      linha.className = "atlas-info";
+      linha.append(icone(item));
+      el("strong",nome(item),linha);
+      const preço = 24+item.up*9;
+      bt(item.up >= 15 ? "Limite +15" : `Aprimorar por ${preço} Cristais`,
+        ()=>void açãoOficial("forge",{item:item.id}),linha,
+        item.up>=15 || s.cristaisMana<preço || quantidade("essencia")<1);
+    }
+    return;
+  }
   const nav = el("nav", "", d);
   nav.className = "trilhas-tabs";
   for (const aba of ["Aprimorar", "Imbuir", "Engastar", "Reciclar"]) {

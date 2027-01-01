@@ -1,3 +1,5 @@
+import { modoOficial } from "./aventura-oficial.js";
+import { retirarMundo } from "./mundo-certificado.js";
 import { fichaDoMundo } from "./mundo-certificado.js";
 import { dadosSede } from "./sedes-guildas.js";
 import { objetivoMar, acaoMar } from "./primordiais.js";
@@ -73,16 +75,16 @@ export function montarHUD() {
   const titulo = el("div", "", dados);
   titulo.className = "hud-titulo";
   el("strong", s.nome, titulo);
-  const ficha = runtime.mundo && fichaDoMundo();
+  const ficha = (runtime.mundo || modoOficial()) && fichaDoMundo();
   const nível = ficha?.nivel ?? s.lv;
   el("span", "Nv. " + nível, titulo);
   medalha(RK[ficha ? ficha.rank : meuRank()], titulo);
-  vidaCalculada = runtime.mundo?.vidaMax ?? vidaMax();
+  vidaCalculada = runtime.mundo?.vidaMax ?? ficha?.combate?.hp ?? vidaMax();
   hp = medidor("Vida", runtime.h.vida, vidaCalculada, dados, "vida");
   energia = medidor(
     runtime.mundo ? "Mana" : "Energia",
     Math.floor(runtime.h.energia),
-    runtime.mundo?.manaMax ?? energiaMax(),
+    runtime.mundo?.manaMax ?? ficha?.combate?.mana ?? energiaMax(),
     dados,
     "energia",
   );
@@ -93,15 +95,15 @@ export function montarHUD() {
 
 export function atualizarHUD() {
   if (!s.criado || !hp) return;
-  hp(runtime.h.vida, vidaCalculada);
-  const ficha = runtime.mundo && fichaDoMundo();
+  const ficha = (runtime.mundo || modoOficial()) && fichaDoMundo();
+  hp(!runtime.mundo && ficha?.combate ? ficha.combate.hp : runtime.h.vida, vidaCalculada);
   xp(ficha?.xp ?? s.xp, (ficha?.nivel ?? s.lv) * 60);
-  energia(Math.floor(runtime.h.energia), runtime.mundo?.manaMax ?? energiaMax());
+  energia(Math.floor(!runtime.mundo && ficha?.combate ? ficha.combate.mana : runtime.h.energia), runtime.mundo?.manaMax ?? ficha?.combate?.mana ?? energiaMax());
   if (runtime.mundo) fôlego?.(Math.floor(runtime.mundo.stamina),100);
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
   const prova = runtime.provaAtiva;
-  const local = runtime.mundo ? "Fenda certificada" : (runtime.local === "sede" ? dadosSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede)?.bastião : null) ?? (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
+  const local = runtime.mundo ? (modoOficial() ? runtime.mundo.room?.nome ?? (runtime.mundo.type==="treino" ? "Salão de Treinamento" : TEMAS[runtime.mundo.rank][0]) : "Fenda certificada") : (runtime.local === "sede" ? dadosSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede)?.bastião : null) ?? (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
     ? prova.testemunha ? "Cárcere das Vozes" : PROVAS[prova.tipo].nome
     : runtime.treino
       ? "Salão de Treinamento"
@@ -118,7 +120,7 @@ export function atualizarHUD() {
               : runtime.local === "associacao"
                 ? "Associação dos Caçadores"
                 : "Veyr");
-  const detalhe = runtime.mundo ? (runtime.mundo.seal
+  const detalhe = runtime.mundo ? (runtime.mundo.state==="vitória" ? "Saque entregue · TAB para ver a peça" : runtime.mundo.seal
     ? "Procure o selo na ala esquerda da Cripta"
     : `Rank ${RK[runtime.mundo.rank]} · ${runtime.mundo.type} · ${runtime.ms.length} inimigos`) : objetivoMar() ?? (
     provaDeOndas(prova?.tipo) && !runtime.saidaCripta
@@ -167,6 +169,7 @@ export function atualizarHUD() {
   }
   if (chefe && vidaChefe) vidaChefe(chefe.vida, chefe.max);
   const acao =
+    (runtime.mundo?.state === "vitória" ? {rotulo:"Retornar à Associação",executar:retirarMundo} : null) ??
     acaoMar() ??
     acaoExpedicao() ??
     acaoCripta() ??

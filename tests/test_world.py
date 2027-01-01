@@ -1,5 +1,7 @@
 import sqlite3
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import time_ns
 from uuid import uuid4
 
@@ -8,7 +10,10 @@ from server import campaign, world
 
 class WorldTransaction(unittest.TestCase):
     def setUp(self):
-        self.db = sqlite3.connect(":memory:")
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name)/"campaign.sqlite3"
+        self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.addCleanup(self.db.close)
         self.db.executescript("CREATE TABLE accounts(id INTEGER PRIMARY KEY); "
@@ -48,8 +53,10 @@ class WorldTransaction(unittest.TestCase):
             delta_x, delta_y = mob["x"]-state["x"], mob["y"]-state["y"]
             x = (1 if delta_x>0 else -1) if abs(delta_x)>25 else 0
             y = (1 if delta_y>0 else -1) if abs(delta_y)>35 else 0
+            technique = "onda" if state["abilities"] else "skill"
+            ready = state["mana"] >= (16 if state["abilities"] else 8) and not state["cooldowns"][technique]
             self.last = dict(encounter=identity,seq=state["seq"]+1,x=x,y=y,
-                             command="skill" if state["mana"]>=8 else "attack")
+                             command=technique if ready else "attack")
             state = self.send("input",**self.last)
         self.assertEqual(state["state"],"vitória")
         return state
@@ -125,6 +132,67 @@ class WorldTransaction(unittest.TestCase):
         self.clock += world.DURATION
         self.assertEqual(self.send("input",encounter=state["id"],seq=1)["state"],"expirada")
         self.assertEqual(self.official()["cristais"],0)
+
+    def test_unified_migration_archives_original_and_rejects_legacy_progress(self):
+        self.change("migrate")
+        _, archived = self.change("migrationArchive")
+        self.assertEqual(archived["archive"]["personagemOriginal"]["lv"],99)
+        self.assertEqual(archived["archive"]["personagemOriginal"]["cristaisMana"],999999)
+        self.change("migrationArchive",404,account=2)
+        self.change("save", character={**self.character,"cfg":{"hudEscala":0.8},"xp":999999})
+        self.change("registry",422,command="enter")
+        self.change("transfer",422)
+        self.change("migrate")
+        self.assertEqual(self.change("migrationArchive")[1],archived)
+        view = campaign.snapshot(self.db,1)["characters"][0]
+        self.assertEqual((view["rankOficial"],view["lv"],view["xp"],view["cristaisMana"]),(0,1,0,0))
+        self.assertEqual(view["cfg"],{"hudEscala":0.8})
+        self.send("start",422,type="guilda",rank=5)
+        training = self.send("start",type="treino",rank=0)
+        self.clock += 125
+        self.send("input",encounter=training["id"],seq=1,command="leave")
+        ended = self.win()
+        self.send("input",**self.last)
+        view = campaign.snapshot(self.db,1)["characters"][0]
+        self.assertEqual(view["cristaisMana"],42)
+        self.assertEqual(view["lv"],view["registroOficial"]["nivel"])
+        self.assertEqual(view["xp"],view["registroOficial"]["xp"])
+        self.assertEqual((view["bag"][0]["origin"],view["bag"][0]["up"]),(ended["id"],0))
+        self.assertEqual(self.db.execute("PRAGMA quick_check").fetchone()[0],"ok")
+
+    def test_unified_class_skills_enforce_mana_level_and_cooldown(self):
+        for classe in world.PROFILES:
+            with self.subTest(classe=classe):
+                register = self.official()
+                register.update(migration=1,classe=classe,despertar=1)
+                fight = world.start(register,{"rank":0,"type":"comum"},self.clock)
+                mob = fight["enemies"][0]
+                mob["y"] = fight["y"]-60
+                mana = fight["mana"]
+                for action in ("meteoro","skill"):
+                    world.command(fight,action,None,self.clock,None)
+                    self.assertEqual(fight["mana"],mana)
+                world.advance(fight,{"seq":1,"command":"suprema","mana":9999},self.clock)
+                self.assertEqual(fight["mana"],mana-40)
+                self.assertEqual(fight["event"]["action"],"suprema")
+                self.assertEqual(fight["event"]["damage"]>0,classe!="guardiao")
+                fight["mana"] = mana
+                world.advance(fight,{"seq":2,"command":"suprema","cooldown":0},self.clock+700)
+                self.assertEqual(fight["event"]["seq"],1)
+
+    def test_unified_restart_restores_migration_and_live_instance(self):
+        self.change("migrate")
+        started = self.send("start",rank=0)
+        self.clock += 125
+        saved = self.send("input",encounter=started["id"],seq=1,x=1)
+        self.db.close()
+        self.db = sqlite3.connect(self.path)
+        self.db.row_factory = sqlite3.Row
+        self.addCleanup(self.db.close)
+        resumed = self.send("resume")
+        self.assertEqual((resumed["id"],resumed["seq"],resumed["x"]),(saved["id"],1,saved["x"]))
+        self.assertEqual(self.official()["migration"],1)
+        self.assertEqual(self.change("migrationArchive")[1]["archive"]["personagemOriginal"]["lv"],99)
 
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()

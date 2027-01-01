@@ -130,6 +130,9 @@ export async function registrarIncursao(slot, pedido) {
   return transacaoCampanha(slot, "registry", pedido);
 }
 
+export const migrarCampanha = (slot) => transacaoCampanha(slot,"migrate",{});
+export const lerArquivoCampanha = (slot) => pedido(operacao(slot,{action:"migrationArchive"}));
+
 export function gerirEquipamentoCertificado(slot, pedido) {
   return transacaoCampanha(slot, "certified", pedido);
 }
@@ -181,7 +184,7 @@ async function transacaoCampanha(slot, action, pedido) {
       }
       return { character, cristais, sigilos };
     }
-    if (["registry", "certified"].includes(action) && pendente) {
+    if (["registry", "certified", "migrate"].includes(action) && pendente) {
       pendente.revision = estado.revision;
       backup(pendente);
     }

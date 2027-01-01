@@ -3,13 +3,14 @@ import json
 import re
 from time import time_ns
 if __package__:
-    from . import world, certified_items
+    from . import world, certified_items, migration
     from .registry import settle, record
     from .guilds import mutate_guild
     from .registry import FIELD, mutate_registry
 else:
     import world
     import certified_items
+    import migration
     from registry import settle, record
     from guilds import mutate_guild
     from registry import FIELD, mutate_registry
@@ -33,7 +34,7 @@ CREATE TABLE IF NOT EXISTS certified_operations (
   operation TEXT,
   PRIMARY KEY (account, operation)
 );
-"""
+""" + migration.SCHEMA
 
 SLOTS = {"arma", "elmo", "peito", "pernas", "botas", "escudo", "anel",
          "amuleto", "capa", "luvas", "cinto", "brinco"}
@@ -60,6 +61,8 @@ def public_state(revision, state):
             character = {key: value for key, value in character.items() if key != FIELD}
             if registers[slot] is not None:
                 registered = registers[slot]
+                if migration.unified(registered):
+                    character = migration.project(character,registered)
                 character[FIELD] = {**registered, "combate": world.combat_profile(registered)
                                     if registered.get("classe") in world.PROFILES else None}
         guild = character and character.get("guildaFundada")
@@ -151,11 +154,14 @@ def mutate(conn, account, data):
     slot = data.get("slot")
     if not isinstance(operation, str) or not re.fullmatch(r"[a-f0-9-]{36}", operation) or not integer(slot, 0, 2):
         return 400, {"error": "Operação inválida."}
+    if data.get("action") == "migrationArchive":
+        row = conn.execute("SELECT body FROM migration_archives WHERE account=? AND slot=?", (account,slot)).fetchone()
+        return (200, {"archive":json.loads(row["body"])}) if row else (404, {"error":"Sem cópia de migração."})
     conn.execute("BEGIN IMMEDIATE")
     revision, state, last = load(conn, account)
     reply = lambda rev: public_state(rev, state)
     kind = data.get("action")
-    certified = kind in ("registry","guild","certified")
+    certified = kind in ("registry","guild","certified","migrate")
     if last == operation or certified and conn.execute(
         "SELECT 1 FROM certified_operations WHERE account=? AND operation=?", (account,operation)
     ).fetchone():
@@ -164,8 +170,17 @@ def mutate(conn, account, data):
         return 409, {"error": "Outro dispositivo atualizou a campanha. Abra novamente a seleção antes de transferir."}
     characters = state["characters"]
     registers = state.setdefault("registers", [None, None, None])
+    archive = None
     try:
-        if kind == "save":
+        if kind == "migrate":
+            if active_world(conn,account,slot,time_ns()//1_000_000):
+                raise ValueError("Encerre a Fenda antes de migrar.")
+            if not migration.unified(registers[slot]):
+                archive = json.dumps(migration.archive(characters[slot],registers[slot]),ensure_ascii=False)
+                registers[slot] = migration.activate(characters[slot],registers[slot])
+        elif kind == "save" and migration.unified(registers[slot]):
+            migration.preferences(characters[slot],data["character"])
+        elif kind == "save":
             value = data["character"]
             validate_character(value)
             if value is not None:
@@ -207,10 +222,14 @@ def mutate(conn, account, data):
                 character.pop(FIELD, None)
                 if registers[slot] is not None:
                     character[FIELD] = registers[slot]
+            if kind == "registry" and migration.unified(registers[slot]) and data.get("command") != "measure":
+                raise ValueError("Use os portais da aventura para evoluir o registro unificado.")
             apply = mutate_registry if kind == "registry" else mutate_guild
             apply(character, data)
             registers[slot] = character.pop(FIELD, None)
         elif kind == "transfer":
+            if migration.unified(registers[slot]):
+                raise ValueError("Use o baú do registro oficial deste personagem.")
             transfer(state, characters[slot], data)
         else:
             raise ValueError("Operação desconhecida.")
@@ -222,6 +241,9 @@ def mutate(conn, account, data):
         return 422, {"error": str(error)}
     if kind == "save" and characters[slot] is None:
         conn.execute("DELETE FROM world_instances WHERE account=? AND slot=?", (account,slot))
+    if archive is not None:
+        conn.execute("INSERT INTO migration_archives VALUES (?,?,?,?)",
+                     (account,slot,migration.VERSION,archive))
     if certified:
         conn.execute("INSERT INTO certified_operations VALUES (?,?)", (account,operation))
     save_campaign(conn, account, revision+1, content, operation)
@@ -261,11 +283,13 @@ def mutate_world(conn, account, data, now=None):
             register = state.get("registers",[None,None,None])[slot]
             if not register:
                 raise ValueError("Abra seu registro certificado com Auren.")
-            fight = world.start(register,data,now)
+            character = state["characters"][slot]
+            fight = world.start(register,data,now,bool(character.get("guilda") or character.get("guildaFundada")))
         elif action == "input":
             if not fight or data.get("encounter") != fight["id"]:
                 return 409, {"error":"A Fenda solicitada já foi encerrada."}
             before = fight["state"]
+            potions = fight.get("potions_used",0)
             sequence = data.get("seq")
             if (before == "active" and type(sequence) is int and sequence > fight["seq"]
                     and now < fight.get("received",0)+45):
@@ -273,17 +297,26 @@ def mutate_world(conn, account, data, now=None):
             if not world.advance(fight,data,now):
                 return 200, {"world":world.describe(fight,now)}
             fight["received"] = now
-            if before == "active" and fight["state"] != "active":
+            ended = before == "active" and fight["state"] != "active"
+            used = fight.get("potions_used",0)-potions
+            if ended or used:
                 revision, state, last = load(conn,account)
                 register = state["registers"][slot]
-                if fight["state"] == "vitória":
-                    settle(register,fight,now//1000)
-                    loot = certified_items.reward(register,fight)
-                    if loot:
-                        register["historico"][0]["saque"] = loot
-                else:
-                    record(register, {"id":fight["id"], "guardiao":world.GUARDIANS[fight["rank"]],
-                                      "quando":now//1000, "resultado":fight["state"]})
+                if used:
+                    register["materiais"]["pocao"] -= used
+                if ended:
+                    if fight["state"] == "vitória" and fight["type"] != "treino":
+                        settle(register,fight,now//1000)
+                        register["abates"] = register.get("abates",0)+fight["count"]
+                        loot = certified_items.reward(register,fight,now=now//1000)
+                        if loot:
+                            register["historico"][0]["saque"] = loot
+                            if migration.unified(register):
+                                fight["loot"] = {"item":loot, "x":fight["x"]+18, "y":fight["y"]+6}
+                    else:
+                        record(register, {"id":fight["id"], "guardiao":world.GUARDIANS[fight["rank"]],
+                                          "quando":now//1000, "resultado":fight["state"],
+                                          "golpes":fight.get("contacts",0), "dano":fight.get("damage",0)})
                 content = json.dumps(state,ensure_ascii=False,separators=(",", ":"))
                 save_campaign(conn,account,revision+1,content,last)
         else:

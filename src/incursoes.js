@@ -1,3 +1,4 @@
+import { modoOficial } from "./aventura-oficial.js";
 import { GUILDAS } from "./catalogs.js";
 import { alertarEmergencia, resolverEmergencia } from "./system-journey.js";
 import { temLicenca } from "./association.js";
@@ -317,6 +318,13 @@ export function concluirRuptura() {
 }
 
 export function quadroIncursao(pai) {
+  if (modoOficial()) {
+    const q = el("section","",pai);
+    q.className = "quadro-incursao atlas-info";
+    el("h3","Incursões da Associação",q);
+    for (let rank=0;rank<=meuRank();rank++) bt(`${RK[rank]} · ${TEMAS[rank][0]}`,()=>void entrar(rank),q);
+    return;
+  }
   if (!eventoAtual()) instalarEvento();
   const e = eventoAtual(),
     i = e.indice;

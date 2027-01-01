@@ -1,6 +1,8 @@
-# Atualizar o VPS para o Núcleo do Servidor
+# Publicação e recuperação do Núcleo do Servidor
 
 Use a implantação existente do Orvhal com o serviço `orvhal-05` e o Caddy. Esta atualização inclui cliente e servidor: ambos precisam vir da mesma revisão. O serviço, a origem HTTPS, o caminho do banco e as variáveis de SMTP continuam definidos no VPS.
+
+A Etapa 5.3 ainda está em validação. Use este procedimento para uma homologação autorizada antes de aplicá-lo ao domínio de produção.
 
 No PowerShell, conecte ao Ubuntu.
 
@@ -15,7 +17,7 @@ systemctl show orvhal-05 -p ExecStart --no-pager
 df -h /opt /var/lib
 ```
 
-O bloco abaixo pede esse mesmo caminho. Ele cria uma cópia consistente do SQLite mesmo em modo WAL, confere a integridade da cópia, troca a revisão e testa a API da Etapa 5.2. O banco ativo permanece no caminho definido na unidade. Se a revisão nova falhar na verificação, o bloco registra o caminho do backup e interrompe a atualização para diagnóstico.
+O bloco abaixo pede esse mesmo caminho. Ele cria uma cópia consistente do SQLite mesmo em modo WAL, confere a integridade da cópia, troca a revisão e testa a API da Etapa 5.3. O banco ativo permanece no caminho definido na unidade. Se a revisão nova falhar na verificação, o bloco registra o caminho do backup e interrompe a atualização para diagnóstico.
 
 ```bash
 (
@@ -29,9 +31,10 @@ O bloco abaixo pede esse mesmo caminho. Ele cria uma cópia consistente do SQLit
   git fetch origin refs/heads/desenvolvimento/projeto-ascensao
   nova=$(git rev-parse FETCH_HEAD)
   git cat-file -e "$nova:server/world.py"
+  git cat-file -e "$nova:server/migration.py"
 
   umask 077
-  backup=$(mktemp -d /root/orvhal-era52-XXXXXXXX)
+  backup=$(mktemp -d /root/orvhal-era53-XXXXXXXX)
   python3 - "$banco" "$backup/contas.sqlite3" <<'PY'
 import sqlite3
 import sys
@@ -45,6 +48,7 @@ with sqlite3.connect(fonte, uri=True) as origem, sqlite3.connect(sys.argv[2]) as
 PY
   printf 'Backup validado em %s\n' "$backup"
 
+  printf '%s\n' "$anterior" > "$backup/revisao-anterior"
   printf 'Revisão anterior %s\n' "$anterior"
   git switch --detach "$nova"
 
@@ -55,7 +59,7 @@ PY
        -H 'Content-Type: application/json' --data '{"action":"resume","slot":0}' \
        http://127.0.0.1:3015/api/world)" == 401 ]]
   then
-    printf 'Etapa 5.2 ativa no commit %s\n' "$(git rev-parse --short HEAD)"
+    printf 'Revisão de unificação ativa no commit %s\n' "$(git rev-parse --short HEAD)"
   else
     echo 'A verificação falhou. Consulte o diário do serviço antes de voltar a atender jogadores.'
     exit 1
@@ -63,10 +67,12 @@ PY
 )
 ```
 
-Depois da publicação, confirme a tela de login, abra o registro de Auren com uma conta de teste, inicie **Fenda em tempo real** e recarregue a página durante a luta para confirmar a retomada. Confira o pagamento depois de uma vitória, o item em +0 e a recuperação de senha com a caixa de teste. O campo `crisis` no quadro pode ser nulo fora da janela de convocação. O registro certificado nasce vazio em cada personagem e evolui por operações do servidor. Guildas preexistentes, inventários e saldos de aventura continuam no banco.
+Depois da publicação, faça a validação com uma conta de teste. Abra **Auren → Migrar para a aventura unificada**, baixe a cópia anterior e entre na Cripta pelo menu **Fendas**. Recarregue durante a luta, confirme a retomada e confira o registro depois de uma vitória e de uma ação na forja. A ativação é por personagem. A ficha legada fica arquivada e somente os feitos e bens já verificados entram no registro oficial.
 
 Valide a entrega real de e-mails com um cadastro e uma recuperação em uma caixa controlada por você. A suíte automatizada testa o protocolo e as mensagens em SMTP simulado. O processo de publicação mantém a configuração SMTP da unidade.
 
-Se precisar reverter, evite servir uma revisão anterior à 5.2 sobre um banco que já recebeu Fendas certificadas. A revisão anterior pode abrir as regras antigas de fundação e perder campos novos ao gravar. Preserve a cópia da revisão e o backup validado e avalie os registros escritos após o corte antes de restaurar dados.
+### Recuperação
 
-Para investigar falhas de deploy, consulte `journalctl -u orvhal-05 -n 40 --no-pager`. Use o backup do SQLite para recuperação só depois de validar quais alterações de jogadores ocorreram após a cópia.
+Se a validação falhar, consulte `journalctl -u orvhal-05 -n 40 --no-pager`. Identifique o commit anterior em `revisao-anterior` e mantenha uma cópia consistente do banco atual. A partir da primeira escrita de um personagem migrado, a versão anterior pode interpretar incorretamente o patrimônio. Interrompa o serviço antes de trocar arquivos do banco ou a revisão nessa situação.
+
+Se o ambiente ainda estiver em homologação e nenhuma escrita precisar ser preservada após o backup, restaure o SQLite validado em um novo arquivo, com o mesmo proprietário e permissões do original. Aponte a unidade para o arquivo restaurado, use o commit registrado no backup e reinicie o serviço. Verifique a autenticação e campanhas de teste antes de reabrir o acesso. Se houver dados novos de jogadores, preserve ambos os bancos e reconcilie os registros antes de aceitar uma restauração.

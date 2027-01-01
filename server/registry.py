@@ -58,7 +58,7 @@ def settle(register, fight, now):
     if rank not in register["bosses"]:
         register["bosses"].append(rank)
         register["conquistas"].append("Selo de " + GUARDIANS[rank])
-    record(register, {"id": fight["id"], "guardiao": GUARDIANS[rank], "quando": now,
+    record(register, {"id": fight["id"], "guardiao": next((m["nome"] for m in fight.get("enemies",[]) if m["chefe"]),GUARDIANS[rank]), "quando": now,
                       "resultado": "vitória", "xp": experience, "cristais": payout,
                       "tipo": fight.get("type","prova")})
     register["incursao"] = None
@@ -104,7 +104,7 @@ def mutate_registry(character, data, clock=None):
             "Esta rodada já foi resolvida.")
     rank = fight["rank"]
     if command == "leave":
-        record(register, {"id": fight["id"], "guardiao": GUARDIANS[rank], "quando": now,
+        record(register, {"id": fight["id"], "guardiao": next((m["nome"] for m in fight.get("enemies",[]) if m["chefe"]),GUARDIANS[rank]), "quando": now,
                           "resultado": "retirada"})
         register["incursao"] = None
         return
@@ -129,6 +129,6 @@ def mutate_registry(character, data, clock=None):
         return
     fight["vida"] -= pressure
     if fight["vida"] <= 0 or fight["turno"] >= 30:
-        record(register, {"id": fight["id"], "guardiao": GUARDIANS[rank], "quando": now,
+        record(register, {"id": fight["id"], "guardiao": next((m["nome"] for m in fight.get("enemies",[]) if m["chefe"]),GUARDIANS[rank]), "quando": now,
                           "resultado": "derrota"})
         register["incursao"] = None

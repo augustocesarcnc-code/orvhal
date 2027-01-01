@@ -1,3 +1,4 @@
+import { modoOficial } from "./aventura-oficial.js";
 import { passoMundo, retomarMundo } from "./mundo-certificado.js";
 import { entrar } from "./dungeons.js";
 import { recuperarViagem } from "./primordiais.js";
@@ -29,10 +30,10 @@ function loop(t) {
   runtime.ant = t;
   if (runtime.mundo) passoMundo(dt);
   else {
-    atualizarTutorial();
+    if (!modoOficial()) atualizarTutorial();
     passo(dt);
     circularVeyr(dt);
-    atualizarIncursao(dt);
+    if (!modoOficial()) atualizarIncursao(dt);
   }
   atualizarSistema(dt);
   tocarAmbiente(dt);
