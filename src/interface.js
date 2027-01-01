@@ -416,10 +416,11 @@ function menu() {
       ações.push(["Suprema","suprema","E","pulso"]);
       if (oficiais.tecnica?.available) ações.push([oficiais.tecnica.name,"tecnica","P","pulso"]);
       if (oficiais.pulso?.available) ações.push([oficiais.pulso.name,"pulso","Y","pulso"]);
+      if (oficiais.egide?.available) ações.push([oficiais.egide.name,"egide","K","escudo"]);
     } else ações.push(["Técnica","skill","2","pulso"]);
     ações.push(["Guarda","guard","H","escudo"],["Esquiva","dash",oficiais ? "C" : "X","avanco"]);
     if (runtime.mundo.raid) slot(iconeCombate("pulso"),"Canal da raid",()=>abrir("canalRaid"),null,"");
-    if (runtime.mundo.returnStones) ações.push(["Pedra de Retorno","returnStone","K","avanco"]);
+    if (runtime.mundo.returnStones) ações.push(["Pedra de Retorno","returnStone","U","avanco"]);
     if (runtime.mundo.pocoes) ações.push(["Poção","potion","9","cura"]);
     if (runtime.mundo.army && Object.keys(runtime.mundo.army).length) {
       slot(iconeCombate("pulso"),"Exército",()=>abrir("exércitoMundo"),null,"I");
@@ -964,6 +965,8 @@ export function abaPoderes(d) {
     el("p",`Técnica oficial · grau ${ficha.habilidade ?? 0}/5. O aprendizado consome uma Pedra Rúnica.`,d);
     bt("Aprimorar técnica",()=>void açãoOficial("skill"),d,!s.materiais.runa ||
       (ficha.habilidade ?? 0)>=5 || s.lv<3+(ficha.habilidade ?? 0));
+    if (ficha.capitulo>=2) bt(ficha.egideOficial ? "Égide Rúnica aprendida · K" : "Aprender Égide Rúnica",
+      ()=>void açãoOficial("learnEgide"),d,ficha.egideOficial || !s.materiais.runa);
     const especialidade = ESPECIALIZACOES[s.classe];
     if (ficha.especializacao===s.classe && especialidade) {
       const grau = ficha.talentosOficiais?.[s.classe] ?? 0;

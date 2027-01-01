@@ -621,6 +621,22 @@ class WorldTransaction(unittest.TestCase):
         self.assertTrue(rebuilt["abilities"]["tecnica"]["available"])
         self.assertEqual(register["creditosSistema"],11)
 
+    def test_runic_aegis_unlocks_once_and_spends_authoritative_mana(self):
+        register = self.official()
+        register.update(migration=1,capitulo=2,materiais={"runa":2})
+        certified_items.manage(register,[],{},{"command":"learnEgide"})
+        with self.assertRaises(ValueError):
+            certified_items.manage(register,[],{},{"command":"learnEgide"})
+        self.assertEqual(register["materiais"]["runa"],1)
+        fight = world.start(register,{"rank":0},self.clock)
+        start = fight["mana"]
+        world.command(fight,"egide",None,self.clock,None)
+        self.assertEqual(fight["mana"],start-22)
+        self.assertEqual(fight["evade"],self.clock+2800)
+        fight["mana"] = start
+        world.command(fight,"egide",None,self.clock+1000,None)
+        self.assertEqual(fight["mana"],start)
+
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()
         register.update(rank=3, despertar=self.clock//1000)

@@ -215,6 +215,9 @@ def ability_profiles(register):
     if register.get("missoes",{}).get("individual"):
         result["pulso"] = {"cost":26,"cooldown":22000,"level":1,"radius":115,
                           "multiplier":1.4,"available":True,"name":"Pulso do Intervalo"}
+    if register.get("egideOficial"):
+        result["egide"] = {"cost":22,"cooldown":15000,"level":1,"radius":50,
+                          "multiplier":0,"available":True,"name":"Égide Rúnica"}
     return result
 
 
@@ -579,8 +582,9 @@ def ability(fight, name, now, random, allies=()):
     elif name == "cura":
         fraction = .5*stats.get("healing",1) if classe=="clerigo" else .35
         fight["vida"] = min(fight["vidaMax"],fight["vida"]+round(fight["vidaMax"]*fraction))
-    elif name == "barreira":
-        fight["evade"] = now+(7000 if classe=="guardiao" else 5000)
+    elif name in ("barreira","egide"):
+        duration = 2800 if name=="egide" else 7000 if classe=="guardiao" else 5000
+        fight["evade"] = max(fight["evade"],now+duration)
     elif name == "furia":
         fight["fury"] = now+8000
     elif name=="tecnica":

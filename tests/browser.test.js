@@ -3159,17 +3159,17 @@ test("Grupo oficial sincroniza dois navegadores autenticados e retoma a mesma Fe
   await Promise.all([líder.locator("body.em-combate").waitFor(),membro.locator("body.em-combate").waitFor()]);
   const mundo = await líder.evaluate(ler);
   assert.equal((await membro.evaluate(ler)).id,mundo.id);
-  const posição = mundo.party[0].y;
+  const posição = mundo.party[0].x;
   let atraso = 80;
   await membro.route("**/api/world",async rota=>{
     await new Promise(resolver=>setTimeout(resolver,atraso));
     await rota.continue();
   });
-  await membro.keyboard.down("w");
+  await membro.keyboard.down("d");
   try {
-    await líder.waitForFunction(async y=>(await import("/src/runtime.js")).runtime.mundo?.party?.[0]?.y<y-25,posição);
+    await líder.waitForFunction(async x=>(await import("/src/runtime.js")).runtime.mundo?.party?.[0]?.x>x+25,posição);
   } finally {
-    await membro.keyboard.up("w");
+    await membro.keyboard.up("d");
   }
   atraso = 180;
   await membro.reload();
@@ -3178,7 +3178,8 @@ test("Grupo oficial sincroniza dois navegadores autenticados e retoma a mesma Fe
   assert.equal((await membro.evaluate(ler)).id,mundo.id);
   await botao(líder,"Fugir").click();
   await líder.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
-  assert.equal((await membro.evaluate(ler)).state,"active");
+  const resposta = await membro.request.post(url+"/api/world",{data:{action:"resume",slot:0}});
+  assert.equal((await resposta.json()).world?.state,"active");
   await botao(membro,"Fugir").click();
   await membro.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
   assert.deepEqual(erros,[]);

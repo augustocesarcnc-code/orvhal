@@ -153,6 +153,7 @@ function reconciliar(atual, resposta) {
     m.preparaMundo = prepara;
     return m;
   });
+  const movimento = (ação,classe)=>MOVIMENTOS[["suprema","tecnica"].includes(ação) ? classe : ação==="egide" ? "barreira" : ação];
   const companheiros = new Map(runtime.grupoMundo.map(e=>[e.id,e]));
   runtime.grupoMundo = (resposta.party ?? []).filter(p=>p.state!=="retirada").map(p=>{
     const aliado = companheiros.get(p.id) ?? {
@@ -169,7 +170,7 @@ function reconciliar(atual, resposta) {
       vida:p.life,max:p.maxLife,opacidade:p.online && (p.life>0 || p.id.startsWith("npc:")) ? 1 : .42});
     if (p.event && p.event.seq!==aliado.seq && (p.life>0 || p.id.startsWith("npc:"))) {
       aliado.seq = p.event.seq;
-      const perfil = MOVIMENTOS[["suprema","tecnica"].includes(p.event.action) ? p.class : p.event.action] ?? GOLPES[armas[p.class]];
+      const perfil = movimento(p.event.action,p.class) ?? GOLPES[armas[p.class]];
       if (p.event.action==="attack" || p.event.hits)
         animarCombate(aliado,perfil,()=>{},{classe:p.class,habilidade:Boolean(p.event.hits)});
     }
@@ -187,8 +188,7 @@ function reconciliar(atual, resposta) {
     if (alvo) runtime.h.ang = Math.atan2(alvo.y-runtime.h.y,alvo.x-runtime.h.x);
     const classe = fichaDoMundo()?.classe;
     if (evento.hits) {
-      const especial = ["suprema","tecnica"].includes(evento.action);
-      const perfil = MOVIMENTOS[especial ? classe : evento.action];
+      const perfil = movimento(evento.action,classe);
       const h = runtime.h;
       const primeiro = evento.hits[0];
       if (primeiro) h.ang = Math.atan2(primeiro.y-h.y,primeiro.x-h.x);

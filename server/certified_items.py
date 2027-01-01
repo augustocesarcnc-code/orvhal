@@ -271,6 +271,12 @@ def manage(register, shared, stacks, data, random=None):
         current = register.setdefault("atributos",{})
         current[attribute] = current.get(attribute,0)+1
         register["pontos"] -= 1
+    elif command=="learnEgide":
+        require(register.get("migration")==1 and register.get("capitulo",1)>=2
+                and not register.get("egideOficial") and materials.get("runa",0)>0,
+                "A Égide precisa de manifestação do Sistema e uma Pedra Rúnica.")
+        materials["runa"] -= 1
+        register["egideOficial"] = True
     elif command=="learnTalent":
         classe = register["classe"]
         talents = register.setdefault("talentosOficiais",{})
