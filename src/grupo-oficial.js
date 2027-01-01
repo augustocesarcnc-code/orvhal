@@ -137,16 +137,26 @@ export function painelCanalRaid(pai) {
   saída.setAttribute("aria-live","polite");
   const campo = el("input","",el("label","Mensagem para a raid ",pai));
   campo.maxLength = 240;
+  let últimaMensagem;
   function mostrar(resposta) {
+    const mensagens = resposta.raidMessages ?? [];
+    const última = mensagens.at(-1)?.id ?? null;
+    if (!saída.isConnected || última===últimaMensagem) return;
+    últimaMensagem = última;
     saída.replaceChildren();
-    for (const mensagem of resposta.raidMessages ?? [])
+    for (const mensagem of mensagens)
       el("p",`${mensagem.name} · ${mensagem.body}`,saída);
   }
-  const carregar = ()=>void pedirGrupo("raidMessages").then(mostrar).catch(e=>avisar("interface",e.message));
-  bt("Atualizar mensagens",carregar,pai);
+  const carregar = ()=>pedirGrupo("raidMessages").then(mostrar);
+  async function acompanhar() {
+    if (!saída.isConnected) return;
+    await carregar().catch(()=>{});
+    if (saída.isConnected) setTimeout(acompanhar,2500);
+  }
+  bt("Atualizar mensagens",()=>void carregar().catch(e=>avisar("interface",e.message)),pai);
   bt("Enviar à raid",()=>void pedirGrupo("raidChat",{message:campo.value}).then(r=>{
     campo.value = "";
     mostrar(r);
   }).catch(e=>avisar("interface",e.message)),pai);
-  carregar();
+  void acompanhar();
 }

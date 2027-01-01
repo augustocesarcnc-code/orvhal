@@ -258,7 +258,7 @@ Armeiros e comerciantes regionais voltam ao catálogo do personagem oficial. O r
 
 ### Auditoria de encerramento da Etapa 5.3
 
-O percurso principal disponível, da licença de Seren ao epílogo das Duas Margens, foi concluído por uma personagem nova em teste automatizado. Os testes também abriram uma raid pelo painel Grupo e pelo embarque em Valdrak, enviaram uma mensagem entre grupos e entraram na Caverna das Marés com duas contas no Chromium. Neste último cenário, a vitória de superfície foi preparada no banco de teste para verificar a transição. O teste ao vivo de carga usou contas de jogo distintas sob automação.
+O percurso principal disponível, da licença de Seren ao epílogo das Duas Margens, foi concluído por uma personagem nova em teste automatizado. Os testes também abriram uma raid pelo painel Grupo e pelo embarque em Valdrak, confirmaram a recepção automática de mensagens e entraram nas cavernas das Marés e de Obsidiana com duas contas no Chromium. Nesses cenários, a vitória de superfície foi preparada no banco de teste para verificar as transições. O teste ao vivo de carga usou contas de jogo distintas sob automação.
 
 | Área | Fonte oficial nesta revisão | Pendência para encerrar |
 | --- | --- | --- |
