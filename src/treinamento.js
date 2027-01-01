@@ -59,8 +59,14 @@ export function telaTreino(pai) {
     bt("Voltar para Veyr", () => fim("Treino encerrado."), pai);
   }
   if (modoOficial()) {
-    for (const h of fichaOficial().historico.filter(h=>h.resultado==="treino").slice(0,5))
-      el("p", `${Math.floor(h.dano / 30)} DPS · ${h.golpes} acertos`,pai);
+    const ficha = fichaOficial();
+    const combate = ficha.combate;
+    el("p", `Proficiência da arma · grau ${combate.weaponMastery}/10 · ${ficha.proficienciaArmas?.[combate.discipline] ?? 0}/200 acertos de prática`,pai);
+    el("small",ficha.treinoPremio===Math.floor(Date.now()/86400000)
+      ? "Exercício diário já premiado."
+      : "Exercício diário · 8 acertos e 2 defesas ou esquivas. Recompensa de 25 Cristais de Mana.",pai);
+    for (const h of ficha.historico.filter(h=>h.resultado==="treino").slice(0,5))
+      el("p", `${Math.floor(h.dano / 30)} DPS · ${h.golpes} acertos · ${h.reacoes ?? 0} reações`,pai);
     return;
   }
   const dados = registro();

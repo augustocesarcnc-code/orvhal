@@ -293,6 +293,23 @@ def world_character(conn, account, slot):
 
 
 def settle_world(register, fight, now):
+    discipline = fight["stats"].get("discipline")
+    if discipline and fight.get("weaponPractice"):
+        practice = register.setdefault("proficienciaArmas",{})
+        practice[discipline] = min(200,practice.get(discipline,0)+fight["weaponPractice"])
+    if fight["type"]=="treino" and fight["state"]=="treino":
+        reactions = fight.get("training",{}).get("reactions",0)
+        day = now//world.DAY
+        if fight.get("contacts",0)>=8 and reactions>=2 and register.get("treinoPremio")!=day:
+            register["treinoPremio"] = day
+            register["cristais"] = min(999999,register["cristais"]+25)
+            if discipline:
+                practice = register.setdefault("proficienciaArmas",{})
+                practice[discipline] = min(200,practice.get(discipline,0)+5)
+        record(register,{"id":fight["id"],"guardiao":"Salão de Treinamento","quando":now//1000,
+                         "resultado":"treino","golpes":fight.get("contacts",0),
+                         "reacoes":reactions,"dano":fight.get("damage",0)})
+        return
     if fight["type"]=="prova":
         journey.finish_trial(register,fight,now//1000)
         record(register,{"id":fight["id"],"guardiao":fight["trial"]["name"],"quando":now//1000,

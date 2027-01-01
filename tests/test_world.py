@@ -322,6 +322,39 @@ class WorldTransaction(unittest.TestCase):
                 world.advance(fight,{"seq":2,"command":"suprema","cooldown":0},self.clock+700)
                 self.assertEqual(fight["event"]["seq"],1)
 
+    def test_certified_training_rewards_valid_reactions_once_without_experience(self):
+        self.change("migrate")
+
+        def train():
+            state = self.send("start",type="treino",rank=0)
+            with self.db:
+                row = self.db.execute("SELECT body FROM world_instances").fetchone()
+                fight = json.loads(row["body"])
+                target = fight["enemies"][0]
+                fight.update(x=target["x"]+34,y=target["y"])
+                self.db.execute("UPDATE world_instances SET body=?",(json.dumps(fight),))
+            for seq in range(1,245):
+                self.clock += 125
+                warning = state.get("hazard")
+                guard = warning and 0<warning["impact"]-self.clock<=450
+                state = self.send("input",encounter=state["id"],seq=seq,
+                                  command="guard" if guard else "attack",
+                                  reactions=99,contacts=999)
+                if state["state"]!="active":
+                    break
+            self.assertEqual(state["state"],"treino")
+            self.assertGreaterEqual(state["reactions"],2)
+            self.assertGreaterEqual(state["contacts"],8)
+
+        train()
+        official = self.official()
+        self.assertEqual(official["cristais"],25)
+        self.assertEqual(official["proficienciaArmas"]["desarmado"],5)
+        self.assertEqual(official["xp"],0)
+        train()
+        self.assertEqual(self.official()["proficienciaArmas"]["desarmado"],5)
+        self.assertEqual(self.official()["cristais"],25)
+
     def test_ranged_attack_uses_server_flight_time_and_can_miss(self):
         register = self.official()
         register.update(migration=1,classe="arqueiro")

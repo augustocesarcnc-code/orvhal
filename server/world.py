@@ -190,9 +190,13 @@ def combat_profile(register):
             mana += 6+weapon["tier"]*4
     if unified and register["classe"] == "arqueiro":
         power += agility//2
+    discipline = (weapon_type or ("espada" if weapon else "desarmado")) if unified else None
+    mastery = min(10,register.get("proficienciaArmas",{}).get(discipline,0)//20)
+    power = round((power+register["nivel"]*2+build.get("forca",0)*2+gems.count("rubi")*3
+                   +2*min(3,imbuements.count("brasa")))*(1+mastery*.008))
     return {"hp":hp+gems.count("esmeralda")*7, "mana":mana+gems.count("safira")*4,
             "reach":reach, "cadence":max(290,cadence-agility*(5 if weapon_type=="arco" else 3)),
-            "power":power+register["nivel"]*2+build.get("forca",0)*2+gems.count("rubi")*3+2*min(3,imbuements.count("brasa")),
+            "power":power,"weaponMastery":mastery,"discipline":discipline,
             "defense":3+build.get("vigor",0)+(3 if register.get("titulo")=="Sobrevivente do Limiar" else 2*bool(register.get("titulo")))+
                       sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2+2*min(3,imbuements.count("guarda")),
             "lifesteal":min(3,imbuements.count("sede")),
@@ -313,6 +317,7 @@ def start(register, data, now, guild_member=False):
         fight["deadline"] = now+30_000
         fight["damage"] = 0
         fight["contacts"] = 0
+        fight["training"] = {"next":now+4000,"reactions":0}
     if kind == "secreta":
         _, x, y = fight["room"]["pontos"][1] if "room" in fight else ("Selo",484,346)
         fight["seal"] = {"x":x,"y":y}
@@ -427,6 +432,11 @@ def launch_projectile(fight, target, power, critical, now, weapon, action=None):
                         "launched":now,"arrives":now+flight,"power":power,"critical":critical,"room":fight["room"]["arte"]})
 
 
+def practice_weapon(fight):
+    if fight["type"]!="treino" and fight["stats"].get("discipline"):
+        fight["weaponPractice"] = min(200,fight.get("weaponPractice",0)+1)
+
+
 def practice(fight, action):
     if fight["type"]!="treino":
         practiced = fight.setdefault("practiced",{})
@@ -449,6 +459,8 @@ def tick_projectiles(fight, now):
                   and clear_path(fight.get("room"),shot["x"],shot["y"],mob["x"],mob["y"]))
         if landed:
             strike(fight,mob,shot["power"])
+            if not shot["action"]:
+                practice_weapon(fight)
             if shot["action"] and not any(hit.get("action")==shot["action"] and hit["id"]//32==shot["id"]//32
                                           and hit["damage"] for hit in effects):
                 practice(fight,shot["action"])
@@ -603,10 +615,29 @@ def summon_command(fight, action, target, now):
                         "next":now+400,"attack":0,"strikes":0}
 
 
+def tick_training(fight, now):
+    drill = fight.get("training")
+    if not drill:
+        return
+    hazard = drill.get("hazard")
+    if hazard and now>=hazard["impact"]:
+        protected = fight["guard"]>now or fight["evade"]>now
+        dodged = hypot(fight["x"]-hazard["x"],fight["y"]-hazard["y"])>46
+        if protected or dodged:
+            drill["reactions"] += 1
+        del drill["hazard"]
+    if now>=drill["next"]:
+        drill["hazard"] = {"x":fight["x"],"y":fight["y"],"impact":now+1120,"active":True}
+        drill["next"] = now+5000
+
+
+
 def tick(fight, t):
     tick_actor(fight,t)
     cave_hazard(fight,fight,t)
-    if fight["type"] != "treino":
+    if fight["type"]=="treino":
+        tick_training(fight,t)
+    else:
         tick_enemies(fight,[fight],t)
         tick_summon(fight,t)
         if fight.get("companions") and fight["vida"]>0:
@@ -749,6 +780,8 @@ def command(fight, action, target, now, random, allies=()):
                 dealt = 0
             else:
                 strike(fight,mob,dealt)
+                if action=="attack":
+                    practice_weapon(fight)
         fight["event"] = {"seq": fight["seq"], "action": action, "target": mob["id"] if mob else None,
                           "damage": dealt, "critical": critical}
     elif action == "guard" and fight["stamina"] >= 12:
@@ -971,7 +1004,9 @@ def describe(fight, now):
             "returnStones":fight.get("returnStones",0) if fight["type"] in RETURN_TYPES else 0,
             "expeditionEvent":fight.get("expeditionEvent"),
             "passages": [point for point in voyage_points(fight) if point["action"]!="relic" or not fight.get("relicFound")]+gathering.passages(fight,now),
-            "hazard": {"x":605,"y":485,"active":(now//1000)%6==0} if fight.get("voyage",{}).get("stage")=="cave" else None,
+            "hazard": {"x":605,"y":485,"active":(now//1000)%6==0} if fight.get("voyage",{}).get("stage")=="cave"
+                      else fight.get("training",{}).get("hazard"),
+            "reactions":fight.get("training",{}).get("reactions"),
             "room": fight.get("room"), "loot": fight.get("loot"), "pocoes": fight.get("pocoes",0), "contacts": fight.get("contacts"), "damage": fight.get("damage"),
             "party":fight.get("companions",[]), "abilities":fight.get("abilities"),"army":fight.get("army"),"containment":fight.get("containment"),"trial":fight.get("trial"),
             "summons":list(fight.get("activeSummons",{}).values()),"summonLimit":fight.get("summonLimit"),
