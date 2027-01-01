@@ -1,4 +1,4 @@
-import { modoOficial, açãoOficial } from "./aventura-oficial.js";
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
 import { notificar } from "./sistema.js";
 import { s } from "./save.js";
 import { runtime } from "./runtime.js";
@@ -77,20 +77,7 @@ function feedbackForja(texto, sucesso = true) {
 }
 
 export function telaForja(d) {
-  if (modoOficial()) {
-    el("p","Cada aprimoramento oficial usa uma Pedra de Essência e Cristais de Mana. Limite +15.",d);
-    for (const item of s.bag) {
-      const linha = el("article","",d);
-      linha.className = "atlas-info";
-      linha.append(icone(item));
-      el("strong",nome(item),linha);
-      const preço = 24+item.up*9;
-      bt(item.up >= 15 ? "Limite +15" : `Aprimorar por ${preço} Cristais`,
-        ()=>void açãoOficial("forge",{item:item.id}),linha,
-        item.up>=15 || s.cristaisMana<preço || quantidade("essencia")<1);
-    }
-    return;
-  }
+  const oficial = modoOficial();
   const nav = el("nav", "", d);
   nav.className = "trilhas-tabs";
   for (const aba of ["Aprimorar", "Imbuir", "Engastar", "Reciclar"]) {
@@ -137,7 +124,8 @@ export function telaForja(d) {
       el("p", "Aprimoramento máximo.", ficha);
       return;
     }
-    const p = planoDeForja(item);
+    const p = oficial ? fichaOficial().planosForja?.[item.id] : planoDeForja(item);
+    if (!p) return;
     el(
       "p",
       `+${item.up ?? 0} → +${p.nivel} · ${val(item)} → ${val({ ...item, up: p.nivel })} ${SLOTS[item.slot][1]}`,
@@ -158,6 +146,13 @@ export function telaForja(d) {
     bt(
       `Melhorar ${nome(item)} por ${p.cristaisMana} Cristais de Mana`,
       () => {
+        if (oficial) {
+          void açãoOficial("forge", { item: item.id }, () => {
+            const sucesso = fichaOficial().ultimaForja?.sucesso;
+            feedbackForja(sucesso ? "Equipamento aprimorado" : "A forja falhou · proteção aumentada", sucesso);
+          });
+          return;
+        }
         const r = aprimorar(item);
         if (r !== null)
           feedbackForja(
@@ -185,6 +180,11 @@ export function telaForja(d) {
       bt(
         `${rotulo} · ${desc}`,
         () => {
+          if (oficial) {
+            void açãoOficial("imbue", { item: item.id, property: k },
+              () => feedbackForja(`${rotulo} imbuída em ${nome(item)}`));
+            return;
+          }
           if (
             !possui(item) ||
             s.cristaisMana < 45 ||
@@ -211,6 +211,11 @@ export function telaForja(d) {
       bt(
         `${rotulo} · ${desc} · ${quantidade(k)}`,
         () => {
+          if (oficial) {
+            void açãoOficial("gem", { item: item.id, gem: k },
+              () => feedbackForja(`${rotulo} engastada`));
+            return;
+          }
           if (
             !possui(item) ||
             (item.g?.length ?? 0) >= 2 ||
@@ -236,6 +241,14 @@ export function telaForja(d) {
       bt(
         "Confirmar reciclagem",
         () => {
+          if (oficial) {
+            void açãoOficial("recycle", { item: item.id }, () => {
+              confirmar = false;
+              selecionado = null;
+              feedbackForja(`Reciclagem · ${q} fragmentos recuperados`);
+            });
+            return;
+          }
           if (!possui(item) || protegido(item)) return;
           alterarMaterial("fragmento", q);
           s.bag = s.bag.filter((x) => x !== item);

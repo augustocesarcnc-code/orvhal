@@ -241,9 +241,13 @@ function mochila(d) {
     acoes,
     !on && !compativel,
   ).className = "primario";
-  if (!oficial) bt(
+  bt(
     i.protegido ? "Retirar proteção" : "Proteger peça",
     () => {
+      if (oficial) {
+        void açãoOficial("protect", { item: i.id, enabled: !i.protegido });
+        return;
+      }
       i.protegido = !i.protegido;
       feito();
     },

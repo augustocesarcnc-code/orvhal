@@ -67,11 +67,15 @@ def public_state(revision, state):
             character = {key: value for key, value in character.items() if key != FIELD}
             if registers[slot] is not None:
                 registered = registers[slot]
+                original = character
                 if migration.unified(registered):
                     character = migration.project(character,registered)
                 character[FIELD] = {**registered, "combate": world.combat_profile(registered)
                                     if registered.get("classe") in world.PROFILES else None}
                 if migration.unified(registered):
+                    character[FIELD]["planosForja"] = {
+                        item["id"]:certified_items.forge_plan(item,original)
+                        for item in registered.get("itens",[]) if item["up"]<15}
                     character[FIELD]["entidades"] = summons.roster(registered)
                     character[FIELD]["evidenciasPatrulha"] = patrols.evidence(registered)
                     character[FIELD]["credenciaisDisponiveis"] = patrols.credentials(registered)
@@ -231,7 +235,7 @@ def mutate(conn, account, data):
                 journey.manage(registers[slot],characters[slot],data)
             else:
                 certified_items.manage(registers[slot],state.setdefault("certifiedVault",[]),
-                                       state.setdefault("certifiedMaterials",{}),data)
+                                       state.setdefault("certifiedMaterials",{}),data,character=characters[slot])
         elif kind in ("registry", "guild"):
             if active_world(conn, account, slot, time_ns()//1_000_000):
                 raise ValueError("Encerre a Fenda em tempo real antes de editar o registro.")

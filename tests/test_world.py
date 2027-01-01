@@ -83,6 +83,54 @@ class WorldTransaction(unittest.TestCase):
         self.assertEqual(self.official()["cristais"],0)
         self.change("certified",422,command="buy")
 
+    def test_unified_forge_persists_recipes_and_rejects_duplicate_or_protected_items(self):
+        from unittest.mock import patch
+
+        self.change("migrate")
+        revision, state, last = campaign.load(self.db,1)
+        register = state["registers"][0]
+        item = certified_items.issue(0,"teste")
+        item["up"] = 12
+        register.update(cristais=2500,materiais={"mana":6,"essencia":6,"fragmento":30,"rubi":6})
+        register.setdefault("itens",[]).append(item)
+        key = item["id"]
+        with self.db:
+            campaign.save_campaign(self.db,1,revision,json.dumps(state),last)
+        with patch("server.certified_items.SystemRandom") as random:
+            random.return_value.random.return_value = .99
+            operation, _ = self.change("certified",command="forge",item=key,price=0,up=15)
+            self.assertEqual(self.official()["ultimaForja"],{"item":key,"sucesso":False,"nivel":12})
+            with self.db:
+                self.assertEqual(campaign.mutate(self.db,1,operation)[0],200)
+            self.assertEqual(self.official()["materiais"]["fragmento"],27)
+            self.assertEqual(self.official()["cristais"],2110)
+            self.assertEqual(self.official()["itens"][0]["falhas"],1)
+            random.return_value.random.return_value = .01
+            for _ in range(3):
+                self.change("certified",command="forge",item=key)
+        self.assertEqual(self.official()["itens"][0]["up"],15)
+        self.change("certified",code=422,command="forge",item=key)
+        self.change("certified",command="imbue",item=key,property="guarda")
+        self.change("certified",command="gem",item=key,gem="rubi")
+        self.change("certified",command="equip",item=key)
+        self.assertEqual(self.official()["combate"]["defense"],5)
+        self.change("certified",code=422,command="recycle",item=key)
+
+        self.change("certified",command="purchase",product="fragmento")
+        revision, state, last = campaign.load(self.db,1)
+        candidate = certified_items.issue(0,"teste")
+        with self.db:
+            state["registers"][0]["itens"].append(candidate)
+            campaign.save_campaign(self.db,1,revision,json.dumps(state),last)
+        key = candidate["id"]
+        self.change("certified",command="protect",item=key,enabled=True)
+        self.change("certified",code=422,command="recycle",item=key)
+        self.change("certified",command="protect",item=key,enabled=False)
+        before = self.official()["materiais"]["fragmento"]
+        self.change("certified",command="recycle",item=key)
+        self.change("certified",code=422,command="recycle",item=key)
+        self.assertEqual(self.official()["materiais"]["fragmento"],before+1)
+
     def test_victory_and_loot_settle_once_then_forge_and_vault_keep_identity(self):
         ended = self.win()
         self.assertEqual(self.official()["cristais"],42)

@@ -185,7 +185,36 @@ def purchase(register, product, inventory, materials):
         materials[product] = materials.get(product,0)+1
 
 
-def manage(register, shared, stacks, data, random=None):
+IMBUEMENTS = ("brasa", "guarda", "sede")
+
+
+def forge_plan(item, character):
+    level = item["up"]+1
+    tier = min(4,item["tier"])
+    ingredients = {}
+    if level>=4:
+        ingredients["fragmento"] = 1+(level-4)//4
+    if level>=7:
+        ingredients["mana"] = 1
+    if level>=10:
+        ingredients[GEMS[tier%4]] = 1
+    if level>=13:
+        ingredients["essencia"] = 1
+    discount = 10 if character.get("guilda")=="forja" else 0
+    return {"nivel":level,"cristaisMana":(30*level*(tier+1)*(100-discount)+50)//100,
+            "materiais":ingredients,
+            "chance":min(100,max(32,100-6*max(0,level-3))+18*item.get("falhas",0))/100}
+
+
+def pay_recipe(register, materials, cost, ingredients):
+    require(all(materials.get(key,0)>=amount for key,amount in ingredients.items()),
+            "Insumos insuficientes para a receita.")
+    debit(register,cost)
+    for key,amount in ingredients.items():
+        materials[key] -= amount
+
+
+def manage(register, shared, stacks, data, random=None, character=None):
     random = random or SystemRandom()
     require(register is not None and register.get("classe"), "Abra seu registro certificado com Auren.")
     inventory = register.setdefault("itens", [])
@@ -207,7 +236,7 @@ def manage(register, shared, stacks, data, random=None):
         debit(register, 70)
         inventory.append(issue(0,"mercado"))
     elif command == "sell":
-        require(item and not owns_equipped(register,key), "Desequipe e selecione um item seu.")
+        require(item and not item.get("protegido") and not owns_equipped(register,key), "Desequipe e selecione um item seu.")
         inventory.remove(item)
         register["cristais"] = min(999999, register["cristais"]+25+item["tier"]*12+item["up"]*3)
     elif command == "equip":
@@ -241,11 +270,34 @@ def manage(register, shared, stacks, data, random=None):
         item.setdefault("g",[]).append(gem)
     elif command == "forge":
         require(item is not None and item["up"] < 15, "A arma não está disponível para forja.")
-        cost = 24+item["up"]*9
-        require(materials.get("essencia",0) >= 1, "É necessária uma essência certificada.")
-        debit(register,cost)
-        materials["essencia"] -= 1
-        item["up"] += 1
+        if register.get("migration")==1:
+            plan = forge_plan(item,character or {})
+            pay_recipe(register,materials,plan["cristaisMana"],plan["materiais"])
+            success = plan["chance"]==1 or random.random()<plan["chance"]
+            item["up"] += int(success)
+            item["falhas"] = 0 if success else item.get("falhas",0)+1
+            register["ultimaForja"] = {"item":key,"sucesso":success,"nivel":item["up"]}
+        else:
+            pay_recipe(register,materials,24+item["up"]*9,{"essencia":1})
+            item["up"] += 1
+    elif command == "imbue":
+        property_ = data.get("property")
+        require(register.get("migration")==1 and item and property_ in IMBUEMENTS
+                and property_!=item.get("imbuido"),"Propriedade indisponível para esta peça.")
+        pay_recipe(register,materials,45,{"mana":1,"essencia":1})
+        item["imbuido"] = property_
+    elif command == "protect":
+        require(register.get("migration")==1 and item and type(data.get("enabled")) is bool,
+                "Selecione uma peça e o estado de proteção.")
+        item["protegido"] = data["enabled"]
+    elif command == "recycle":
+        require(register.get("migration")==1 and item and not owns_equipped(register,key)
+                and not item.get("protegido") and item["up"]<7 and min(4,item["tier"])<3
+                and not item.get("g") and not item.get("imbuido"),"A peça está indisponível ou protegida.")
+        total = materials.get("fragmento",0)+1+item["tier"]+item["up"]//3
+        require(total<=99999,"Não há espaço para os fragmentos.")
+        inventory.remove(item)
+        materials["fragmento"] = total
     elif command in ("deposit","withdraw"):
         withdraw = command == "withdraw"
         personal = data.get("vault") == "personal"

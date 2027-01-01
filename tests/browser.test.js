@@ -3110,11 +3110,19 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   assert.equal(final.characters[0].cristaisMana,42);
   assert.equal(final.characters[0].bag[0].id,combate.loot.item.id);
   await botao(page,"Forja").click();
-  await botao(page,"Aprimorar por 24 Cristais").click();
-  await botao(page,"Aprimorar por 33 Cristais").waitFor();
+  const receita = final.characters[0].registroOficial.planosForja[combate.loot.item.id];
+  const forjar = page.getByRole("button", { name: new RegExp(`Melhorar .* por ${receita.cristaisMana} Cristais de Mana`) });
+  await forjar.waitFor();
+  if (receita.cristaisMana <= final.characters[0].cristaisMana) {
+    await forjar.click();
+    await page.getByText("+1 → +2", { exact: false }).waitFor();
+  } else {
+    assert.equal(await forjar.isDisabled(),true);
+  }
   const aprimorado = await (await page.request.get(url+"/api/campaign")).json();
-  assert.equal(aprimorado.characters[0].cristaisMana,18);
-  assert.equal(aprimorado.characters[0].bag[0].up,1);
+  const pagou = receita.cristaisMana <= final.characters[0].cristaisMana;
+  assert.equal(aprimorado.characters[0].cristaisMana,42-(pagou ? receita.cristaisMana : 0));
+  assert.equal(aprimorado.characters[0].bag[0].up,Number(pagou));
   assert.deepEqual(errors,[]);
 });
 

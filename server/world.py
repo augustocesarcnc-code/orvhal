@@ -171,7 +171,9 @@ def combat_profile(register):
     build = register.get("atributos", {})
     weapon = next((i for i in register.get("itens", []) if i["id"] == register.get("equipado")), None)
     gear = [item for item in register.get("itens",[]) if item["id"] in register.get("armadura",{}).values()]
-    gems = [gem for item in ([weapon] if weapon else [])+gear for gem in item.get("g",[])]
+    equipment = ([weapon] if weapon else [])+gear
+    gems = [gem for item in equipment for gem in item.get("g",[])]
+    imbuements = [item.get("imbuido") for item in equipment]
     hp = 132 + register["nivel"]*6 + build.get("vigor", 0)*8
     mana = 36 + (12 if register.get("despertar") else 0) + build.get("espirito", 0)*3
     reach, cadence, power = PROFILES[register["classe"]]
@@ -189,9 +191,10 @@ def combat_profile(register):
         power += agility//2
     return {"hp":hp+gems.count("esmeralda")*7, "mana":mana+gems.count("safira")*4,
             "reach":reach, "cadence":max(290,cadence-agility*(5 if weapon_type=="arco" else 3)),
-            "power":power+register["nivel"]*2+build.get("forca",0)*2+gems.count("rubi")*3,
+            "power":power+register["nivel"]*2+build.get("forca",0)*2+gems.count("rubi")*3+2*min(3,imbuements.count("brasa")),
             "defense":3+build.get("vigor",0)+(3 if register.get("titulo")=="Sobrevivente do Limiar" else 2*bool(register.get("titulo")))+
-                      sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2,
+                      sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2+2*min(3,imbuements.count("guarda")),
+            "lifesteal":min(3,imbuements.count("sede")),
             "skill":register.get("habilidade",0), "specialty":register.get("especializacao"),
             "arcane": 1+min(.45,spirit*.015), "healing": 1+min(.3,spirit*.01)}
 
@@ -397,6 +400,8 @@ def strike(fight, target, amount):
     actual = min(target["vida"],amount)
     fight["contribution"] = fight.get("contribution",0)+actual
     target["vida"] -= actual
+    if lifesteal := fight["stats"].get("lifesteal",0):
+        fight["vida"] = min(fight["vidaMax"],fight["vida"]+actual*lifesteal/100)
     if target["vida"] == 0:
         fight["count"] += 1
 
