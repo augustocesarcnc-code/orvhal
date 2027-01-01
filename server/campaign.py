@@ -325,14 +325,31 @@ def settle_world(register, fight, now):
                          "dano":fight.get("damage",0),"perdaXp":lost})
 
 
+CONSUMABLE_COUNTERS = {"pocao":"potions_used","retorno":"returnStonesUsed"}
+
+
+def consumption(actor):
+    return {item:actor.get(counter,0) for item,counter in CONSUMABLE_COUNTERS.items()}
+
+
+def applied_consumption(before, actor):
+    after = consumption(actor)
+    return {item:count-before[item] for item,count in after.items() if count>before[item]}
+
+
+def debit_consumption(register, used):
+    for item,count in used.items():
+        register["materiais"][item] -= count
+
+
 def party_input(conn, account, group, arena, data, now):
     seat = group["seat"]
-    previous = arena["players"][seat]["potions_used"]
+    previous = consumption(arena["players"][seat])
     status, changed = parties.advance(arena,seat,data,now)
     if status==429:
         return status,{"error":"Aguarde o próximo passo da simulação."}
     if changed:
-        used = arena["players"][seat]["potions_used"]-previous
+        used = applied_consumption(previous,arena["players"][seat])
         ended = arena["state"]!="active"
         if used or ended:
             for row in (raids.members(conn,arena["raid"]) if arena.get("raid") else parties.members(conn,group["id"])):
@@ -342,7 +359,7 @@ def party_input(conn, account, group, arena, data, now):
                 revision, state, last = load(conn,row["account"])
                 register = state["registers"][row["slot"]]
                 if own and used:
-                    register["materiais"]["pocao"] -= used
+                    debit_consumption(register,used)
                 if ended:
                     actor = arena["players"][row["seat"]]
                     outcome = actor["state"] if actor["state"]!="active" else arena["state"]
@@ -436,7 +453,7 @@ def mutate_world(conn, account, data, now=None):
             if not fight or data.get("encounter") != fight["id"]:
                 return 409, {"error":"A Fenda solicitada já foi encerrada."}
             before = fight["state"]
-            potions = fight.get("potions_used",0)
+            previous = consumption(fight)
             sequence = data.get("seq")
             if (before == "active" and type(sequence) is int and sequence > fight["seq"]
                     and now < fight.get("received",0)+45):
@@ -445,12 +462,12 @@ def mutate_world(conn, account, data, now=None):
                 return 200, {"world":world.describe(fight,now)}
             fight["received"] = now
             ended = before == "active" and fight["state"] != "active"
-            used = fight.get("potions_used",0)-potions
+            used = applied_consumption(previous,fight)
             if ended or used:
                 revision, state, last = load(conn,account)
                 register = state["registers"][slot]
                 if used:
-                    register["materiais"]["pocao"] -= used
+                    debit_consumption(register,used)
                 if ended:
                     if fight["state"]=="vitória" and fight.get("companions") and not fight.get("contribution",0):
                         fight["state"] = "sem participação"

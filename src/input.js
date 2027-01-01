@@ -73,7 +73,7 @@ function lidarTecla(e) {
         return;
       }
     }
-    const comum = {" ":"attack","1":"attack",h:"guard",l:"summon",j:"dismiss","9":"potion",q:"potion"};
+    const comum = {" ":"attack","1":"attack",k:"returnStone",h:"guard",l:"summon",j:"dismiss","9":"potion",q:"potion"};
     const técnicas = runtime.mundo.abilities ?
       {"2":"avanco","3":"onda","4":"cura","5":"furia","6":"gelo","7":"meteoro","8":"barreira",
         z:"avanco",x:"onda",v:"cura",f:"furia",r:"gelo",t:"meteoro",g:"barreira",e:"suprema",c:"dash"} :

@@ -570,6 +570,28 @@ class WorldTransaction(unittest.TestCase):
         self.change("certified",command="issueCredential",credential="inteligencia")
         self.assertEqual(self.official()["credenciais"],["inteligencia"])
 
+    def test_official_market_uses_catalogue_and_return_stone_spends_once(self):
+        self.change("migrate")
+        revision,saved,last = campaign.load(self.db,1)
+        saved["registers"][0].update(nivel=8,cristais=1000)
+        with self.db:
+            campaign.save_campaign(self.db,1,revision,json.dumps(saved),last)
+        self.change("certified",command="purchase",product="retorno",price=0)
+        self.assertEqual(self.official()["cristais"],945)
+        self.change("certified",command="purchase",product="peito-kaelthor")
+        self.assertEqual(self.official()["itens"][0]["modelo"],"peito-kaelthor")
+        self.assertEqual(self.official()["itens"][0]["up"],0)
+        self.change("certified",command="purchase",product="retorno")
+        self.change("certified",command="purchase",product="retorno")
+        self.change("certified",422,command="purchase",product="retorno")
+        fight = self.send("start",rank=0)
+        self.assertEqual(fight["returnStones"],3)
+        package = {"encounter":fight["id"],"seq":1,"command":"returnStone"}
+        self.clock += 125
+        self.assertEqual(self.send("input",**package)["state"],"retirada")
+        self.assertEqual(self.send("input",**package)["state"],"retirada")
+        self.assertEqual(self.official()["materiais"]["retorno"],2)
+
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()
         register.update(rank=3, despertar=self.clock//1000)

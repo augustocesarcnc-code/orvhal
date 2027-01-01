@@ -1,4 +1,4 @@
-import { modoOficial, açãoOficial } from "./aventura-oficial.js";
+import { fichaOficial, modoOficial, açãoOficial } from "./aventura-oficial.js";
 import { PECAS_VEYR } from "./colecao-veyr.js";
 import { PECAS } from "./arsenal.js";
 import { runtime } from "./runtime.js";
@@ -110,7 +110,10 @@ const valorVenda = (i) => modoOficial() ? 25+i.tier*12+i.up*3 : 15 * (i.t + 1) +
 const dia = () => new Date().toLocaleDateString("sv-SE");
 
 function estoque(p) {
-  if (modoOficial()) return p.estoque;
+  if (modoOficial()) {
+    const compras = fichaOficial()?.comprasOficiais;
+    return p.estoque-(compras?.dia===new Date().toISOString().slice(0,10) ? compras.itens[p.id] ?? 0 : 0);
+  }
   return (
     p.estoque - (s.comercio?.dia === dia() ? (s.comercio.itens[p.id] ?? 0) : 0)
   );
@@ -168,12 +171,9 @@ export function telaLoja(d) {
     confirmacao = null;
   }
   const oficial = modoOficial();
-  const guiasOficiais = ["veyr","alquimia","materiais","venda"];
-  if (oficial && !guiasOficiais.includes(categoria)) categoria = "veyr";
   const guias = el("nav", "", d);
   guias.className = "trilhas-tabs";
   for (const c of [...CATEGORIAS, { id: "venda", titulo: "Venda" }]) {
-    if (oficial && !guiasOficiais.includes(c.id)) continue;
     const b = bt(
       c.titulo,
       () => {
@@ -230,7 +230,7 @@ export function telaLoja(d) {
       ? "Somente disponíveis"
       : "Todo o catálogo";
     const vender = categoria === "venda";
-    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && (!oficial || p.id !== "retorno") && vendidaAqui(p) && (!p.classes || p.classes.includes(s.classe)));
+    const lista = vender ? s.bag : PRODUTOS.filter((p) => p.cat === categoria && vendidaAqui(p) && (!p.classes || p.classes.includes(s.classe)));
     for (const item of lista) {
       const disponivel = vender ? vendavel(item) : podeComprar(item);
       if (
@@ -258,7 +258,7 @@ export function telaLoja(d) {
           ? disponivel
             ? "Disponível para venda"
             : "Protegido ou equipado"
-          : (oficial ? "Estoque permanente" : `${estoque(item)} disponíveis`),
+          : `${estoque(item)} disponíveis`,
         card,
       );
     }

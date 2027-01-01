@@ -28,14 +28,17 @@ for classe, number, weapon, weapon_type, tier, outfit, armor_tier in ROWS:
     MARKET[f"arma-veyr-{family}"] = ("arma",tier,classe,weapon_type)
     for slot in ("elmo", "peito"):
         MARKET[f"{slot}-veyr-{family}"] = (slot,armor_tier,classe,None)
-TROPHIES = json.loads((Path(__file__).resolve().parents[1]/"src"/"despojos-orvhal.json").read_text())["gear"]
+_catalog = json.loads((Path(__file__).resolve().parents[1]/"src"/"despojos-orvhal.json").read_text())
+TROPHIES = _catalog["gear"]
+GEAR_SHOP = json.loads((Path(__file__).resolve().parents[1]/"src"/"mercado-orvhal.json").read_text())
+WEAPON_CLASSES = {entry["type"]:entry.get("classes",[]) for entry in GEAR_SHOP.values() if "type" in entry and not entry.get("model")}
 BOSS_TROPHIES = ("juramento","capa-marulho","elmo-rikk","peito-astrolabio","capa-lua-cinza",
                  "elmo-casulo","peito-geleira","elmo-voto","peito-premonicao","capa-abissal")
 ROUTE_TROPHIES = {"vermelha":("vinco-rubro","elmo-cicatriz","peito-cicatriz"),"oculta":("capa-raizes",),
                   "dupla":("fratura",),"individual":("elmo-contraface",),"testemunha":("elmo-contraface",)}
 
 SUPPLIES = {"pocao":20, "fragmento":12, "mana":32, "essencia":58,
-            "rubi":38, "safira":38, "esmeralda":38, "topazio":38}
+            "rubi":38, "safira":38, "esmeralda":38, "topazio":38,"retorno":55}
 MATERIALS = frozenset(SUPPLIES) | {"runa", "retorno"}
 GEMS = ("rubi", "safira", "esmeralda", "topazio")
 
@@ -139,6 +142,49 @@ def debit(register, cost):
     register["cristais"] -= cost
 
 
+def allowed_gear(register, details):
+    return (register["nivel"]>=details.get("level",1) and register["rank"]>=details.get("rank",0)
+            and (not details.get("classes") or register["classe"] in details["classes"]))
+
+
+def purchase(register, product, inventory, materials):
+    require(register.get("migration")==1 and isinstance(product,str),"Compra indisponível.")
+    if product in SUPPLIES:
+        require(product!="retorno" or register["nivel"]>=6,"A pedra exige nível 6.")
+        require(materials.get(product,0)<99999,"Bolsa de materiais cheia.")
+        stock = 12 if product=="pocao" else 6 if product in ("fragmento","mana","essencia") else 3
+        price = SUPPLIES[product]
+        item = None
+    else:
+        require(len(inventory)<CAPACITY,"Inventário cheio.")
+        if product in MARKET:
+            _,tier,classe,_ = MARKET[product]
+            require(classe==register["classe"],"Peça de outra classe.")
+            price,stock = PRICES[tier],2
+            item = named_item(product,"mercado")
+        else:
+            details = GEAR_SHOP.get(product)
+            require(details and allowed_gear(register,details),"Peça indisponível para este personagem.")
+            price,stock = details["price"],details["stock"]
+            item = dict(issue(details["tier"],"mercado"),slot=details["slot"])
+            if details.get("type"):
+                item["armaTipo"] = details["type"]
+            if details.get("model"):
+                item["modelo"] = details["model"]
+    stamp = day()
+    sales = register.get("comprasOficiais",{})
+    if sales.get("dia")!=stamp:
+        sales = register["comprasOficiais"] = {"dia":stamp,"itens":{}}
+    counts = sales["itens"]
+    require(counts.get(product,0)<stock,"O estoque diário desta oferta se esgotou.")
+    debit(register,price)
+    counts[product] = counts.get(product,0)+1
+    if item:
+        inventory.append(item)
+    else:
+        materials[product] = materials.get(product,0)+1
+
+
 def manage(register, shared, stacks, data, random=None):
     random = random or SystemRandom()
     require(register is not None and register.get("classe"), "Abra seu registro certificado com Auren.")
@@ -147,19 +193,8 @@ def manage(register, shared, stacks, data, random=None):
     command = data.get("command")
     key = data.get("item")
     item = next((p for p in inventory if p["id"] == key), None)
-    if command == "purchase":
-        product = data.get("product")
-        require(register.get("migration")==1 and isinstance(product,str), "Compra indisponível.")
-        if product in SUPPLIES:
-            require(materials.get(product,0)<99999, "Bolsa de materiais cheia.")
-            debit(register,SUPPLIES[product])
-            materials[product] = materials.get(product,0)+1
-        else:
-            offer = MARKET.get(product)
-            require(offer and offer[2]==register["classe"] and len(inventory)<CAPACITY,
-                    "Peça indisponível para este personagem.")
-            debit(register, PRICES[offer[1]])
-            inventory.append(named_item(product,"mercado"))
+    if command=="purchase":
+        purchase(register,data.get("product"),inventory,materials)
     elif command == "sellMaterial":
         material = data.get("material")
         require(register.get("migration")==1 and isinstance(material,str) and material in SUPPLIES
@@ -181,10 +216,11 @@ def manage(register, shared, stacks, data, random=None):
         if model in MARKET:
             require(MARKET[model][2]==register["classe"],"Peça de outra classe.")
         elif model:
-            trophy = TROPHIES.get(model,{})
-            require(trophy and register["nivel"]>=trophy["level"] and register["rank"]>=trophy["rank"]
-                    and (not trophy.get("classes") or register["classe"] in trophy["classes"]),
-                    "O personagem não atende aos requisitos do troféu.")
+            details = TROPHIES.get(model) or GEAR_SHOP.get(model)
+            require(details and allowed_gear(register,details),"O personagem não atende aos requisitos da peça.")
+        elif weapon_type := item.get("armaTipo"):
+            classes = WEAPON_CLASSES.get(weapon_type)
+            require(not classes or register["classe"] in classes,"Peça de outra classe.")
         slot = item.get("slot","arma")
         if slot == "arma":
             register["equipado"] = key

@@ -416,6 +416,7 @@ function menu() {
     } else ações.push(["Técnica","skill","2","pulso"]);
     ações.push(["Guarda","guard","H","escudo"],["Esquiva","dash",oficiais ? "C" : "X","avanco"]);
     if (runtime.mundo.raid) slot(iconeCombate("pulso"),"Canal da raid",()=>abrir("canalRaid"),null,"");
+    if (runtime.mundo.returnStones) ações.push(["Pedra de Retorno","returnStone","K","avanco"]);
     if (runtime.mundo.pocoes) ações.push(["Poção","potion","9","cura"]);
     if (runtime.mundo.army && Object.keys(runtime.mundo.army).length) {
       slot(iconeCombate("pulso"),"Exército",()=>abrir("exércitoMundo"),null,"I");

@@ -18,7 +18,8 @@ LEASE = 350
 DURATION = 360_000
 DAY = 86_400_000
 BOUNDS = (347, 851, 205, 729)
-COMMANDS = ("attack", "skill", "guard", "dash", "summon", "dismiss", "potion")
+COMMANDS = ("attack", "skill", "guard", "dash", "summon", "dismiss", "potion", "returnStone")
+RETURN_TYPES = ("comum","dupla","oculta","secreta","expedicao")
 ABILITIES = (
     ("avanco",12,4000,1,65,2), ("onda",16,8000,1,110,2.6),
     ("cura",22,14000,3,0,0), ("furia",18,20000,5,0,0),
@@ -260,6 +261,8 @@ def start(register, data, now, guild_member=False):
             for name,cost,cooldown,level,radius,multiplier in ABILITIES
         }
         fight["class"] = register["classe"]
+        fight["returnStones"] = register.get("materiais",{}).get("retorno",0)
+        fight["returnStonesUsed"] = 0
         fight["army"] = summons.profiles(register)
         fight["activeSummons"] = {}
         fight["preferredSummon"] = register.get("entidadePreferida")
@@ -648,6 +651,12 @@ def command(fight, action, target, now, random, allies=()):
         fight["vida"] = min(fight["vidaMax"],fight["vida"]+32)
         fight["next"][action] = now+4500
         fight["event"] = {"seq":fight["seq"],"action":"potion"}
+    elif action=="returnStone" and fight["type"] in RETURN_TYPES and fight.get("returnStones",0)>0:
+        fight["returnStones"] -= 1
+        fight["returnStonesUsed"] += 1
+        fight["state"] = "retirada"
+        fight["motion"] = [0,0,False]
+        fight["activeSummons"] = {}
     elif action == "dismiss":
         fight["entity"] = None
 
@@ -815,6 +824,7 @@ def describe(fight, now):
     return {**{key: fight[key] for key in ("id","rank","type","state","seq","x","y","vida","vidaMax",
                                            "deadline","mana","manaMax","stamina","phase","event","entity")},
             "serverTime": now, "bounds": BOUNDS, "seal": fight.get("seal"),
+            "returnStones":fight.get("returnStones",0) if fight["type"] in RETURN_TYPES else 0,
             "passages": [point for point in voyage_points(fight) if point["action"]!="relic" or not fight.get("relicFound")],
             "hazard": {"x":605,"y":485,"active":(now//1000)%6==0} if fight.get("voyage",{}).get("stage")=="cave" else None,
             "room": fight.get("room"), "loot": fight.get("loot"), "pocoes": fight.get("pocoes",0), "contacts": fight.get("contacts"), "damage": fight.get("damage"),
