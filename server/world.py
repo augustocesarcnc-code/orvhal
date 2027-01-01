@@ -80,6 +80,9 @@ def wave(fight):
     rank, phase = fight["rank"], fight["phase"]
     base = phase * 10
     room = fight.get("room")
+    if fight["type"]=="prova":
+        spawn_trial_wave(fight,phase)
+        return
     if fight["type"]=="ruptura":
         rank = fight["rank"]
         if phase==1:
@@ -141,6 +144,26 @@ def wave(fight):
     fight["enemies"] = enemies
 
 
+def spawn_trial_wave(fight, phase):
+    trial = fight["trial"]
+    strong = trial["route"] in ("classe","evolucao")
+    hp = (62 if strong else 23)+min(18,phase*3)
+    for n,x in enumerate((548,599,651)):
+        invader = enemy(phase*10+n,"Vigia do Intervalo",x,579+n*6,hp)
+        invader["tema"] = ["vampire","#9c91c4"] if strong else ["caveira","#a9a6d3"]
+        fight["enemies"].append(invader)
+
+
+def trial_tick(fight, now):
+    trial = fight["trial"]
+    trial["remaining"] = max(0,trial["remaining"]-STEP)
+    if trial["remaining"]>0 and now>=trial["next"] and len(targets(fight))<=9:
+        fight["enemies"] = targets(fight)
+        trial["wave"] += 1
+        spawn_trial_wave(fight,trial["wave"])
+        trial["next"] = now+(7000 if trial["route"]=="evolucao" else 9000)
+
+
 def combat_profile(register):
     build = register.get("atributos", {})
     weapon = next((i for i in register.get("itens", []) if i["id"] == register.get("equipado")), None)
@@ -181,6 +204,9 @@ def start(register, data, now, guild_member=False):
         require(breach and register["rank"]>=breach["rank"] and register.get("rupturaConcluida")!=breach["id"],
                 "A convocação expirou, já foi concluída ou exige rank C.")
         rank = breach["rank"]
+    trial = journey.trial_profile(register,route,data.get("trialClass")) if kind=="prova" and unified else None
+    if trial:
+        rank = 0
     expedition = kind in ("expedicao","maritima") and unified
     room = plan(0,kind,route) if expedition and isinstance(route,str) else None
     if expedition:
@@ -203,7 +229,7 @@ def start(register, data, now, guild_member=False):
                 and (rank==7 or register.get("vitoriasAvancadas",{}).get(str(rank-1),0)>0))
     hidden = (unified and kind=="oculta" and type(rank) is int and rank==0
               and register.get("descobertaBosque"))
-    require(training or expedition or mandate or breach or advanced or hidden or witness or (isinstance(kind,str) and kind in TYPES
+    require(training or trial or expedition or mandate or breach or advanced or hidden or witness or (isinstance(kind,str) and kind in TYPES
             and kind not in ("oculta","testemunha") and type(rank) is int and TYPES[kind]<=rank<=register["rank"] and rank<len(GUARDIANS)),
             "Fenda indisponível para este rank.")
     require(kind not in ("secreta", "individual") or register.get("despertar"),
@@ -239,6 +265,11 @@ def start(register, data, now, guild_member=False):
         power = stats["power"]*5+stats["defense"]*6+hp*.5
         fight["summonLimit"] = 1+int(power>=280 and mana>=82)+int(power>=430 and mana>=120)
         fight.update(room["entrada"])
+    if trial:
+        fight["deadline"] = now+trial["duration"]*1000
+        fight["trial"] = {**trial,"remaining":trial["survival"]*1000,"next":now+9000,"wave":1}
+        fight["enemies"] = []
+        fight.update(x=600,y=648)
     if training:
         fight["deadline"] = now+30_000
         fight["damage"] = 0
@@ -268,7 +299,7 @@ def assign_companions(fight, data, guild_member):
             mob.update(vida=hp,max=hp)
         fight["formation"] = "raid"
     if names:
-        require(fight["type"] not in ("individual","testemunha","treino"),"Esta rota é individual.")
+        require(fight["type"] not in ("individual","testemunha","treino","prova"),"Esta rota é individual.")
         fight["companions"] = [
             {"id":"npc:"+name,"name":name,"class":NPCS[name]["class"],"role":NPCS[name]["role"],
              "x":fight["x"],"y":fight["y"],"direction":[0,-1],"next":fight["time"]+500,
@@ -459,7 +490,7 @@ def summon_command(fight, action, target, now):
         if entity in active:
             del active[entity]
         return
-    if fight["type"] in ("individual","testemunha","treino") or len(active)>=fight["summonLimit"]:
+    if fight["type"] in ("individual","testemunha","treino","prova") or len(active)>=fight["summonLimit"]:
         return
     def ready(identity):
         return identity not in active and fight["mana"]>=available[identity]["cost"] and now>=fight["next"].get("summon:"+identity,0)
@@ -483,6 +514,8 @@ def tick(fight, t):
             tick_companions(fight,t)
     if fight["vida"] <= 0:
         fight["state"] = "derrota"
+    elif fight["type"]=="prova":
+        trial_tick(fight,t)
 
 
 def ability(fight, name, now, random, allies=()):
@@ -625,6 +658,8 @@ def intention(actor, data, now):
 
 
 def next_phase(fight):
+    if fight["type"]=="prova":
+        return fight["trial"]["route"]=="classe" and fight["phase"]<2
     maximum = {"dupla":2,"ruptura":2,"testemunha":3,"individual":3}.get(fight["type"],1)
     return fight["phase"]<maximum
 
@@ -661,6 +696,8 @@ def advance(fight, data, now, random=None):
                     fight["seal"] = None
                     wave(fight)
             elif not targets(fight):
+                if fight["type"]=="prova" and fight["trial"]["remaining"]>0:
+                    return True
                 if next_phase(fight):
                     fight["phase"] = 2
                     wave(fight)
@@ -675,7 +712,7 @@ def describe(fight, now):
                                            "deadline","mana","manaMax","stamina","phase","event","entity")},
             "serverTime": now, "bounds": BOUNDS, "seal": fight.get("seal"),
             "room": fight.get("room"), "loot": fight.get("loot"), "pocoes": fight.get("pocoes",0), "contacts": fight.get("contacts"), "damage": fight.get("damage"),
-            "party":fight.get("companions",[]), "abilities":fight.get("abilities"),"army":fight.get("army"),"containment":fight.get("containment"),
+            "party":fight.get("companions",[]), "abilities":fight.get("abilities"),"army":fight.get("army"),"containment":fight.get("containment"),"trial":fight.get("trial"),
             "summons":list(fight.get("activeSummons",{}).values()),"summonLimit":fight.get("summonLimit"),
             "summonCooldowns":{identity:max(0,fight["next"].get("summon:"+identity,0)-now) for identity in fight.get("army",{})},
             "cooldowns": {action:max(0,fight["next"].get(action,0)-now)

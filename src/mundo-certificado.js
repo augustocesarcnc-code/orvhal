@@ -55,21 +55,22 @@ async function montar(fenda) {
   Object.assign(runtime.h,{x:fenda.x,y:fenda.y,vida:fenda.vida,energia:fenda.mana,golpe:0});
   reconciliar(sessão, fenda);
   transicaoPortal(true, fenda.rank, fenda.type);
+  if (fenda.trial) avisar("extraordinario",fenda.trial.name+" · desafio individual do Sistema.");
   if (fenda.containment && fenda.containment.until>fenda.serverTime)
     avisar("extraordinario","Protocolo de Contenção · derrote "+fenda.containment.boss+" antes do prazo.");
   menu();
 }
 
 export async function abrirMundo(rank, type, route,
-  grupo = !(["treino","individual","testemunha"].includes(type)) && entrarComGrupo(), formation) {
+  grupo = !["treino","individual","testemunha","prova"].includes(type) && entrarComGrupo(), formation, detalhes = {}) {
   if (abrindo || runtime.ativo || !contaAtiva()) return;
   abrindo = true;
   try {
     await sincronizarCampanha();
     const fenda = grupo
       ? (await pedirGrupo("partyStart",{rank,type,route})).world
-      : await pedido({ action:"start",rank,type,route,formation,
-          companions:modoOficial() && !["individual","testemunha","treino"].includes(type) && formation!=="solo"
+      : await pedido({ action:"start",rank,type,route,formation,...detalhes,
+          companions:modoOficial() && !["individual","testemunha","treino","prova"].includes(type) && formation!=="solo"
             ? aliados.filter(a=>Object.hasOwn(COMPANHEIROS,a.n)).map(a=>a.n) : [] });
     if (!fenda || fenda.state!=="active") return false;
     await montar(fenda);

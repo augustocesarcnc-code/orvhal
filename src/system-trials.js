@@ -122,6 +122,8 @@ export async function iniciarProva(tipo, alvo = "") {
   if (modoOficial()) {
     if (tipo === "dupla") return abrirMundo(1,"dupla");
     if (tipo === "individual") return abrirMundo(2,alvo==="testemunha" ? "testemunha" : "individual");
+    if (["classe","vigilia","evolucao","penalidade"].includes(tipo))
+      return abrirMundo(0,"prova",tipo,false,undefined,{trialClass:alvo});
     return rotaPendente();
   }
   const sistema = s.sistema;

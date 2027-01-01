@@ -5,17 +5,82 @@ from time import time
 from uuid import uuid4
 
 if __package__:
-    from .registry import require
+    from .registry import CLASSES, require
 else:
-    from registry import require
+    from registry import CLASSES, require
 
 DAY = 86400
 CONTRACTS = {
     row[0]:tuple(row[4:9]) for row in json.loads(
         (Path(__file__).resolve().parents[1]/"src"/"contratos-associacao.json").read_text())
 }
-ACTIONS = ("hunterLicense","acceptContract","claimContract","claimContainment","authorizeVoyage")
+ACTIONS = ("hunterLicense","acceptContract","claimContract","claimContainment","authorizeVoyage","purchaseTrialKey")
 ISLANDS = json.loads(Path(__file__).with_name("routes.json").read_text())["ilhas"]
+
+
+TRIALS = {
+    "classe": ("Prova de mudança de classe",480,0),
+    "vigilia": ("A Vigília",180,45),
+    "evolucao": ("Provação do Pulso Duplo",240,48),
+    "penalidade": ("Câmara de Compensação",180,32),
+}
+
+
+def trial_profile(register, route, target):
+    require(isinstance(route,str) and route in TRIALS and register.get("capitulo",1)>=3,
+            "Conclua o Arquivo Impossível para acessar as provações.")
+    name, duration, survival = TRIALS[route]
+    if route=="classe":
+        require(isinstance(target,str) and target in CLASSES and target!=register["classe"] and register["nivel"]>=6,
+                "A mudança exige outra classe e nível 6.")
+    if route=="vigilia":
+        require(register.get("chavesOficiais",{}).get("vigilia",0)>0 and sum(register["vitorias"])>=3,
+                "A Vigília exige uma chave e três vitórias oficiais.")
+    if route=="evolucao":
+        require(register.get("despertar") and not register.get("especializacao") and register.get("creditosSistema",0)>=4,
+                "O Pulso Duplo exige Segundo Despertar e quatro Créditos do Sistema.")
+    if route=="penalidade":
+        require(register.get("compensacao"),"Sua assinatura não está em compensação.")
+    return {"route":route,"target":target if route=="classe" else register["classe"],
+            "name":name,"duration":duration,"survival":survival}
+
+
+def begin_trial(register, fight):
+    trial = fight["trial"]
+    route = trial["route"]
+    credits = register.get("creditosSistema",0)
+    if route=="vigilia":
+        register["chavesOficiais"]["vigilia"] -= 1
+    if route=="evolucao":
+        credits -= 4
+    if route in ("classe","vigilia","evolucao"):
+        reserve = min(2,credits)
+        register["creditosSistema"] = credits-reserve
+        register["compensacao"] = True
+        trial["reserve"] = reserve
+
+
+def finish_trial(register, fight, now):
+    if fight["state"]!="vitória":
+        return
+    trial = fight["trial"]
+    route = trial["route"]
+    register["compensacao"] = False
+    register["creditosSistema"] = min(99999,register.get("creditosSistema",0)+trial.get("reserve",0))
+    if route=="classe":
+        register["classe"] = trial["target"]
+        register["especializacao"] = None
+        register["equipado"] = None
+        register["armadura"] = {}
+        register["pontos"] = register.get("pontos",0)+1
+    elif route=="evolucao":
+        register["especializacao"] = register["classe"]
+    elif route=="vigilia":
+        titles = register.setdefault("titulos",[])
+        if "Vigia do Intervalo" not in titles:
+            titles.append("Vigia do Intervalo")
+    register.setdefault("provas",{})[route] = now
+    signal(register,"prova:"+route)
 
 
 def license_for(register):
@@ -59,11 +124,11 @@ def finish(register, fight, now):
         if chapter==1:
             signal(register,"manifestacao")
         if chapter==2:
-            register["chavesOficiais"] = {"dupla":1}
+            register.setdefault("chavesOficiais",{})["dupla"] = 1
             signal(register,"chave")
     if variant=="dupla" and chapter==3:
         register["capitulo"] = 4
-        register["chavesOficiais"] = {"dupla":0}
+        register.setdefault("chavesOficiais",{})["dupla"] = 0
         signal(register,"epilogo")
     if (containment := fight.get("containment")) and now*1000<=containment["until"]:
         if register.get("contencao",{}).get("dia")!=now//DAY:
@@ -139,6 +204,14 @@ def manage(register, character, data, now=None):
     command = data["command"]
     if command=="hunterLicense":
         license_for(register)
+        return
+    if command=="purchaseTrialKey":
+        require(register.get("capitulo",1)>=3 and register.get("creditosSistema",0)>=5,
+                "A Chave de Vigília exige cinco Créditos do Sistema.")
+        keys = register.setdefault("chavesOficiais",{})
+        require(keys.get("vigilia",0)<99,"O arquivo de chaves está cheio.")
+        register["creditosSistema"] -= 5
+        keys["vigilia"] = keys.get("vigilia",0)+1
         return
     if command=="authorizeVoyage":
         island = data.get("island")

@@ -70,7 +70,9 @@ async function iniciar() {
   chat(
     "sis",
     "Sistema",
-    "Bem-vindo a Veyr. Mundo e Guilda são falas de NPCs: não há outros jogadores.",
+    modoOficial()
+      ? "Bem-vindo a Veyr. Abra Grupo para convidar outros caçadores. Mundo e Guilda exibem falas de NPCs."
+      : "Bem-vindo a Veyr. Mundo e Guilda exibem falas de NPCs.",
   );
 
   await retomarMundo();

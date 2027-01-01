@@ -206,6 +206,7 @@ def manage(register, shared, stacks, data, random=None):
         register["creditosSistema"] = min(99999,register.get("creditosSistema",0)+3)
         register["cristais"] = min(999999,register["cristais"]+25)
     elif command == "specialize":
+        require(register.get("migration")!=1,"Conclua a Provação do Pulso Duplo para especializar o personagem.")
         require(register.get("despertar") and register.get("missoes",{}).get("individual",0) > 0
                 and register.get("habilidade",0) >= 1 and not register.get("especializacao"),
                 "Conclua a Fenda individual e aprenda uma técnica rúnica.")

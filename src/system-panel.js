@@ -494,13 +494,25 @@ export function telaSistema(pai) {
     }
     const limites = secao(pai,"PROVAS","Portais do Intervalo");
     if (ficha.rank>=1 && ficha.capitulo>=3) bt("Abrir Fenda dupla",()=>void abrirMundo(1,"dupla"),limites);
+    if (ficha.capitulo>=3) {
+      const créditos = ficha.creditosSistema ?? 0;
+      const classes = el("select","",el("label","Classe desejada ",limites));
+      for (const [id,info] of Object.entries(CLASSES))
+        if (id!==s.classe) el("option",info[0],classes).value = id;
+      bt("Aceitar prova de classe",()=>void iniciarProva("classe",classes.value),limites,ficha.nivel<6);
+      bt("Chave de Vigília · 5 Créditos do Sistema",()=>void açãoOficial("purchaseTrialKey"),limites,créditos<5);
+      bt("Iniciar Vigília",()=>void iniciarProva("vigilia"),limites,!ficha.chavesOficiais?.vigilia ||
+        ficha.vitorias.reduce((a,b)=>a+b,0)<3);
+      if (ficha.compensacao) bt("Abrir Câmara de Compensação",()=>void iniciarProva("penalidade"),limites);
+      el("p","Vigília, mudança de classe e Pulso Duplo reservam até dois Créditos durante a tentativa. Estes Créditos retornam na vitória.",limites);
+    }
     if (ficha.despertar) {
       bt("Abrir Fenda individual",()=>void abrirMundo(2,"individual"),limites);
       if(ficha.rank>=3) bt("Abrir Fenda secreta",()=>void abrirMundo(3,"secreta"),limites);
       if (ficha.especializacao && ficha.testemunhaConvocada && !ficha.testemunhaLiberta)
         bt("Ouvir a Testemunha Sem Nome",()=>void iniciarProva("individual","testemunha"),limites);
-      if(!ficha.especializacao) bt("Certificar especialização",()=>void açãoOficial("specialize"),limites,
-        !ficha.missoes?.individual || !ficha.habilidade);
+      if(!ficha.especializacao && ficha.capitulo>=3) bt("Iniciar Provação do Pulso Duplo",
+        ()=>void iniciarProva("evolucao"),limites,(ficha.creditosSistema ?? 0)<4);
     }
     const exército = secao(pai,"EXÉRCITO","Entidades do Intervalo",
       `${ficha.creditosSistema ?? 0} Créditos do Sistema · use L para convocar ou I para escolher em combate.`);

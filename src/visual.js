@@ -103,7 +103,8 @@ export function atualizarHUD() {
   const chefe = runtime.ms.find((m) => m.chefe);
   const npc = !runtime.ativo && perto();
   const prova = runtime.provaAtiva;
-  const local = runtime.mundo ? (modoOficial() ? runtime.mundo.room?.nome ?? (runtime.mundo.type==="treino" ? "Salão de Treinamento" : TEMAS[runtime.mundo.rank][0]) : "Fenda certificada") : (runtime.local === "sede" ? dadosSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede)?.bastião : null) ?? (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
+  const provaOficial = runtime.mundo?.trial;
+  const local = runtime.mundo ? (modoOficial() ? provaOficial?.name ?? runtime.mundo.room?.nome ?? (runtime.mundo.type==="treino" ? "Salão de Treinamento" : TEMAS[runtime.mundo.rank][0]) : "Fenda certificada") : (runtime.local === "sede" ? dadosSede(runtime.sedeGuilda,s.guildaFundada,runtime.salaSede)?.bastião : null) ?? (CAVERNAS[runtime.arteCampo] ?? ILHAS[runtime.local] ?? REFUGIOS[runtime.local])?.nome ?? (prova
     ? prova.testemunha ? "Cárcere das Vozes" : PROVAS[prova.tipo].nome
     : runtime.treino
       ? "Salão de Treinamento"
@@ -120,7 +121,9 @@ export function atualizarHUD() {
               : runtime.local === "associacao"
                 ? "Associação dos Caçadores"
                 : "Veyr");
-  const detalhe = runtime.mundo ? (runtime.mundo.state==="vitória" ? "Saque entregue · TAB para ver a peça" : runtime.mundo.seal
+  const detalhe = runtime.mundo ? (runtime.mundo.state==="vitória" ? "Saque entregue · TAB para ver a peça"
+    : provaOficial?.remaining ? `Sobreviva por ${Math.ceil(provaOficial.remaining/1000)} s · ${runtime.ms.length} inimigos`
+    : runtime.mundo.seal
     ? "Procure o selo na ala esquerda da Cripta"
     : `Rank ${RK[runtime.mundo.rank]} · ${runtime.mundo.type} · ${runtime.ms.length} inimigos`) : objetivoMar() ?? (
     provaDeOndas(prova?.tipo) && !runtime.saidaCripta

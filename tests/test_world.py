@@ -406,6 +406,47 @@ class WorldTransaction(unittest.TestCase):
         self.assertGreater(journey.voyage_loss(register,voyage,self.clock//1000),0)
         self.assertEqual(register["nivel"],29)
 
+    def test_cleric_support_heals_nearby_live_members_only(self):
+        register = self.official()
+        register.update(migration=1,classe="clerigo",nivel=3)
+        caster = world.start(register,{"rank":0},self.clock)
+        ally = {**caster,"x":caster["x"]+30,"vida":45}
+        distant = {**caster,"x":caster["x"]+200,"vida":45}
+        dead = {**caster,"x":caster["x"]-20,"vida":0}
+        before = caster["mana"]
+        world.command(caster,"cura",None,self.clock,None,[ally,distant,dead])
+        self.assertEqual(caster["mana"],before-22)
+        self.assertGreater(ally["vida"],45)
+        self.assertEqual(distant["vida"],45)
+        self.assertEqual(dead["vida"],0)
+        self.assertEqual(caster["contribution"],ally["vida"]-45)
+
+    def test_trials_charge_once_and_survival_requires_active_play(self):
+        register = self.official()
+        register.update(migration=1,capitulo=3,nivel=7,despertar=1,creditosSistema=15)
+        register["vitorias"][0] = 3
+        journey.manage(register,self.character,{"command":"purchaseTrialKey"})
+        vigilia = world.start(register,{"type":"prova","route":"vigilia"},self.clock)
+        journey.begin_trial(register,vigilia)
+        self.assertEqual(register["creditosSistema"],8)
+        self.assertEqual(register["chavesOficiais"]["vigilia"],0)
+        vigilia["enemies"] = []
+        world.advance(vigilia,{"seq":1},self.clock+90000)
+        self.assertEqual(vigilia["state"],"active")
+        self.assertGreater(vigilia["trial"]["remaining"],44000)
+        world.advance(vigilia,{"seq":2,"command":"leave"},self.clock+90125)
+        campaign.settle_world(register,vigilia,self.clock+90125)
+        self.assertTrue(register["compensacao"])
+        self.assertEqual(register["creditosSistema"],8)
+        self.assertEqual(register["cristais"],0)
+        nova = world.start(register,{"type":"prova","route":"classe","trialClass":"mago"},self.clock)
+        journey.begin_trial(register,nova)
+        nova["state"] = "vitória"
+        campaign.settle_world(register,nova,self.clock+90250)
+        self.assertEqual(register["classe"],"mago")
+        self.assertEqual(register["creditosSistema"],8)
+        self.assertFalse(register["compensacao"])
+
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()
         register.update(rank=3, despertar=self.clock//1000)

@@ -277,6 +277,11 @@ def world_character(conn, account, slot):
 
 
 def settle_world(register, fight, now):
+    if fight["type"]=="prova":
+        journey.finish_trial(register,fight,now//1000)
+        record(register,{"id":fight["id"],"guardiao":fight["trial"]["name"],"quando":now//1000,
+                         "resultado":fight["state"],"tipo":"prova"})
+        return
     if fight["state"]=="vitória" and fight["type"]!="treino":
         settle(register,fight,now//1000)
         if fight["type"]=="guilda":
@@ -374,12 +379,16 @@ def mutate_world(conn, account, data, now=None):
             # A repeated launch resumes the existing instance.
             if fight and fight["state"] == "active" and now < fight["deadline"]:
                 return 200, {"world":world.describe(fight,now)}
-            _, state, _ = load(conn,account)
+            revision, state, last = load(conn,account)
             register = state.get("registers",[None,None,None])[slot]
             if not register:
                 raise ValueError("Abra seu registro certificado com Auren.")
             character = state["characters"][slot]
             fight = world.start(register,data,now,bool(character.get("guilda") or character.get("guildaFundada")))
+            if fight["type"]=="prova":
+                journey.begin_trial(register,fight)
+                content = json.dumps(state,ensure_ascii=False,separators=(",",":"))
+                save_campaign(conn,account,revision+1,content,last)
         elif action == "input":
             if not fight or data.get("encounter") != fight["id"]:
                 return 409, {"error":"A Fenda solicitada já foi encerrada."}
