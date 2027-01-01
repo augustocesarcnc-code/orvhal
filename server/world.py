@@ -44,6 +44,7 @@ ROUTE_BOSSES = (
 )
 TYPES = {"comum": 0, "vermelha": 2, "dupla": 1, "secreta": 3, "individual": 2, "oculta": 0}
 ROUTES = json.loads(Path(__file__).with_name("routes.json").read_text())
+MARITIME = json.loads((Path(__file__).resolve().parents[1]/"src"/"despojos-orvhal.json").read_text())["caves"]
 NPCS = json.loads((Path(__file__).resolve().parents[1]/"src"/"companheiros-veyr.json").read_text())
 
 
@@ -281,6 +282,8 @@ def start(register, data, now, guild_member=False):
     else:
         wave(fight)
     if unified:
+        if kind=="maritima":
+            fight["voyage"] = {"stage":"boss","island":route}
         journey.watch(register,fight,now//1000)
         assign_companions(fight,data,guild_member)
     return fight
@@ -507,6 +510,7 @@ def summon_command(fight, action, target, now):
 
 def tick(fight, t):
     tick_actor(fight,t)
+    cave_hazard(fight,fight,t)
     if fight["type"] != "treino":
         tick_enemies(fight,[fight],t)
         tick_summon(fight,t)
@@ -657,6 +661,101 @@ def intention(actor, data, now):
         actor["dir"] = [x,y]
 
 
+def voyage_points(fight):
+    voyage = fight.get("voyage")
+    if not voyage:
+        return []
+    stage = voyage["stage"]
+    cave = MARITIME[voyage["island"]]
+    if stage=="shore":
+        points = [{"action":"sail","x":600,"y":722,"label":"Concluir expedição no ancoradouro"}]
+        if not voyage.get("explored"):
+            points.append({"action":"cave","x":cave["entrance"][0],"y":cave["entrance"][1],"label":"Entrar na caverna"})
+        return points
+    if stage=="cave-cleared":
+        relic = cave["relic"]
+        return [{"action":"relic","x":relic["x"],"y":relic["y"],"label":relic["name"]},
+                {"action":"shore","x":600,"y":709,"label":"Voltar à superfície"}]
+    return []
+
+
+def voyage_action(fight, actor, action, all_actors, present):
+    if action not in ("cave","shore","sail","relic") or not fight.get("voyage"):
+        return False
+    gate = next((point for point in voyage_points(fight) if point["action"]==action),None)
+    if not gate or hypot(actor["x"]-gate["x"],actor["y"]-gate["y"])>57:
+        return True
+    if action=="relic":
+        actor["relicFound"] = True
+        return True
+    if any(hypot(other["x"]-gate["x"],other["y"]-gate["y"])>115 for other in present):
+        return True
+    voyage = fight["voyage"]
+    island = voyage["island"]
+    cave = MARITIME[island]
+    if action=="sail":
+        fight["state"] = "vitória"
+        return True
+    if action=="cave":
+        voyage["stage"] = "cave"
+        voyage["surfaceEnemies"] = fight["enemies"]
+        fight["room"] = {"arte":cave["arte"],"nome":cave["nome"],"salas":cave["salas"],
+                         "obstaculos":cave["obstaculos"],"entrada":{"x":600,"y":709}}
+        fight["phase"] += 1
+        cave_wave(fight)
+        x,y = 600,709
+    else:
+        voyage.update(stage="shore",explored=True)
+        fight["enemies"] = voyage.pop("surfaceEnemies")
+        fight["room"] = ROUTES["ilhas"][island]
+        x,y = cave["entrance"]
+    for player in all_actors:
+        player.update(x=x,y=y,motion=[0,0,False],activeSummons={})
+    for companion in fight.get("companions",[]):
+        companion.update(x=x,y=y)
+    return True
+
+
+def cave_wave(fight):
+    cave = MARITIME[fight["voyage"]["island"]]
+    rank = fight["rank"]
+    final = fight["phase"]==3
+    name = ("Arauto das Três Vozes" if fight["voyage"]["island"]=="nharok" else "Sentinela do Selo Enterrado") if final else "Guardião da Passagem"
+    boss = enemy(fight["phase"]*10,name,604,334 if final else 432,(175+rank*46) if final else 70+rank*21,True)
+    # Island cave geometry is shared with the original 2.5D scene.
+    boss["tema"] = cave["theme"]
+    escorts = [enemy(fight["phase"]*10+n,"Vigia da Caverna",x,358,40+rank*12)
+               for n,x in enumerate((554,662),1)]
+    for mob in escorts:
+        mob["tema"] = cave["theme"]
+    fight["enemies"] = [boss,*escorts]
+
+
+def voyage_progress(fight):
+    voyage = fight.get("voyage")
+    if not voyage:
+        return False
+    stage = voyage["stage"]
+    if stage=="boss":
+        voyage["stage"] = "shore"
+    elif stage=="cave":
+        if fight["phase"]==2:
+            fight["phase"] = 3
+            cave_wave(fight)
+        else:
+            voyage["stage"] = "cave-cleared"
+    return True
+
+
+def cave_hazard(fight, actor, now):
+    if (fight.get("voyage",{}).get("stage")!="cave" or actor["evade"]>now
+            or actor.get("hazardAt",0)>now or (now//1000)%6!=0):
+        return
+    if hypot(actor["x"]-605,actor["y"]-485)<42:
+        actor["vida"] -= max(3,12+fight["rank"]*3-actor["stats"]["defense"])
+        actor["hazardAt"] = now+1000
+
+
 def next_phase(fight):
     if fight["type"]=="prova":
         return fight["trial"]["route"]=="classe" and fight["phase"]<2
@@ -689,13 +788,18 @@ def advance(fight, data, now, random=None):
         if fight["state"] == "active":
             intention(fight,data,now)
             fight["seq"] = seq
-            command(fight, data.get("command"), data.get("target"), now, random)
+            if not voyage_action(fight,fight,data.get("command"),[fight],[fight]):
+                command(fight,data.get("command"),data.get("target"),now,random)
+            if fight["state"]!="active":
+                return True
             seal = fight.get("seal")
             if seal:
                 if hypot(fight["x"]-seal["x"],fight["y"]-seal["y"]) <= 42:
                     fight["seal"] = None
                     wave(fight)
             elif not targets(fight):
+                if voyage_progress(fight):
+                    return True
                 if fight["type"]=="prova" and fight["trial"]["remaining"]>0:
                     return True
                 if next_phase(fight):
@@ -711,6 +815,8 @@ def describe(fight, now):
     return {**{key: fight[key] for key in ("id","rank","type","state","seq","x","y","vida","vidaMax",
                                            "deadline","mana","manaMax","stamina","phase","event","entity")},
             "serverTime": now, "bounds": BOUNDS, "seal": fight.get("seal"),
+            "passages": [point for point in voyage_points(fight) if point["action"]!="relic" or not fight.get("relicFound")],
+            "hazard": {"x":605,"y":485,"active":(now//1000)%6==0} if fight.get("voyage",{}).get("stage")=="cave" else None,
             "room": fight.get("room"), "loot": fight.get("loot"), "pocoes": fight.get("pocoes",0), "contacts": fight.get("contacts"), "damage": fight.get("damage"),
             "party":fight.get("companions",[]), "abilities":fight.get("abilities"),"army":fight.get("army"),"containment":fight.get("containment"),"trial":fight.get("trial"),
             "summons":list(fight.get("activeSummons",{}).values()),"summonLimit":fight.get("summonLimit"),

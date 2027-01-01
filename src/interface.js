@@ -93,7 +93,7 @@ const feito = () => {
 };
 
 import { convocaçãoVigente } from "./guildas-era.js";
-import { painelGrupoOficial } from "./grupo-oficial.js";
+import { painelGrupoOficial, painelCanalRaid } from "./grupo-oficial.js";
 
 const TIT = {
   perso: "Criação de personagem",
@@ -102,6 +102,7 @@ const TIT = {
   sistema: "Jornada do caçador",
   treino: "Salão de Treinamento",
   exércitoMundo: "Exército em combate",
+  canalRaid: "Canal da raid",
   inv: "Inventário",
   bau: "Baú de armazenamento",
   presidente: "Presidência da Associação",
@@ -414,6 +415,7 @@ function menu() {
       ações.push(["Suprema","suprema","E","pulso"]);
     } else ações.push(["Técnica","skill","2","pulso"]);
     ações.push(["Guarda","guard","H","escudo"],["Esquiva","dash",oficiais ? "C" : "X","avanco"]);
+    if (runtime.mundo.raid) slot(iconeCombate("pulso"),"Canal da raid",()=>abrir("canalRaid"),null,"");
     if (runtime.mundo.pocoes) ações.push(["Poção","potion","9","cura"]);
     if (runtime.mundo.army && Object.keys(runtime.mundo.army).length) {
       slot(iconeCombate("pulso"),"Exército",()=>abrir("exércitoMundo"),null,"I");
@@ -561,6 +563,7 @@ function menu() {
     el("p", runtime.marcoContinente.fala, d);
   }
   if (runtime.aba === "perso") perso(d);
+  if (runtime.aba === "canalRaid" && runtime.mundo?.raid) painelCanalRaid(d);
   if (runtime.aba === "exércitoMundo" && runtime.mundo?.army) {
     const luta = runtime.mundo;
     el("p",`${luta.summons.length}/${luta.summonLimit} entidades em campo`,d);

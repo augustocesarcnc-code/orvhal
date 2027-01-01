@@ -1,0 +1,389 @@
+{
+  "caves": {
+    "nharok": {
+      "nome": "Caverna das Marés",
+      "salas": [
+        [
+          509,
+          156,
+          711,
+          768
+        ],
+        [
+          156,
+          292,
+          1060,
+          404
+        ],
+        [
+          440,
+          112,
+          771,
+          196
+        ]
+      ],
+      "obstaculos": [],
+      "luzes": [
+        [
+          551,
+          369,
+          112,
+          "#74e7d653"
+        ]
+      ],
+      "frente": [],
+      "arte": "caverna-nharok",
+      "entrance": [
+        340,
+        352
+      ],
+      "relic": {
+        "name": "Cálice das Três Vozes",
+        "x": 408,
+        "y": 372,
+        "model": "peito-nharok"
+      },
+      "theme": [
+        "troll",
+        "#698d6b"
+      ],
+      "rewards": [
+        [
+          "lamina-nharok",
+          0.24
+        ],
+        [
+          "arco-nharok",
+          0.21
+        ],
+        [
+          "peito-nharok",
+          0.28
+        ]
+      ]
+    },
+    "vortharys": {
+      "nome": "Caverna de Obsidiana",
+      "salas": [
+        [
+          509,
+          125,
+          705,
+          768
+        ],
+        [
+          243,
+          260,
+          972,
+          417
+        ],
+        [
+          432,
+          111,
+          778,
+          170
+        ]
+      ],
+      "obstaculos": [],
+      "luzes": [
+        [
+          581,
+          365,
+          116,
+          "#ff8b394d"
+        ]
+      ],
+      "frente": [],
+      "arte": "caverna-vortharys",
+      "entrance": [
+        363,
+        324
+      ],
+      "relic": {
+        "name": "Selo enterrado",
+        "x": 796,
+        "y": 357,
+        "model": "escudo-vortharys"
+      },
+      "theme": [
+        "minotaur",
+        "#ae654c"
+      ],
+      "rewards": [
+        [
+          "machado-vortharys",
+          0.18
+        ],
+        [
+          "cajado-vortharys",
+          0.18
+        ],
+        [
+          "escudo-vortharys",
+          0.23
+        ],
+        [
+          "elmo-vortharys",
+          0.2
+        ]
+      ]
+    }
+  },
+  "gear": {
+    "capa-raizes": {
+      "slot": "capa",
+      "tier": 2,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.075,
+      "origin": "Fenda oculta · Ocultador das Raízes"
+    },
+    "elmo-contraface": {
+      "slot": "elmo",
+      "tier": 3,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.09,
+      "origin": "Câmara da Contraface · Neral"
+    },
+    "vinco-rubro": {
+      "slot": "arma",
+      "tier": 2,
+      "type": "lança",
+      "classes": [
+        "guerreiro"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.08,
+      "origin": "Fenda Vermelha · Varkel, Rei da Cicatriz"
+    },
+    "elmo-cicatriz": {
+      "slot": "elmo",
+      "tier": 2,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.045,
+      "origin": "Fenda Vermelha · Varkel, Rei da Cicatriz"
+    },
+    "peito-cicatriz": {
+      "slot": "peito",
+      "tier": 2,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.055,
+      "origin": "Fenda Vermelha · Varkel, Rei da Cicatriz"
+    },
+    "juramento": {
+      "slot": "arma",
+      "tier": 2,
+      "type": "montante",
+      "classes": [
+        "guerreiro",
+        "guardiao"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.08,
+      "origin": "Rei Ossário · Cripta"
+    },
+    "fratura": {
+      "slot": "arma",
+      "tier": 3,
+      "type": "cajado",
+      "classes": [
+        "mago"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.12,
+      "origin": "Fenda dupla · Duas Margens"
+    },
+    "silvestre": {
+      "slot": "arma",
+      "tier": 2,
+      "type": "arco",
+      "classes": [
+        "arqueiro"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.09,
+      "origin": "Baú do Bosque Sombrio"
+    },
+    "farol": {
+      "slot": "arma",
+      "tier": 4,
+      "type": "cajado",
+      "classes": [
+        "clerigo"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.07,
+      "origin": "Vigília · desafio do Sistema"
+    },
+    "abissal": {
+      "slot": "arma",
+      "tier": 4,
+      "type": "maça",
+      "classes": [
+        "guardiao"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.05,
+      "origin": "Guardiões de Fendas de rank SS ou superior"
+    },
+    "lamina-nharok": {
+      "slot": "arma",
+      "tier": 3,
+      "type": "montante",
+      "classes": [
+        "guerreiro",
+        "guardiao"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.24,
+      "origin": "Convocação de Nharok"
+    },
+    "arco-nharok": {
+      "slot": "arma",
+      "tier": 3,
+      "type": "arco",
+      "classes": [
+        "arqueiro"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.21,
+      "origin": "Convocação de Nharok"
+    },
+    "peito-nharok": {
+      "slot": "peito",
+      "tier": 2,
+      "type": null,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.28,
+      "origin": "Convocação de Nharok"
+    },
+    "machado-vortharys": {
+      "slot": "arma",
+      "tier": 4,
+      "type": "machado",
+      "classes": [
+        "guerreiro",
+        "guardiao"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.18,
+      "origin": "Convocação de Vortharys"
+    },
+    "cajado-vortharys": {
+      "slot": "arma",
+      "tier": 4,
+      "type": "cajado",
+      "classes": [
+        "mago",
+        "clerigo"
+      ],
+      "level": 1,
+      "rank": 0,
+      "chance": 0.18,
+      "origin": "Convocação de Vortharys"
+    },
+    "escudo-vortharys": {
+      "slot": "escudo",
+      "tier": 4,
+      "type": null,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.23,
+      "origin": "Convocação de Vortharys"
+    },
+    "elmo-vortharys": {
+      "slot": "elmo",
+      "tier": 4,
+      "type": null,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.2,
+      "origin": "Convocação de Vortharys"
+    },
+    "capa-marulho": {
+      "slot": "capa",
+      "tier": 1,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.11,
+      "origin": "Fenda · O Afogado"
+    },
+    "elmo-rikk": {
+      "slot": "elmo",
+      "tier": 2,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.1,
+      "origin": "Fenda · Chefe Rikk"
+    },
+    "peito-astrolabio": {
+      "slot": "peito",
+      "tier": 2,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.09,
+      "origin": "Fenda · Gorum"
+    },
+    "capa-lua-cinza": {
+      "slot": "capa",
+      "tier": 2,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.085,
+      "origin": "Fenda · Alfa Cinzento"
+    },
+    "elmo-casulo": {
+      "slot": "elmo",
+      "tier": 3,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.08,
+      "origin": "Fenda · Astério"
+    },
+    "peito-geleira": {
+      "slot": "peito",
+      "tier": 3,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.075,
+      "origin": "Fenda · Gigante do Passo Branco"
+    },
+    "elmo-voto": {
+      "slot": "elmo",
+      "tier": 3,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.07,
+      "origin": "Fenda · Conde Varn"
+    },
+    "peito-premonicao": {
+      "slot": "peito",
+      "tier": 4,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.055,
+      "origin": "Fenda · Senhor das Brasas"
+    },
+    "capa-abissal": {
+      "slot": "capa",
+      "tier": 4,
+      "level": 1,
+      "rank": 0,
+      "chance": 0.045,
+      "origin": "Fenda · O Primordial Abissal"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { modoOficial } from "./aventura-oficial.js";
-import { retirarMundo } from "./mundo-certificado.js";
+import { retirarMundo, passagemOficial } from "./mundo-certificado.js";
 import { fichaDoMundo } from "./mundo-certificado.js";
 import { dadosSede } from "./sedes-guildas.js";
 import { objetivoMar, acaoMar } from "./primordiais.js";
@@ -123,6 +123,7 @@ export function atualizarHUD() {
                 : "Veyr");
   const detalhe = runtime.mundo ? (runtime.mundo.state==="vitória" ? "Saque entregue · TAB para ver a peça"
     : provaOficial?.remaining ? `Sobreviva por ${Math.ceil(provaOficial.remaining/1000)} s · ${runtime.ms.length} inimigos`
+    : runtime.mundo.passages?.length ? runtime.mundo.passages.map(p=>p.label).join(" · ")
     : runtime.mundo.seal
     ? "Procure o selo na ala esquerda da Cripta"
     : `Rank ${RK[runtime.mundo.rank]} · ${runtime.mundo.type} · ${runtime.ms.length} inimigos`) : objetivoMar() ?? (
@@ -173,6 +174,7 @@ export function atualizarHUD() {
   if (chefe && vidaChefe) vidaChefe(chefe.vida, chefe.max);
   const acao =
     (runtime.mundo?.state === "vitória" ? {rotulo:"Retornar à Associação",executar:retirarMundo} : null) ??
+    passagemOficial() ??
     acaoMar() ??
     acaoExpedicao() ??
     acaoCripta() ??

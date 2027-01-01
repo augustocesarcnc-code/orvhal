@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import unittest
 from pathlib import Path
@@ -5,7 +6,7 @@ from tempfile import TemporaryDirectory
 from time import time_ns
 from uuid import uuid4
 
-from server import campaign, journey, summons, world
+from server import campaign, certified_items, journey, summons, world
 
 
 class WorldTransaction(unittest.TestCase):
@@ -446,6 +447,105 @@ class WorldTransaction(unittest.TestCase):
         self.assertEqual(register["classe"],"mago")
         self.assertEqual(register["creditosSistema"],8)
         self.assertFalse(register["compensacao"])
+
+    def test_two_group_raid_locks_roster_and_settles_each_eligible_player_once(self):
+        def request(actor, action, expected=200, **data):
+            with self.db:
+                status,result = campaign.mutate_world(self.db,actor,dict(action=action,slot=0,**data),self.clock)
+            self.assertEqual(status,expected,result)
+            return result
+
+        self.db.execute("PRAGMA foreign_keys=ON")
+        with self.db:
+            self.db.executemany("INSERT INTO accounts VALUES (?)",((3,),(4,),(5,)))
+        for account in range(1,6):
+            if account!=1:
+                self.change("save",account=account,character={**self.character,"nome":f"Veyr {account}"})
+            self.change("migrate",account=account)
+            revision,saved,last = campaign.load(self.db,account)
+            saved["registers"][0].update(nivel=12,rank=1,convocacoes={"nharok":True})
+            with self.db:
+                campaign.save_campaign(self.db,account,revision,json.dumps(saved),last)
+        for leader,member in ((1,2),(3,4)):
+            request(leader,"partyCreate")
+            code = request(leader,"partyInvite")["invite"]
+            request(member,"partyJoin",code=code)
+        request(1,"raidCreate")
+        invite = request(1,"raidInvite")["raidInvite"]
+        request(3,"raidJoin",code=invite)
+        request(2,"raidReady",422,ready=True)
+        request(1,"raidStart",422,route="nharok")
+        request(1,"raidReady",ready=True)
+        request(3,"raidReady",ready=True)
+        request(4,"raidChat",message="Prontos no ancoradouro")
+        self.assertEqual(request(2,"raidMessages")["raidMessages"][0]["body"],"Prontos no ancoradouro")
+        request(5,"raidMessages",422)
+        joining = request(3,"partyInvite")["invite"]
+        fight = request(1,"raidStart",route="nharok")["world"]
+        self.assertTrue(fight["raid"])
+        self.assertEqual(len(fight["party"]),3)
+        self.assertEqual(request(4,"resume")["world"]["id"],fight["id"])
+        request(3,"raidLeave",422)
+        request(5,"partyJoin",422,code=joining)
+
+        identity = self.db.execute("SELECT leader FROM raids").fetchone()[0]
+        arena = json.loads(self.db.execute("SELECT arena FROM parties WHERE id=?",(identity,)).fetchone()[0])
+        arena["voyage"]["stage"] = "shore"
+        for mob in arena["enemies"]:
+            mob["vida"] = 0
+        for position,player in enumerate(arena["players"].values()):
+            player.update(x=600,y=722,contribution=28 if position<3 else 0)
+        with self.db:
+            self.db.execute("UPDATE parties SET arena=? WHERE id=?",(json.dumps(arena),identity))
+        last = {"encounter":fight["id"],"seq":1,"command":"sail"}
+        self.assertEqual(request(3,"input",**last)["world"]["state"],"vitória")
+        self.assertEqual(request(3,"input",**last)["world"]["state"],"vitória")
+        for account in (1,2,3,4):
+            slot = campaign.snapshot(self.db,account)["characters"][0]["registroOficial"]
+            if account<4:
+                self.assertEqual(slot["ilhasConcluidas"].get("nharok"),1)
+            else:
+                self.assertEqual(slot["cristais"],0)
+        self.assertEqual(self.db.execute("PRAGMA quick_check").fetchone()[0],"ok")
+
+    def test_cave_passages_trap_and_unique_relic(self):
+        register = self.official()
+        register.update(migration=1,nivel=20,rank=1,convocacoes={"nharok":True},despertar=1)
+        fight = world.start(register,{"type":"maritima","route":"nharok"},self.clock)
+        self.assertEqual(world.voyage_points(fight),[])
+        for mob in fight["enemies"]:
+            mob["vida"] = 0
+        world.advance(fight,{"seq":1},self.clock+100)
+        portal = next(p for p in world.voyage_points(fight) if p["action"]=="cave")
+        world.advance(fight,{"seq":2,"command":"cave"},self.clock+200)
+        self.assertEqual(fight["room"]["arte"],"nharok")
+        fight.update(x=portal["x"],y=portal["y"])
+        world.advance(fight,{"seq":3,"command":"cave"},self.clock+300)
+        self.assertEqual(fight["room"]["arte"],"caverna-nharok")
+        fight.update(x=605,y=485)
+        life = fight["vida"]
+        world.cave_hazard(fight,fight,(self.clock//6000+1)*6000)
+        self.assertLess(fight["vida"],life)
+        for sequence in (4,5):
+            for mob in fight["enemies"]:
+                mob["vida"] = 0
+            world.advance(fight,{"seq":sequence},self.clock+sequence*100)
+        relic = next(p for p in world.voyage_points(fight) if p["action"]=="relic")
+        fight.update(x=relic["x"],y=relic["y"])
+        world.advance(fight,{"seq":6,"command":"relic"},self.clock+600)
+        fight.update(x=600,y=709)
+        world.advance(fight,{"seq":7,"command":"shore"},self.clock+700)
+        self.assertEqual(fight["room"]["arte"],"nharok")
+        self.assertNotIn("cave",[p["action"] for p in world.voyage_points(fight)])
+        fight.update(x=600,y=722)
+        world.advance(fight,{"seq":8,"command":"sail"},self.clock+800)
+        self.assertEqual(fight["state"],"vitória")
+        class NoRandomDrop:
+            def random(self):
+                return 1
+        loot = certified_items.exclusive_reward(register,fight,NoRandomDrop())
+        self.assertEqual((loot["modelo"],loot["up"],loot["origin"]),("peito-nharok",0,fight["id"]))
+        self.assertIsNone(certified_items.exclusive_reward(register,fight,NoRandomDrop()))
 
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()

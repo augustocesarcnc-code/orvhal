@@ -28,6 +28,12 @@ for classe, number, weapon, weapon_type, tier, outfit, armor_tier in ROWS:
     MARKET[f"arma-veyr-{family}"] = ("arma",tier,classe,weapon_type)
     for slot in ("elmo", "peito"):
         MARKET[f"{slot}-veyr-{family}"] = (slot,armor_tier,classe,None)
+TROPHIES = json.loads((Path(__file__).resolve().parents[1]/"src"/"despojos-orvhal.json").read_text())["gear"]
+BOSS_TROPHIES = ("juramento","capa-marulho","elmo-rikk","peito-astrolabio","capa-lua-cinza",
+                 "elmo-casulo","peito-geleira","elmo-voto","peito-premonicao","capa-abissal")
+ROUTE_TROPHIES = {"vermelha":("vinco-rubro","elmo-cicatriz","peito-cicatriz"),"oculta":("capa-raizes",),
+                  "dupla":("fratura",),"individual":("elmo-contraface",),"testemunha":("elmo-contraface",)}
+
 SUPPLIES = {"pocao":20, "fragmento":12, "mana":32, "essencia":58,
             "rubi":38, "safira":38, "esmeralda":38, "topazio":38}
 MATERIALS = frozenset(SUPPLIES) | {"runa", "retorno"}
@@ -35,7 +41,11 @@ GEMS = ("rubi", "safira", "esmeralda", "topazio")
 
 
 def named_item(model, origin):
-    slot, tier, _, weapon = MARKET[model]
+    if model in MARKET:
+        slot,tier,_,weapon = MARKET[model]
+    else:
+        details = TROPHIES[model]
+        slot,tier,weapon = details["slot"],details["tier"],details.get("type")
     item = dict(issue(tier,origin), slot=slot, modelo=model)
     if weapon:
         item["armaTipo"] = weapon
@@ -54,6 +64,33 @@ def day(now=None):
     return datetime.fromtimestamp(now,timezone.utc).date().isoformat() if now is not None else datetime.now(timezone.utc).date().isoformat()
 
 
+def exclusive_reward(register, fight, random):
+    if register.get("migration")!=1 or len(register.get("itens",[]))>=CAPACITY:
+        return None
+    kind = fight["type"]
+    if kind=="maritima":
+        island = world.MARITIME.get(fight.get("route"))
+        if not island:
+            return None
+        model = island["relic"]["model"]
+        claimed = register.setdefault("reliquiasMar",[])
+        if fight.get("relicFound") and fight.get("voyage",{}).get("explored") and model not in claimed:
+            claimed.append(model)
+            return named_item(model,fight["id"])
+        candidates = [entry[0] for entry in island["rewards"]]
+    elif kind=="comum":
+        rank = fight["rank"]
+        candidates = [BOSS_TROPHIES[rank]]+ (["abissal"] if rank>=6 else [])
+    elif kind=="prova" and fight["trial"]["route"]=="vigilia":
+        candidates = ["farol"]
+    else:
+        candidates = ROUTE_TROPHIES.get(kind,())
+    for model in candidates:
+        if random.random()<TROPHIES[model]["chance"]:
+            return named_item(model,fight["id"])
+    return None
+
+
 def reward(register, fight, random=None, now=None):
     random = random or SystemRandom()
     rank = fight["rank"]
@@ -61,8 +98,11 @@ def reward(register, fight, random=None, now=None):
     for material, amount in (("essencia", 1+rank//2), ("runa", int(rank >= 2 and random.randrange(4) == 0))):
         materials[material] = min(99999, materials.get(material, 0)+amount)
     inventory = register.setdefault("itens", [])
-    loot = None
-    if len(inventory) < CAPACITY and (not register.get("primeiraArma") or random.randrange(100) < 62):
+    loot = exclusive_reward(register,fight,random)
+    if loot:
+        inventory.append(loot)
+        register["primeiraArma"] = True
+    elif len(inventory) < CAPACITY and (not register.get("primeiraArma") or random.randrange(100) < 62):
         tier = min(6, rank + int(random.randrange(100) < 18))
         if register.get("migration") == 1:
             eligible = [model for model, (_, rarity, classe, _) in MARKET.items()
@@ -138,7 +178,13 @@ def manage(register, shared, stacks, data, random=None):
     elif command == "equip":
         require(item is not None, "Selecione uma arma certificada deste personagem.")
         model = item.get("modelo")
-        require(not model or MARKET[model][2] == register["classe"], "Peça de outra classe.")
+        if model in MARKET:
+            require(MARKET[model][2]==register["classe"],"Peça de outra classe.")
+        elif model:
+            trophy = TROPHIES.get(model,{})
+            require(trophy and register["nivel"]>=trophy["level"] and register["rank"]>=trophy["rank"]
+                    and (not trophy.get("classes") or register["classe"] in trophy["classes"]),
+                    "O personagem não atende aos requisitos do troféu.")
         slot = item.get("slot","arma")
         if slot == "arma":
             register["equipado"] = key
@@ -146,7 +192,7 @@ def manage(register, shared, stacks, data, random=None):
             register.setdefault("armadura",{})[slot] = key
     elif command == "unequip":
         slot = data.get("slot","arma")
-        require(slot in ("arma","elmo","peito"), "Slot indisponível.")
+        require(slot=="arma" or slot in register.get("armadura",{}), "Slot indisponível.")
         if slot == "arma":
             register["equipado"] = None
         else:

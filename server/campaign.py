@@ -2,12 +2,14 @@
 import json
 import re
 from time import time_ns
+from random import SystemRandom
 if __package__:
-    from . import world, certified_items, migration, parties, summons, journey
+    from . import raids, world, certified_items, migration, parties, summons, journey
     from .registry import settle, record
     from .guilds import mutate_guild
     from .registry import FIELD, mutate_registry
 else:
+    import raids
     import world
     import certified_items
     import migration
@@ -37,7 +39,7 @@ CREATE TABLE IF NOT EXISTS certified_operations (
   operation TEXT,
   PRIMARY KEY (account, operation)
 );
-""" + migration.SCHEMA + parties.SCHEMA
+""" + migration.SCHEMA + parties.SCHEMA + raids.SCHEMA
 
 SLOTS = {"arma", "elmo", "peito", "pernas", "botas", "escudo", "anel",
          "amuleto", "capa", "luvas", "cinto", "brinco"}
@@ -267,7 +269,8 @@ def save_campaign(conn, account, revision, content, operation):
 
 
 def active_world(conn, account, slot, now):
-    return parties.active(conn,account,slot,now) or conn.execute("SELECT 1 FROM world_instances WHERE account=? AND slot=? AND active_until>?",
+    link = raids.lookup(conn,parties.membership(conn,account,slot))
+    return (link is not None and link["active_until"]>now) or parties.active(conn,account,slot,now) or conn.execute("SELECT 1 FROM world_instances WHERE account=? AND slot=? AND active_until>?",
                         (account,slot,now)).fetchone() is not None
 
 
@@ -281,6 +284,12 @@ def settle_world(register, fight, now):
         journey.finish_trial(register,fight,now//1000)
         record(register,{"id":fight["id"],"guardiao":fight["trial"]["name"],"quando":now//1000,
                          "resultado":fight["state"],"tipo":"prova"})
+        if fight["state"]=="vitória":
+            loot = certified_items.exclusive_reward(register,fight,SystemRandom())
+            if loot:
+                register.setdefault("itens",[]).append(loot)
+                register["historico"][0]["saque"] = loot
+                fight["loot"] = {"item":loot,"x":fight["x"]+18,"y":fight["y"]+6}
         return
     if fight["state"]=="vitória" and fight["type"]!="treino":
         settle(register,fight,now//1000)
@@ -318,7 +327,7 @@ def party_input(conn, account, group, arena, data, now):
         used = arena["players"][seat]["potions_used"]-previous
         ended = arena["state"]!="active"
         if used or ended:
-            for row in parties.members(conn,group["id"]):
+            for row in (raids.members(conn,arena["raid"]) if arena.get("raid") else parties.members(conn,group["id"])):
                 own = row["account"]==account
                 if row["seat"] not in arena["players"] or not ended and not own:
                     continue
@@ -349,17 +358,43 @@ def mutate_world(conn, account, data, now=None):
     if not integer(slot,0,2):
         return 400, {"error":"Personagem inválido."}
     action = data.get("action")
-    if action not in ("resume","partyStatus"):
+    if action not in ("resume","partyStatus",*raids.READ_ACTIONS):
         conn.execute("BEGIN IMMEDIATE")
     now = time_ns()//1_000_000 if now is None else now
     group = parties.membership(conn,account,slot)
-    if action in parties.ACTIONS:
+    if action in (*parties.ACTIONS,*raids.ACTIONS,*raids.READ_ACTIONS):
         try:
-            return 200,parties.lobby(conn,account,slot,data,now,group,
-                                     lambda owner,index:world_character(conn,owner,index),
-                                     lambda owner,index:active_world(conn,owner,index,now))
+            def character(owner,index):
+                return world_character(conn,owner,index)
+
+            def busy(owner,index):
+                return active_world(conn,owner,index,now)
+
+            link = raids.lookup(conn,group)
+            if action in parties.ACTIONS:
+                if link and action!="partyStatus":
+                    if link["active_until"]>now:
+                        raise ValueError("A formação está em uma raid.")
+                    if action=="partyStart":
+                        raise ValueError("Saia da formação de raid antes de abrir outra incursão de grupo.")
+                result = parties.lobby(conn,account,slot,data,now,group,character,busy)
+                if action in ("partyJoin","partyLeave","partyLead"):
+                    updated = parties.membership(conn,account,slot)
+                    if updated:
+                        raids.mark_changed(conn,updated)
+                    elif link:
+                        conn.execute("UPDATE raid_groups SET confirmed=0 WHERE raid=?",(link["raid"],))
+            else:
+                result = raids.lobby(conn,group,data,now,character,busy)
+            updated = parties.membership(conn,account,slot)
+            raid = raids.view(conn,updated,now)
+            result["raid"] = raid
+            if raid and raid["active"] and result.get("party"):
+                result["party"]["active"] = True
+            return 200,result
         except ValueError as error:
             return 422,{"error":str(error)}
+    group = raids.encounter(conn,group,action,data.get("encounter"))
     if group and group["arena"]:
         arena = json.loads(group["arena"])
         if group["seat"] in arena["players"]:

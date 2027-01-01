@@ -156,7 +156,7 @@ export function telaEmbarque(pai) {
   el("h3", ilha.ordem, pai);
   el(
     "p",
-    modoOficial() ? "Expedição oficial solo, com grupo de caçadores ou com dois destacamentos NPC da guilda. As cavernas aguardam migração." : `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
+    modoOficial() ? "Expedição oficial solo, com grupo de caçadores ou com dois destacamentos NPC da guilda. Após derrotar o Primordial, procure a caverna antes de retornar ao ancoradouro." : `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
     pai,
   );
   el(
@@ -172,6 +172,7 @@ export function telaEmbarque(pai) {
     ["raid", "Raid da guilda · dois grupos"],
   ])
     el("option", texto, formacao).value = id;
+  if (modoOficial()) el("option","Raid de caçadores · grupos autenticados",formacao).value = "raid-jogadores";
   formacao.value = modo;
   formacao.onchange = () => {
     modo = formacao.value;

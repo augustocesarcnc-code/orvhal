@@ -233,3 +233,15 @@ Os 180 PNGs da Coleção de Veyr foram comparados byte a byte com o ZIP original
 - Restam partes da apresentação e dos eventos da campanha original, as cavernas e recompensas marítimas específicas, as raids com vários grupos humanos e operações de campo com as equipes contratadas da guilda.
 - Ainda faltam o roteiro e a apresentação completos das provações, missões secretas restantes, árvores de talentos, domínio individual das habilidades e os drops e troféus exclusivos de todas as rotas. A economia do registro principal precisa abranger as transações legadas restantes antes de retirar o fluxo antigo.
 - Faltam a revisão final de migração e remoção de todos os caminhos legados, jornadas autenticadas de ponta a ponta com as seis classes e as combinações avançadas, testes de desempenho de raids prolongadas e confirmação de entrega real de e-mails. A Etapa 6 segue bloqueada.
+
+### Raids agrupadas e cavernas na Etapa 5.3
+
+| Sistema | Servidor | Cliente |
+| --- | --- | --- |
+| Raid de caçadores | Mantém dois grupos de até cinco caçadores, convite, confirmação dos líderes, liderança geral, canal da raid e uma instância persistente. Exige convocação individual de Odran, bloqueia alterações da formação durante a incursão e credita recompensas em uma única transação conforme a contribuição. | Forma e confirma no painel Grupo. A liderança geral embarca em Valdrak com **Raid de caçadores**. Os integrantes acompanham o embarque e consultam o canal da raid na formação ou em combate. |
+| Cavernas de Nharok e Vortharys | Após a vitória contra o Primordial, valida a entrada pela posição na ilha, duas ondas da caverna, armadilha, descoberta individual da relíquia, retorno coletivo e conclusão no ancoradouro. | Exibe os cenários originais, a atividade da armadilha e os portais. Cada caçador deve investigar a relíquia para registrar a descoberta. Os participantes presentes devem se reunir para atravessar juntos. |
+| Troféus | Usa as chances do arsenal para guardiões convencionais e troféus das variantes, ilhas e Vigília. A relíquia investigada pode ser concedida uma vez por modelo e personagem ao concluir a viagem. A mochila precisa ter vaga. O servidor cria as peças em +0 e valida os requisitos ao equipar. | Usa os modelos e ícones existentes e mostra a peça entregue na conclusão. |
+
+No ambiente de teste local, dez sessões automatizadas autenticadas em dois grupos enviaram 400 intenções HTTP e mantiveram até vinte invocações simultâneas. Mediana de resposta de 35,3 ms, p95 de 159,8 ms e pico de 791,1 ms. Durante 8,12 s, o processo HTTP usou 3,63 s de CPU e teve RSS amostrado de até 20,6 MiB. Nove participantes mantiveram a instância após retirada de um membro e reinício do processo. O limite inicial da raid corresponde à configuração testada. Esses números não estabelecem capacidade em produção nem estabilidade de raids prolongadas.
+
+A suíte de 27 testes de servidor cobre o acesso ao canal, confirmação de formação, recompensa por contribuição, repetição de conclusão, geometria de passagem, armadilha e troféu único. Os testes focados do Chromium verificam coleta de regressão dos grupos, aventura oficial, ilhas e Coleção de Veyr.

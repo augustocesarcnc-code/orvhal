@@ -6,7 +6,7 @@ import { slotAtivo } from "./slots.js";
 import { avisar } from "./sistema.js";
 import { retomarMundo } from "./mundo-certificado.js";
 
-let grupo, convite, consulta, carregando = false, entrada = false, slotConsultado;
+let grupo, raid, conviteRaid, convite, consulta, carregando = false, entrada = false, slotConsultado;
 export const entrarComGrupo = () => entrada && grupo?.leader === grupo?.you;
 
 export async function pedirGrupo(action, data = {}) {
@@ -18,8 +18,12 @@ export async function pedirGrupo(action, data = {}) {
   const resultado = await response.json();
   if (!response.ok) throw new Error(resultado.error);
   if (slot !== slotAtivo() || !modoOficial()) return {};
+  if (resultado.raidMessages) return resultado;
   const anterior = grupo;
-  grupo = resultado.party;
+  if ("raid" in resultado) raid = resultado.raid;
+  if (!raid) conviteRaid = "";
+  if (resultado.raidInvite) conviteRaid = resultado.raidInvite;
+  if ("party" in resultado) grupo = resultado.party;
   slotConsultado = slot;
   if (!grupo || grupo.id !== anterior?.id || grupo.leader !== grupo.you) {
     entrada = false;
@@ -47,9 +51,10 @@ async function consultar() {
   const era = JSON.stringify(grupo);
   consulta = true;
   try {
+    const composição = JSON.stringify(raid);
     const {party} = await pedirGrupo("partyStatus");
     if (party?.active) await retomarMundo();
-    if (runtime.aba === "grupo" && era !== JSON.stringify(grupo)) menu();
+    if (runtime.aba === "grupo" && (era !== JSON.stringify(grupo) || composição !== JSON.stringify(raid))) menu();
   } catch {
     // A próxima consulta pode recuperar uma conexão temporariamente indisponível.
   } finally {
@@ -62,6 +67,8 @@ setInterval(()=>void consultar(),2500);
 export function painelGrupoOficial(d) {
   if (slotConsultado !== slotAtivo()) {
     grupo = undefined;
+    raid = undefined;
+    conviteRaid = "";
     convite = "";
     entrada = false;
   }
@@ -97,4 +104,49 @@ export function painelGrupoOficial(d) {
     el("p","Todos os integrantes devem atender aos requisitos da rota.",área);
   } else el("p","O grupo acompanha o líder quando ele abre uma incursão em grupo.",área);
   bt("Sair do grupo",()=>void agir("partyLeave"),área,grupo.active);
+  const formação = el("section","",d);
+  formação.className = "atlas-info";
+  el("h3","Raid de caçadores",formação);
+  if (!raid) {
+    if (líder) {
+      bt("Criar raid",()=>void agir("raidCreate"),formação,grupo.active);
+      const código = el("input","",el("label","Convite da raid ",formação));
+      código.maxLength = 12;
+      bt("Aceitar convite da raid",()=>void agir("raidJoin",{code:código.value.trim()}),formação,grupo.active);
+    } else el("p","Seu líder organiza a participação do grupo.",formação);
+    return;
+  }
+  for (const [i,equipe] of raid.groups.entries()){
+    const nomes = equipe.members.map(p=>p.id===equipe.leader ? p.name+" (líder)" : p.name);
+    el("p",`Grupo ${i+1} · ${equipe.ready ? "confirmado" : "aguardando"} · ${nomes.join(", ")}`,formação);
+  }
+  if (líder) {
+    if (raid.isLeader) {
+      bt("Gerar convite da raid",()=>void agir("raidInvite"),formação,raid.active);
+      if (conviteRaid) el("p",`Convite da raid · ${conviteRaid}`,formação);
+      el("p","Com os grupos confirmados, escolha Raid de caçadores no embarque em Valdrak.",formação);
+    }
+    bt(raid.confirmed ? "Cancelar confirmação" : "Confirmar meu grupo",()=>void agir("raidReady",{ready:!raid.confirmed}),formação,raid.active);
+    bt(raid.isLeader ? "Dissolver raid" : "Retirar grupo da raid",()=>void agir("raidLeave"),formação,raid.active);
+  }
+  painelCanalRaid(formação);
+}
+
+export function painelCanalRaid(pai) {
+  const saída = el("div","",pai);
+  saída.setAttribute("aria-live","polite");
+  const campo = el("input","",el("label","Mensagem para a raid ",pai));
+  campo.maxLength = 240;
+  function mostrar(resposta) {
+    saída.replaceChildren();
+    for (const mensagem of resposta.raidMessages ?? [])
+      el("p",`${mensagem.name} · ${mensagem.body}`,saída);
+  }
+  const carregar = ()=>void pedirGrupo("raidMessages").then(mostrar).catch(e=>avisar("interface",e.message));
+  bt("Atualizar mensagens",carregar,pai);
+  bt("Enviar à raid",()=>void pedirGrupo("raidChat",{message:campo.value}).then(r=>{
+    campo.value = "";
+    mostrar(r);
+  }).catch(e=>avisar("interface",e.message)),pai);
+  carregar();
 }

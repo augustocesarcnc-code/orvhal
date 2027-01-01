@@ -67,7 +67,7 @@ export async function abrirMundo(rank, type, route,
   abrindo = true;
   try {
     await sincronizarCampanha();
-    const fenda = grupo
+    const fenda = formation==="raid-jogadores" ? (await pedirGrupo("raidStart",{route})).world : grupo
       ? (await pedirGrupo("partyStart",{rank,type,route})).world
       : await pedido({ action:"start",rank,type,route,formation,...detalhes,
           companions:modoOficial() && !["individual","testemunha","treino","prova"].includes(type) && formation!=="solo"
@@ -105,6 +105,13 @@ export function retirarMundo() {
     sessão.aguardaSaída = false;
     void fechar(sessão, "vitória");
   } else if (sessão?.snap.type !== "vermelha") intençãoMundo("leave");
+}
+
+export function passagemOficial() {
+  const luta = runtime.mundo;
+  if (!luta || luta.state!=="active") return null;
+  const alvo = (luta.passages ?? []).find(p=>Math.hypot(luta.x-p.x,luta.y-p.y)<=55);
+  return alvo ? {rotulo:alvo.label,executar:()=>intençãoMundo(alvo.action)} : null;
 }
 
 function entrada() {
@@ -274,6 +281,15 @@ async function enviar(atual, x, y, sprint) {
     if (sessão !== atual) return;
     atual.espera = null;
     atual.falhas = 0;
+    const novaArte = resposta.room?.arte ?? "cripta";
+    if (novaArte!==runtime.arteCampo) {
+      await ativarAmbiente(novaArte);
+      if (sessão!==atual) return;
+      Object.assign(runtime,{arteCampo:novaArte,alvo:null,teclas:{},ms:[],grupoMundo:[],efeitos:[]});
+      Object.assign(runtime.h,{x:resposta.x,y:resposta.y});
+      transicaoPortal(true,resposta.rank,resposta.type);
+      avisar("mundo",resposta.room.nome);
+    }
     reconciliar(atual,resposta);
     if (resposta.state !== "active") {
       atual.encerrando = true;

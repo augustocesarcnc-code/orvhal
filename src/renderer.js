@@ -251,6 +251,14 @@ function desenhar(t) {
   }
   if (!areaCivil()) for (const d of runtime.drops) desenharDrop(d, t);
   if (runtime.ativo) pintarPreparacao(ctx, runtime.h, true);
+  if (runtime.mundo?.hazard) {
+    const {x,y,active} = runtime.mundo.hazard;
+    brilho(ctx,x,y,45,active ? "#e58b57c0" : "#b9784729");
+  }
+  for (const passagem of runtime.mundo?.passages ?? []) {
+    if (passagem.action==="relic") brilho(ctx,passagem.x,passagem.y,26,"#e3c898b0");
+    else pintarPortal(passagem.x,passagem.y,.67,runtime.mundo.rank,t,"oculta");
+  }
   if (runtime.mundo?.seal) {
     const {x,y} = runtime.mundo.seal;
     brilho(ctx,x,y,34,"#b799f08a");

@@ -1,4 +1,4 @@
-import { intençãoMundo, retirarMundo } from "./mundo-certificado.js";
+import { intençãoMundo, retirarMundo, passagemOficial } from "./mundo-certificado.js";
 import { tecnicaSecreta } from "./skills.js";
 import { usarEgide, invocarVestigio } from "./reliquias.js";
 import { acaoMar } from "./primordiais.js";
@@ -62,9 +62,16 @@ function lidarTecla(e) {
       abrir("exércitoMundo");
       return;
     }
-    if (k === "e" && runtime.mundo.state === "vitória") {
-      retirarMundo();
-      return;
+    if (k==="e" && !e.repeat) {
+      if (runtime.mundo.state==="vitória") {
+        retirarMundo();
+        return;
+      }
+      const passagem = passagemOficial();
+      if (passagem) {
+        passagem.executar();
+        return;
+      }
     }
     const comum = {" ":"attack","1":"attack",h:"guard",l:"summon",j:"dismiss","9":"potion",q:"potion"};
     const técnicas = runtime.mundo.abilities ?

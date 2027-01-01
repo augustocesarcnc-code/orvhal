@@ -35,7 +35,7 @@ ACTIONS = ("partyStatus","partyCreate","partyInvite","partyJoin","partyLead","pa
 LIMIT = 5
 INVITE_DURATION = 600_000
 RECONNECT_WINDOW = 25_000
-SHARED = ("id","rank","type","phase","time","deadline","room","enemies","seal","route","crisis")
+SHARED = ("id","rank","type","phase","time","deadline","room","enemies","seal","route","crisis","voyage")
 
 
 def membership(conn, account, slot):
@@ -76,9 +76,10 @@ def player_view(arena, seat, now):
     if fight["state"]=="active" and now>=arena["deadline"]:
         fight["state"] = "expirada"
     result = world.describe(fight,now)
+    result["raid"] = bool(arena.get("raid"))
     result["party"] = [{"id":key,"name":p["name"],"class":p["class"],"looks":p["looks"],
                         "x":p["x"],"y":p["y"],"life":max(0,p["vida"]),"maxLife":p["vidaMax"],
-                        "direction":p["dir"],"event":p["event"],"state":p["state"],
+                        "direction":p["dir"],"event":p["event"],"state":p["state"],"team":p.get("team"),
                         "summons":list(p.get("activeSummons",{}).values()) if p["state"]=="active" and now-p["seen"]<=RECONNECT_WINDOW else [],
                         "online":now-p["seen"]<=RECONNECT_WINDOW}
                        for key,p in arena["players"].items() if key!=seat]
@@ -127,6 +128,7 @@ def tick(arena, now):
     actors = active_actors(arena,now)
     for actor in actors:
         step_actor(arena,actor,now)
+        world.cave_hazard(arena,actor,now)
     world.tick_enemies(arena,actors,now)
     for actor in actors:
         if actor["vida"]<=0:
@@ -146,7 +148,7 @@ def step_actor(arena, actor, now, summon=False):
 
 def update_actor(actor, simulation):
     actor.update({key:value for key,value in simulation.items()
-                  if key not in SHARED and key not in ("players","scale")})
+                  if key not in SHARED and key not in ("players","scale","raid")})
 
 
 def advance(arena, seat, data, now):
@@ -178,8 +180,15 @@ def advance(arena, seat, data, now):
         world.intention(actor,data,now)
         simulation = {**arena,**actor}
         allies = [p for p in active_actors(arena,now) if p is not actor]
-        world.command(simulation,data.get("command"),data.get("target"),now,SystemRandom(),allies)
-        update_actor(actor,simulation)
+        phase = arena["phase"]
+        if world.voyage_action(arena,actor,data.get("command"),arena["players"].values(),allies+[actor]):
+            if arena["phase"]!=phase:
+                scale_wave(arena)
+        else:
+            world.command(simulation,data.get("command"),data.get("target"),now,SystemRandom(),allies)
+            update_actor(actor,simulation)
+        if arena["state"]!="active":
+            return 200,True
         seal = arena.get("seal")
         if seal and hypot(actor["x"]-seal["x"],actor["y"]-seal["y"])<=42:
             arena["seal"] = None
@@ -188,7 +197,11 @@ def advance(arena, seat, data, now):
     if not any(p["state"]=="active" for p in arena["players"].values()):
         arena["state"] = "derrota" if any(p["state"]=="derrota" for p in arena["players"].values()) else "retirada"
     elif not arena.get("seal") and not world.targets(arena):
-        if world.next_phase(arena):
+        phase = arena["phase"]
+        if world.voyage_progress(arena):
+            if arena["phase"]!=phase:
+                scale_wave(arena)
+        elif world.next_phase(arena):
             arena["phase"] = 2
             world.wave(arena)
             scale_wave(arena)

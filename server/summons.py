@@ -25,6 +25,8 @@ def mark_echo(register, fight):
         return
     identity = ("varkel" if fight["type"]=="vermelha" else
                 "neral" if fight["type"]=="secreta" else GUARDIANS[min(fight["rank"],len(GUARDIANS)-1)])
+    if fight.get("voyage",{}).get("explored"):
+        identity = "raiz" if fight["route"]=="nharok" else "brasa"
     boss = next((m for m in fight["enemies"] if m["chefe"]),None)
     if identity not in roster(register) and boss:
         echoes = register.setdefault("ecosEntidades",{})
