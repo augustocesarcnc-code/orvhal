@@ -136,6 +136,40 @@ class WorldTransaction(unittest.TestCase):
         self.assertFalse(any(p.get("target")=="veio-bosque" for p in state["passages"]))
         self.assertEqual(original.execute("PRAGMA integrity_check").fetchone()[0],"ok")
 
+    def test_field_contract_and_report_use_only_certified_expedition_results(self):
+        self.change("migrate")
+        self.change("certified",command="acceptContract",contract="mineracao")
+        self.change("certified",code=422,command="claimContract",contract="mineracao",
+                    amostrasColetadas=999,nucleosExtraidos=999)
+        state = self.send("start",type="expedicao",route="bosque",rank=0)
+        with self.db:
+            row = self.db.execute("SELECT body FROM world_instances").fetchone()
+            fight = json.loads(row["body"])
+            fight.update(x=518,y=468,enemies=[])
+            self.db.execute("UPDATE world_instances SET body=?",(json.dumps(fight),))
+        for seq in range(1,12):
+            self.clock += 125
+            state = self.send("input",encounter=state["id"],seq=seq,
+                              command="gather",target="veio-bosque")
+        self.change("certified",code=422,command="claimContract",contract="mineracao")
+        self.assertTrue(self.official()["contratosVisiveis"]["mineracao"]["claim"])
+        with self.db:
+            row = self.db.execute("SELECT body FROM world_instances").fetchone()
+            fight = json.loads(row["body"])
+            # Three previously collected mission markers and the return point.
+            fight.update(x=600,y=745,gathered=["veio-bosque","monumento","ervas","bau"])
+            self.db.execute("UPDATE world_instances SET body=?",(json.dumps(fight),))
+        self.clock += 125
+        state = self.send("input",encounter=state["id"],seq=12,command="expeditionReturn")
+        self.assertEqual(state["state"],"vitória")
+        self.assertTrue(self.official()["relatosExpedicao"]["bosque"])
+        self.assertEqual(self.official()["eventosOficiais"].count("expedicao:bosque"),1)
+        self.assertTrue(self.official()["descobertaBosque"])
+        before = self.official()["cristais"]
+        self.change("certified",command="claimContract",contract="mineracao")
+        self.change("certified",code=422,command="claimContract",contract="mineracao")
+        self.assertEqual(self.official()["cristais"],before+35)
+
     def test_unified_forge_persists_recipes_and_rejects_duplicate_or_protected_items(self):
         from unittest.mock import patch
 

@@ -133,7 +133,7 @@ const CONTAGEM_LEGADA = {
   especial:[()=>s.rupturasContidas ?? 0,()=>temLicenca("restrita"),"Credencial de área restrita"],
   ressonancia:[()=>s.tot.por[0] ?? 0,()=>s.descobertas.some(id=>id==="portal" || id==="assinatura"),"Descoberta arquivada na Inteligência"],
 };
-const OFICIAIS = CONTRATOS.map(([id,grupo,nome,objetivo,rank,meta,prazo,dinheiro,prestígio,local])=>{
+const OFICIAIS = CONTRATOS.filter(([id])=>Object.hasOwn(CONTAGEM_LEGADA,id)).map(([id,grupo,nome,objetivo,rank,meta,prazo,dinheiro,prestígio,local])=>{
   const [contar,equipe,requisitoEquipe] = CONTAGEM_LEGADA[id];
   return [id,grupo,nome,objetivo,rank,meta,prazo,dinheiro,prestígio,contar,equipe,local,requisitoEquipe];
 });

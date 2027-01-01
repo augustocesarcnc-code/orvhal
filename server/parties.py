@@ -36,7 +36,7 @@ ACTIONS = ("partyStatus","partyCreate","partyInvite","partyJoin","partyLead","pa
 LIMIT = 5
 INVITE_DURATION = 600_000
 RECONNECT_WINDOW = 25_000
-SHARED = ("id","rank","type","phase","time","deadline","room","enemies","seal","route","crisis","voyage")
+SHARED = ("id","rank","type","phase","time","deadline","room","enemies","seal","route","crisis","voyage","expeditionAmbush","expeditionEvent")
 
 
 def membership(conn, account, slot):
@@ -182,6 +182,7 @@ def advance(arena, seat, data, now):
         simulation = {**arena,**actor}
         allies = [p for p in active_actors(arena,now) if p is not actor]
         phase = arena["phase"]
+        world.expedition_event(arena,[actor],arena["scale"])
         gathering.advance(arena,actor,now,world.clear_path)
         handled = gathering.intention(arena,actor,data,now,world.clear_path)
         if handled and actor["state"]!="active":

@@ -1,4 +1,5 @@
-import { modoOficial } from "./aventura-oficial.js";
+import RELATOS from "./relatos-expedicao.json" with { type: "json" };
+import { fichaOficial, modoOficial } from "./aventura-oficial.js";
 import { abrirMundo } from "./mundo-certificado.js";
 import { desenharDrop } from "./drops.js";
 import { descobrirPassagem } from "./system-journey.js";
@@ -258,6 +259,12 @@ export function telaExpedicoes(d) {
     `Registro: ${dados.marcos.length} marcos · ${dados.materiais.erva ?? 0} erva · ${dados.materiais.resina ?? 0} resina`,
     detalhes,
   );
+  const rota = ARTES[regiao];
+  if (fichaOficial()?.relatosExpedicao?.[rota]) {
+    const [título,npc,fala] = RELATOS[rota];
+    el("h4",título,detalhes);
+    el("p",`${npc} · “${fala}”`,detalhes);
+  }
   const rankSuficiente = meuRank() >= r.rank;
   bt(
     rankSuficiente ? "Explorar " + r.nome : `Requer Rank ${ranks[r.rank]}`,

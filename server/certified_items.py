@@ -147,9 +147,14 @@ def collect(register, fight, reward_data):
     discoveries = register.setdefault("marcosExpedicao",[])
     if identity not in discoveries:
         discoveries.append(identity)
+    materials = register.setdefault("materiais",{})
     for material,amount in reward_data["materials"].items():
-        materials = register.setdefault("materiais",{})
-        materials[material] = min(99999,materials.get(material,0)+amount)
+        added = min(99999-materials.get(material,0),amount)
+        materials[material] = materials.get(material,0)+added
+        counter = ("nucleosExtraidos" if reward_data.get("mine") and material=="mana" else
+                   "amostrasColetadas" if material in ("erva","resina") else None)
+        if counter:
+            register[counter] = register.get(counter,0)+added
     register["cristais"] = min(999999,register["cristais"]+reward_data["crystals"])
     if reward_data["chest"]:
         inventory = register.setdefault("itens",[])

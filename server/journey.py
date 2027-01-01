@@ -144,6 +144,11 @@ def finish(register, fight, now):
     if variant=="expedicao":
         if fight.get("expeditionReport"):
             register["cristais"] = min(999999,register["cristais"]+14)
+            route = fight.get("route")
+            reports = register.setdefault("relatosExpedicao",{})
+            if route not in reports:
+                reports[route] = now
+                signal(register,"expedicao:"+route)
         if fight.get("route")=="bosque" and all(m["vida"]<=0 for m in fight["enemies"] if m["chefe"]):
             register["descobertaBosque"] = True
     if variant=="comum" and (chapter==2 or chapter==1 and fight["rank"]==0):
@@ -201,6 +206,10 @@ def score(register, character, contract):
         return guild.get("vitorias",0)+register.get("patrulhasConcluidas",0)
     if contract=="especial":
         return register.get("rupturasContidas",0)
+    if contract=="mineracao":
+        return register.get("nucleosExtraidos",0)
+    if contract=="coleta":
+        return register.get("amostrasColetadas",0)
     if contract=="ressonancia":
         return register.get("vitoriasCripta",0)
     return None

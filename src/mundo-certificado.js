@@ -138,6 +138,11 @@ function reconciliar(atual, resposta) {
     efeitoCombate("pulso", anterior.seal.x, anterior.seal.y, 58, 0, .65);
     avisar("mundo","O selo do arquivo despertou o guardião.");
   }
+  if (anterior.expeditionEvent!==resposta.expeditionEvent && resposta.expeditionEvent) {
+    avisar("mundo",resposta.expeditionEvent==="ambush"
+      ? "Emboscada · um batedor seguia a patrulha."
+      : "Rastros encontrados · vasculhe o marco da patrulha.");
+  }
   if (anterior.phase !== resposta.phase) transicaoPortal(true,resposta.rank,resposta.type);
   if (resposta.vida < anterior.vida) runtime.h.dor = .16;
   const anteriores = new Map(runtime.ms.map(m => [m.id,m]));

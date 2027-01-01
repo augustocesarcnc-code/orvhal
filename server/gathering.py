@@ -24,7 +24,7 @@ def sites(fight):
     points = fight["room"]["pontos"]
     return (
         (route+"-marco",*points[1],"resina",12),
-        (route+"-recurso",*points[2],"erva",11),
+        (route+"-recurso",*points[2],"mana" if route=="vhar" else "erva",11),
         (route+"-guarda",*points[3],"resina",17),
         (route+"-bau","Baú da patrulha",760,410,"essencia",35),
     )
@@ -40,13 +40,14 @@ def available(fight, actor, site):
 
 def reward(fight, site):
     identity, name, _, _, resource, crystals = site
-    mine = identity=="veio-bosque"
+    unique = identity=="veio-bosque"
+    mine = unique or (fight.get("route")=="vhar" and identity.endswith("-recurso"))
     material = resource if resource in ("mana","essencia") else ("mana" if fight["rank"]>=2 else "fragmento")
     materials = {material:2 if mine else 1}
     if resource in ("erva","resina"):
         materials[resource] = 1
-    return {"id":identity,"name":name,"materials":materials,"crystals":crystals,
-            "chest":resource=="essencia","unique":mine}
+    return {"id":identity,"name":name,"materials":materials,"crystals":crystals+(6 if identity=="monumento" and fight.get("expeditionEvent")=="supplies" else 0),
+            "chest":resource=="essencia","unique":unique,"mine":mine}
 
 
 def passages(fight, now):
@@ -58,7 +59,7 @@ def passages(fight, now):
         if not available(fight,fight,site):
             continue
         identity,name,x,y,material,_ = site
-        label = ("Minerar · " if identity=="veio-bosque" else
+        label = ("Minerar · " if material=="mana" else
                  "Abrir · " if material=="essencia" else "Investigar · ")+name
         if channel and channel["id"]==identity:
             label = f"{name} · {max(0,channel['finish']-now)/1000:.1f}s"
