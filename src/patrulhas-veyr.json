@@ -1,0 +1,15 @@
+{
+  "tasks": [
+    ["Reconhecimento","Arqueiro",0,null], ["Proteção territorial","Tanque",0,null],
+    ["Coleta de materiais","Arqueiro",0,null], ["Investigação","Mago",0,"exploracao"],
+    ["Resgate","Curandeiro",0,null], ["Escolta","Tanque",1,"lideranca"],
+    ["Caçada de criaturas","Arqueiro",2,null], ["Contenção","Mago",2,"restrita"],
+    ["Coleta de inteligência","Mago",1,"inteligencia"], ["Investigação de portais","Arqueiro",2,"inteligencia"],
+    ["Mineração de veios","Tanque",1,null]
+  ],
+  "routes": [
+    ["bosque","Patrulha na estrada",1,15,20], ["nhal","Minas antigas",5,60,80],
+    ["ecos","Ruínas do norte",15,180,220], ["vhar","Porto afundado",30,350,450],
+    ["corrompidas","Montanha de ferro",60,700,900], ["perdido","Fronteira do vazio",120,1400,2000]
+  ]
+}

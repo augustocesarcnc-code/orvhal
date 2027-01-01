@@ -1,3 +1,4 @@
+import PATRULHAS from "./patrulhas-veyr.json" with { type: "json" };
 const SLOTS = {
     arma: ["Espada", "ataque", 6],
     elmo: ["Elmo", "defesa", 2],
@@ -77,14 +78,7 @@ const GEMAS = {
   topazio: ["Topázio", "+3% de velocidade", "#ffc93c"],
 };
 
-const EXPS = [
-  ["Patrulha na estrada", 1, 15, 20],
-  ["Minas antigas", 5, 60, 80],
-  ["Ruínas do norte", 15, 180, 220],
-  ["Porto afundado", 30, 350, 450],
-  ["Montanha de ferro", 60, 700, 900],
-  ["Fronteira do vazio", 120, 1400, 2000],
-];
+const EXPS = PATRULHAS.routes.map(([, ...route])=>route);
 
 export { SLOTS, MAT, CLASSES, CAB, CORES, PELES, GUILDAS, GEMAS, EXPS };
 

@@ -90,9 +90,10 @@ async function enviar(dados) {
 
 export function agendarCampanha(slot, character) {
   if (!estado) return false;
-  pendente = operacao(slot, {
-    action: "save",
-    character: structuredClone(character),
+  const oficial = estado.characters[slot]?.registroOficial?.migration===1;
+  pendente = operacao(slot,{
+    action:"save",
+    character:structuredClone(oficial && character ? {cfg:character.cfg} : character),
   });
   backup(pendente);
   clearTimeout(timer);
@@ -171,7 +172,7 @@ async function transacaoCampanha(slot, action, pedido) {
       const sigilos = (character.sistema?.sigilos ?? 0) - (anterior.sistema?.sigilos ?? 0);
       if (pendente) {
         pendente.revision = estado.revision;
-        if (pendente.slot === slot && pendente.character) {
+        if (pendente.slot===slot && pendente.character && character.registroOficial?.migration!==1) {
           const salvo = pendente.character;
           salvo.cristaisMana += cristais;
           if (sigilos && salvo.sistema) salvo.sistema.sigilos += sigilos;

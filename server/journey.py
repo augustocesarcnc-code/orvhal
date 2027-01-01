@@ -5,9 +5,9 @@ from time import time
 from uuid import uuid4
 
 if __package__:
-    from .registry import CLASSES, require
+    from .registry import CLASSES, association_reputation, require
 else:
-    from registry import CLASSES, require
+    from registry import CLASSES, association_reputation, require
 
 DAY = 86400
 CONTRACTS = {
@@ -171,7 +171,7 @@ def score(register, character, contract):
         return register.get("vitoriasGrupo",0)
     if contract=="guilda":
         guild = character.get("guildaFundada") or {}
-        return guild.get("vitorias",0)
+        return guild.get("vitorias",0)+register.get("patrulhasConcluidas",0)
     if contract=="especial":
         return register.get("rupturasContidas",0)
     if contract=="ressonancia":
@@ -190,7 +190,7 @@ def contracts(register, character, now):
         allowed = (register["rank"]>=rank and not active and accepted.get("diaRecebido")!=now//DAY
                    and (contract!="guilda" or bool(character.get("guildaFundada")))
                    and (contract!="ressonancia" or register.get("capitulo",1)>=3)
-                   and (contract!="especial" or sum(register["vitorias"])*2+register.get("merito",0)>=50))
+                   and (contract!="especial" or association_reputation(register)>=50))
         progress = min(goal,max(0,current-accepted["inicio"])) if active else 0
         result[contract] = {"active":active,"start":allowed,"progress":progress,"goal":goal,
                             "claim":active and progress>=goal,"until":accepted.get("ate",0),

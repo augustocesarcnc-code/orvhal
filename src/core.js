@@ -59,12 +59,14 @@ async function iniciar() {
   await Promise.all([spritesProntos, ativarAmbiente("cidade")]);
   prepararArteCombate();
   novo();
-  recuperarViagem();
-  if (s.fendaRubra) await entrar(2, "vermelha");
-  sincronizarCampanha();
-  perderOcorrencia();
-  atualizarDiariaSistema();
-  if (s.sistema.prova) resolverProva(false);
+  if (!modoOficial()) {
+    recuperarViagem();
+    if (s.fendaRubra) await entrar(2,"vermelha");
+    sincronizarCampanha();
+    perderOcorrencia();
+    atualizarDiariaSistema();
+    if (s.sistema.prova) resolverProva(false);
+  }
   if (!s.criado) runtime.aba = "perso";
 
   chat(

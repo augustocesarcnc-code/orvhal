@@ -1,3 +1,5 @@
+import PATRULHAS from "./patrulhas-veyr.json" with { type: "json" };
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
 import { EQUIPE_NPC } from "./party.js";
 import { s } from "./save.js";
 import { REGIOES } from "./expedicoes.js";
@@ -13,19 +15,7 @@ import { avisar } from "./sistema.js";
 import { temLicenca } from "./association.js";
 import { acompanharPatrulha, dia } from "./quests.js";
 
-const TAREFAS = [
-  ["Reconhecimento", "Arqueiro", 0, null],
-  ["Proteção territorial", "Tanque", 0, null],
-  ["Coleta de materiais", "Arqueiro", 0, null],
-  ["Investigação", "Mago", 0, "exploracao"],
-  ["Resgate", "Curandeiro", 0, null],
-  ["Escolta", "Tanque", 1, "lideranca"],
-  ["Caçada de criaturas", "Arqueiro", 2, null],
-  ["Contenção", "Mago", 2, "restrita"],
-  ["Coleta de inteligência", "Mago", 1, "inteligencia"],
-  ["Investigação de portais", "Arqueiro", 2, "inteligencia"],
-  ["Mineração de veios", "Tanque", 1, null],
-];
+const TAREFAS = PATRULHAS.tasks;
 let regiao = 0;
 let tarefa = 0;
 const selecionados = new Set(["Kael", "Élia"]);
@@ -51,11 +41,9 @@ function botoesOperacao(pai, reg, tipo) {
   );
   const nivel = Math.max(reg.rank, risco);
   const x = EXPS[regiao];
-  el(
-    "p",
-    `${nome} · Rank ${RK[nivel]} · ${x[1]} min · ${probabilidade}% de chance · até ${x[2]} Cristais de Mana e ${x[3]} XP`,
-    pai,
-  );
+  const oficial = modoOficial();
+  el("p", `${nome} · Rank ${RK[nivel]} · ${x[1]} min · até ${x[2]} Cristais de Mana e ${x[3]} XP`,pai);
+  if (!oficial) el("p",`${probabilidade}% de chance de sucesso`,pai);
   if (nome === "Mineração de veios")
     el("p", "A equipe recupera núcleos de mana e Pedras de Essência. Um tanque reduz o risco do trabalho.", pai);
   if (nome === "Coleta de materiais")
@@ -67,7 +55,9 @@ function botoesOperacao(pai, reg, tipo) {
   bt(
     "Despachar equipe",
     () => {
-      if (s.exp || !autorizado() || !selecionados.size) return;
+      if (!autorizado() || !selecionados.size) return;
+      if (oficial) return void açãoOficial("dispatchPatrol",{region:regiao,task:tarefa,team:[...selecionados]});
+      if (s.exp) return;
       const dado = Math.random() * 100;
       const resultado =
         dado < probabilidade
@@ -112,8 +102,20 @@ function botoesOperacao(pai, reg, tipo) {
 }
 
 export function telaOperacoes(pai, legado) {
-  const ativa = s.exp;
-  if (ativa && !ativa.plano) {
+  const registro = modoOficial() ? fichaOficial() : null;
+  const patrulha = registro?.patrulhaAtiva;
+  const ativa = registro ? null : s.exp;
+  if (patrulha) {
+    el("h3",`${patrulha.nome} · ${patrulha.local}`,pai);
+    el("p",patrulha.equipe.join(" · "),pai);
+    const tempo = el("p","",pai);
+    const prêmio = bt("Arquivar relatório e receber recompensas",
+      ()=>void açãoOficial("claimPatrol",{patrol:patrulha.id}),pai,true);
+    acompanharPatrulha(patrulha.fim*1000,falta=>{
+      tempo.textContent = falta ? "Retorno em "+falta : "Equipe de volta a Veyr";
+      prêmio.disabled = Boolean(falta);
+    });
+  } else if (ativa && !ativa.plano) {
     legado(pai);
   } else if (ativa) {
     const { plano, fim, i } = ativa;
@@ -220,16 +222,17 @@ export function telaOperacoes(pai, legado) {
     }
     botoesOperacao(ficha, r, TAREFAS[tarefa]);
   }
-  if (s.relatorios?.length) el("h3", "Relatórios de operações", pai);
-  for (const r of s.relatorios ?? []) {
+  const relatórios = registro ? registro.relatoriosPatrulha ?? [] : s.relatorios ?? [];
+  if (relatórios.length) el("h3", "Relatórios de operações", pai);
+  for (const r of relatórios) {
     const ficha = el("article", "", pai);
     ficha.className = "atlas-info";
     el("h3", `${r.nome} · ${r.local}`, ficha);
-    if (r.descoberta) el("p", r.descoberta, ficha);
+    if (r.descoberta) el("p", registro ? "A equipe mapeou uma assinatura dimensional inédita." : r.descoberta, ficha);
     if (r.reforco) el("p", r.reforco, ficha);
     el(
       "p",
-      `${r.resultado} · ${r.equipe.join(", ")} (NPCs) · ${r.incidente} · ${r.cristaisMana ?? r.ouro ?? 0} Cristais de Mana e ${r.xp} XP`,
+      `${r.resultado} · ${r.equipe.join(", ")} (NPCs)${r.incidente ? " · "+r.incidente : ""} · ${r.cristaisMana ?? r.ouro ?? 0} Cristais de Mana e ${r.xp} XP`,
       ficha,
     );
   }

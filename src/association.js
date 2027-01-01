@@ -1,4 +1,4 @@
-import { modoOficial, açãoOficial, ativarAventuraOficial } from "./aventura-oficial.js";
+import { fichaOficial, modoOficial, açãoOficial, ativarAventuraOficial } from "./aventura-oficial.js";
 import { contaAtiva } from "./campaign-account.js";
 import { sincronizarCampanha } from "./system-journey.js";
 import { s } from "./save.js";
@@ -88,22 +88,24 @@ export function telaLicenca(pai) {
       pai,
     ).className = "primario";
   }
-  if (modoOficial()) return;
+  const registro = modoOficial() ? fichaOficial() : null;
   for (const [id, [nome, habilitada, requisito]] of Object.entries(LICENCAS)) {
     const item = el("article", "", pai);
     item.className = "atlas-info";
     el("h3", nome, item);
     el("p", requisito, item);
+    const disponível = registro ? registro.credenciaisDisponiveis?.[id] : habilitada();
     bt(
       temLicenca(id) ? "Licença ativa" : "Credenciar",
       () => {
-        if (!s.registroCacador || !habilitada() || temLicenca(id)) return;
+        if (!s.registroCacador || !disponível || temLicenca(id)) return;
+        if (registro) return void açãoOficial("issueCredential",{credential:id});
         (s.credenciais ??= []).push(id);
         avisar("mundo", `Credencial expedida · ${nome}`);
         feito();
       },
       item,
-      !s.registroCacador || !habilitada() || temLicenca(id),
+      !s.registroCacador || !disponível || temLicenca(id),
     );
   }
   el("h3", "Avaliações registradas", pai);
@@ -117,7 +119,8 @@ export function telaLicenca(pai) {
 }
 
 export function telaInteligencia(pai) {
-  const evento = eventoAtual();
+  const registro = modoOficial() ? fichaOficial() : null;
+  const evento = registro ? null : eventoAtual();
   const itens = el("div", "", pai);
   itens.className = "contratos";
   const dossie = (titulo, texto) => {
@@ -163,12 +166,14 @@ export function telaInteligencia(pai) {
     ["ruptura", "Amostra de ruptura dimensional", s.rupturasContidas >= 1],
     ["campo", "Anomalia registrada em operação", s.operacoesConcluidas >= 1],
   ];
-  for (const [id, titulo, verificada] of fontes) {
+  for (const [id, titulo, evidênciaLocal] of fontes) {
+    const verificada = registro ? registro.evidenciasPatrulha?.[id] : evidênciaLocal;
     const arquivada = s.descobertas?.includes(id);
     bt(
       arquivada ? `Arquivado · ${titulo}` : `Entregar · ${titulo}`,
       () => {
         if (!verificada || s.descobertas?.includes(id)) return;
+        if (registro) return void açãoOficial("archiveDiscovery",{discovery:id});
         (s.descobertas ??= []).push(id);
         s.meritoAssociacao = (s.meritoAssociacao ?? 0) + 5;
         avisar("mundo", `Descoberta arquivada · ${titulo}`);

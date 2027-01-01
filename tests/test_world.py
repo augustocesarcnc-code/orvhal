@@ -547,6 +547,29 @@ class WorldTransaction(unittest.TestCase):
         self.assertEqual((loot["modelo"],loot["up"],loot["origin"]),("peito-nharok",0,fight["id"]))
         self.assertIsNone(certified_items.exclusive_reward(register,fight,NoRandomDrop()))
 
+    def test_official_patrol_hides_result_and_claims_server_reward_once(self):
+        self.change("migrate")
+        self.change("certified",422,command="dispatchPatrol",region=0,task=0,team=["Kael","Kael"])
+        self.change("certified",422,command="dispatchPatrol",region=5,task=10,team=["Kael"])
+        _, answer = self.change("certified",command="dispatchPatrol",region=0,task=2,team=["Rovan"])
+        active = answer["characters"][0]["registroOficial"]["patrulhaAtiva"]
+        self.assertNotIn("resultado",active)
+        self.assertNotIn("money",active)
+        self.change("certified",422,command="claimPatrol",patrol=active["id"])
+        revision,saved,last = campaign.load(self.db,1)
+        stored = saved["registers"][0]["patrulhaAtiva"]
+        stored.update(fim=0,resultado="Concluída")
+        with self.db:
+            campaign.save_campaign(self.db,1,revision,json.dumps(saved),last)
+        self.change("certified",command="claimPatrol",patrol=active["id"],money=99999)
+        self.change("certified",422,command="claimPatrol",patrol=active["id"])
+        self.assertEqual(self.official()["cristais"],15)
+        self.assertEqual(self.official()["materiais"]["fragmento"],4)
+        self.change("certified",command="archiveDiscovery",discovery="campo")
+        self.change("certified",422,command="archiveDiscovery",discovery="campo")
+        self.change("certified",command="issueCredential",credential="inteligencia")
+        self.assertEqual(self.official()["credenciais"],["inteligencia"])
+
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()
         register.update(rank=3, despertar=self.clock//1000)

@@ -45,16 +45,25 @@ def record(register, text):
     register["historico"] = [text, *register["historico"]][:24]
 
 
-def settle(register, fight, now):
-    rank = fight["rank"]
-    experience = 82 + rank*36
-    payout = 42 + rank*18
-    register["cristais"] = min(999999, register["cristais"] + payout)
+def association_reputation(register):
+    return (sum(register["vitorias"])*2+register.get("missoes",{}).get("guilda",0)*8
+            +register.get("rupturasContidas",0)*12+register.get("merito",0))
+
+
+def grant_experience(register, experience):
     register["xp"] += experience
     while register["xp"] >= register["nivel"]*60:
         register["xp"] -= register["nivel"]*60
         register["nivel"] += 1
         register["pontos"] = register.get("pontos", 0)+3
+
+
+def settle(register, fight, now):
+    rank = fight["rank"]
+    experience = 82 + rank*36
+    payout = 42 + rank*18
+    register["cristais"] = min(999999, register["cristais"] + payout)
+    grant_experience(register,experience)
     fallback = GUARDIANS[rank] if rank<len(GUARDIANS) else "Guardião do Alto Véu"
     boss = next((m["nome"] for m in fight.get("enemies",[]) if m["chefe"]),fallback)
     if rank<len(GUARDIANS):

@@ -4,11 +4,12 @@ import re
 from time import time_ns
 from random import SystemRandom
 if __package__:
-    from . import raids, world, certified_items, migration, parties, summons, journey
+    from . import patrols, raids, world, certified_items, migration, parties, summons, journey
     from .registry import settle, record
     from .guilds import mutate_guild
     from .registry import FIELD, mutate_registry
 else:
+    import patrols
     import raids
     import world
     import certified_items
@@ -72,6 +73,11 @@ def public_state(revision, state):
                                     if registered.get("classe") in world.PROFILES else None}
                 if migration.unified(registered):
                     character[FIELD]["entidades"] = summons.roster(registered)
+                    character[FIELD]["evidenciasPatrulha"] = patrols.evidence(registered)
+                    character[FIELD]["credenciaisDisponiveis"] = patrols.credentials(registered)
+                    if active_patrol := registered.get("patrulhaAtiva"):
+                        character[FIELD]["patrulhaAtiva"] = {key:active_patrol[key]
+                                                           for key in ("id","nome","local","equipe","fim")}
                     character[FIELD]["contratosVisiveis"] = journey.contracts(registered,character,time_ns()//1_000_000_000)
         guild = character and character.get("guildaFundada")
         if guild and guild.get("era") == 5:
@@ -218,7 +224,9 @@ def mutate(conn, account, data):
         elif kind == "certified":
             if active_world(conn, account, slot, time_ns()//1_000_000):
                 raise ValueError("Encerre a Fenda em tempo real antes de editar o registro.")
-            if data.get("command") in journey.ACTIONS:
+            if data.get("command") in patrols.ACTIONS:
+                patrols.manage(registers[slot],data)
+            elif data.get("command") in journey.ACTIONS:
                 journey.manage(registers[slot],characters[slot],data)
             else:
                 certified_items.manage(registers[slot],state.setdefault("certifiedVault",[]),

@@ -80,7 +80,9 @@ def project(character, register):
                   gemas={key:stash.get(key,0) for key in ("rubi","safira","esmeralda","topazio")},
                   materiais={key:stash.get(key,0) for key in ("fragmento","mana","essencia","retorno","runa")},
                   segundoDespertar=register.get("despertar"),registroCacador=register.get("licenca"),
-                  meritoAssociacao=register.get("merito",0),
+                  meritoAssociacao=register.get("merito",0),credenciais=register.get("credenciais",[]),
+                  descobertas=register.get("descobertas",[]),operacoesConcluidas=register.get("patrulhasConcluidas",0),
+                  rupturasContidas=register.get("rupturasContidas",0),incursaoVitorias=register.get("missoes",{}).get("guilda",0),
                   tot={"k":register.get("abates",0), "f":sum(wins), "por":dict(enumerate(wins))},
                   tutorial=5, fendaRubra=False,
                   sistema={"manifesto":register.get("capitulo",1)>=2, "capitulo":register.get("capitulo",1)})
