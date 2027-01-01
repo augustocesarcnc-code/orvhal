@@ -483,22 +483,57 @@ export function telaSistema(pai) {
     jornada(pai);
     const hoje = new Date().toISOString().slice(0,10);
     const tarefa = ficha.diario?.dia === hoje ? ficha.diario : null;
-    const missões = secao(pai,"INTERVALO","Tarefa diária",`${tarefa?.vitorias ?? 0}/2 vitórias oficiais · 25 Cristais de Mana`);
+    const missões = secao(pai,"INTERVALO","Tarefa diária",`${tarefa?.vitorias ?? 0}/2 vitórias oficiais · 25 Cristais de Mana e 3 Créditos do Sistema`);
     bt(tarefa?.recebido ? "Recompensa recebida" : "Receber recompensa diária",
       ()=>void açãoOficial("claimDaily"), missões, !tarefa || tarefa.vitorias<2 || tarefa.recebido);
+    if (ficha.contencao) {
+      const relatório = ficha.contencao;
+      const protocolo = secao(pai,"PROTOCOLO DE CONTENÇÃO",relatório.guardiao,"Recompensa · 2 Créditos do Sistema");
+      bt(relatório.recebido ? "Contenção resgatada" : "Receber contenção",
+        ()=>void açãoOficial("claimContainment",{encounter:relatório.encontro}),protocolo,relatório.recebido);
+    }
     const limites = secao(pai,"PROVAS","Portais do Intervalo");
-    if (ficha.rank>=1) bt("Abrir Fenda dupla",()=>void abrirMundo(1,"dupla"),limites);
+    if (ficha.rank>=1 && ficha.capitulo>=3) bt("Abrir Fenda dupla",()=>void abrirMundo(1,"dupla"),limites);
     if (ficha.despertar) {
       bt("Abrir Fenda individual",()=>void abrirMundo(2,"individual"),limites);
       if(ficha.rank>=3) bt("Abrir Fenda secreta",()=>void abrirMundo(3,"secreta"),limites);
+      if (ficha.especializacao && ficha.testemunhaConvocada && !ficha.testemunhaLiberta)
+        bt("Ouvir a Testemunha Sem Nome",()=>void iniciarProva("individual","testemunha"),limites);
       if(!ficha.especializacao) bt("Certificar especialização",()=>void açãoOficial("specialize"),limites,
         !ficha.missoes?.individual || !ficha.habilidade);
     }
-    const exército = secao(pai,"EXÉRCITO","Vestígio do Limiar",ficha.vestigio ? `Grau ${ficha.vestigio} · convocação em combate com L` : "Fendas elegíveis podem deixar um eco.");
-    if(ficha.eco && !ficha.vestigio) bt("Extrair vestígio",()=>void açãoOficial("extract",{encounter:ficha.eco.id}),exército);
-    if(ficha.vestigio && ficha.vestigio<3) bt("Evoluir vestígio",()=>void açãoOficial("evolve"),exército);
+    const exército = secao(pai,"EXÉRCITO","Entidades do Intervalo",
+      `${ficha.creditosSistema ?? 0} Créditos do Sistema · use L para convocar ou I para escolher em combate.`);
+    for (const [id,eco] of Object.entries(ficha.ecosEntidades ?? {})) {
+      bt("Extrair · "+ENTIDADES[id].nome,()=>void açãoOficial("extractEntity",{entity:id,encounter:eco.encounter}),exército);
+    }
+    if (ficha.ultimaExtracao?.entity)
+      el("p",ficha.ultimaExtracao.success ? "A entidade reconheceu sua assinatura." : "O eco se desfez.",exército);
+    for (const [id,entidade] of Object.entries(ficha.entidades ?? {})) {
+      const perfil = ENTIDADES[id];
+      const cartão = secao(exército,"RANK "+perfil.rank,entidade.name || perfil.nome,perfil.texto);
+      const custo = 4+3*entidade.grade;
+      el("p",`Grau ${entidade.grade}/3${entidade.grade===3 && perfil.comando ? " · Comandante" : ""}`,cartão);
+      const rótulo = el("label","Nome da entidade ",cartão);
+      const campo = el("input","",rótulo);
+      campo.maxLength = 24;
+      campo.value = entidade.name;
+      bt("Salvar nome",()=>void açãoOficial("nameEntity",{entity:id,name:campo.value}),cartão);
+      bt("Priorizar convocação",()=>void açãoOficial("preferEntity",{entity:id}),cartão,ficha.entidadePreferida===id);
+      bt(`Evoluir por ${custo} Créditos`,()=>void açãoOficial("evolveEntity",{entity:id}),cartão,
+        entidade.grade===3 || (ficha.creditosSistema ?? 0)<custo);
+    }
     for(const título of ficha.titulos ?? [])
       bt("Ativar título · "+título,()=>void açãoOficial("title",{title:título}),exército,ficha.titulo===título);
+    const arquivo = {
+      manifestacao:"A segunda inscrição se abriu. Eu conheço a data do seu próximo retorno.",
+      chave:"Auren arquivou a segunda vitória. Chave Bifurcada disponível.",
+      epilogo:"Seren encontrou a linha apagada. O capítulo de abertura está concluído.",
+      contencao:"Protocolo de Contenção concluído.",
+      limiar:"Título recebido · Sobrevivente do Limiar.",
+      testemunha:"A Testemunha Sem Nome encontrou passagem. Um eco permanece com você.",
+    };
+    for (const evento of ficha.eventosOficiais ?? []) if (arquivo[evento]) el("p",arquivo[evento],pai);
     historicoSistema(pai);
     return;
   }

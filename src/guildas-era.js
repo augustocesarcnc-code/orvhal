@@ -28,8 +28,12 @@ function solicitarQuadro() {
     quadro = dados;
     diferençaRelógio = dados.now - Date.now()/1000;
     expiração = performance.now() + (dados.expires-dados.now)*1000;
-    if (runtime.aba === "guilda" && !gravando) menu();
+    if (["guilda","portal"].includes(runtime.aba) && !gravando) menu();
   }).catch(() => {}).finally(() => { consultando = false; });
+}
+export function convocaçãoVigente() {
+  solicitarQuadro();
+  return expiração>performance.now() ? quadro?.crisis : null;
 }
 export function navegarGuilda(alvo, npc) {
   runtime.contextoSede = runtime.local === "sede" && ORDENS[runtime.sedeGuilda] ? npc : null;

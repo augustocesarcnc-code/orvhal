@@ -58,6 +58,10 @@ function lidarTecla(e) {
     return;
   }
   if (runtime.mundo) {
+    if (k==="i" && !e.repeat && Object.keys(runtime.mundo.army ?? {}).length) {
+      abrir("exércitoMundo");
+      return;
+    }
     if (k === "e" && runtime.mundo.state === "vitória") {
       retirarMundo();
       return;

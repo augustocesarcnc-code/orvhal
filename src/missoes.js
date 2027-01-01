@@ -1,3 +1,5 @@
+import CONTRATOS from "./contratos-associacao.json" with { type: "json" };
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
 import { RK } from "./dungeons.js";
 import { aliados } from "./party.js";
 import { nomeGuilda, temLicenca } from "./association.js";
@@ -124,87 +126,44 @@ export function tarefasDoSistema(pai) {
   for (const m of missões) contrato(grade, m);
 }
 
-const OFICIAIS = [
-  [
-    "solo",
-    "Solo",
-    "Eliminar a vanguarda",
-    "Abata 10 criaturas",
-    0,
-    10,
-    3_600,
-    45,
-    5,
-    () => s.tot.k,
-    () => true,
-    "Cripta dos Esquecidos",
-    "Individual",
-  ],
-  [
-    "grupo",
-    "Grupo",
-    "Fechar a passagem",
-    "Feche uma Fenda com companhia",
-    0,
-    1,
-    7_200,
-    85,
-    10,
-    () => s.fendasEmGrupo ?? 0,
-    () => aliados.length > 0,
-    "Fenda ativa",
-    "Ao menos um NPC",
-  ],
-  [
-    "guilda",
-    "Guilda",
-    "Serviço de fronteira",
-    "Conclua uma operação delegada",
-    1,
-    1,
-    14_400,
-    180,
-    15,
-    () => s.operacoesConcluidas ?? 0,
-    () => nomeGuilda(),
-    "Regiões do atlas",
-    "Filiação a uma guilda",
-  ],
-  [
-    "especial",
-    "Especial",
-    "Conter a ruptura",
-    "Defenda Veyr de uma ruptura",
-    2,
-    1,
-    21_600,
-    300,
-    25,
-    () => s.rupturasContidas ?? 0,
-    () => temLicenca("restrita"),
-    "Pátio de Veyr",
-    "Credencial de área restrita",
-  ],
-  [
-    "ressonancia",
-    "Inteligência",
-    "Ressonância da Cripta",
-    "Feche a Cripta para medir a ressonância do selo",
-    0,
-    1,
-    10_800,
-    120,
-    12,
-    () => s.tot.por[0] ?? 0,
-    () => s.descobertas.some((id) => id === "portal" || id === "assinatura"),
-    "Cripta dos Esquecidos",
-    "Descoberta arquivada na Inteligência",
-  ],
-];
+const CONTAGEM_LEGADA = {
+  solo:[()=>s.tot.k,()=>true,"Individual"],
+  grupo:[()=>s.fendasEmGrupo ?? 0,()=>aliados.length>0,"Ao menos um NPC"],
+  guilda:[()=>s.operacoesConcluidas ?? 0,()=>nomeGuilda(),"Filiação a uma guilda"],
+  especial:[()=>s.rupturasContidas ?? 0,()=>temLicenca("restrita"),"Credencial de área restrita"],
+  ressonancia:[()=>s.tot.por[0] ?? 0,()=>s.descobertas.some(id=>id==="portal" || id==="assinatura"),"Descoberta arquivada na Inteligência"],
+};
+const OFICIAIS = CONTRATOS.map(([id,grupo,nome,objetivo,rank,meta,prazo,dinheiro,prestígio,local])=>{
+  const [contar,equipe,requisitoEquipe] = CONTAGEM_LEGADA[id];
+  return [id,grupo,nome,objetivo,rank,meta,prazo,dinheiro,prestígio,contar,equipe,local,requisitoEquipe];
+});
+
+function contratosValidados(grade) {
+  const contratos = fichaOficial().contratosVisiveis ?? {};
+  for (const [id,grupo,nome,objetivo,rank,meta,prazo,cristais,reputação,local] of CONTRATOS) {
+    const registro = contratos[id];
+    const ficha = el("article","",grade);
+    ficha.className = "atlas-info";
+    el("small",`${grupo.toUpperCase()} · RANK ${RK[rank]}`,ficha);
+    el("h3",nome,ficha);
+    el("p",`${objetivo} · ${local} · ${prazo/3600} h · ${cristais} Cristais · ${reputação} de reputação`,ficha);
+    if (!registro) {
+      el("p","Rota em migração.",ficha);
+    } else if (registro.claimed) {
+      el("p","Recompensa recebida hoje.",ficha);
+    } else if (registro.active) {
+      el("p",`${registro.progress}/${meta} · até ${new Date(registro.until*1000).toLocaleTimeString("pt-BR")}`,ficha);
+      bt("Receber recompensa",()=>void açãoOficial("claimContract",{contract:id}),ficha,!registro.claim);
+    } else {
+      bt("Aceitar contrato",()=>void açãoOficial("acceptContract",{contract:id}),ficha,!registro.start);
+    }
+  }
+}
 
 export function contratosOficiais(pai) {
   const grade = el("div", "", pai);
   grade.className = "contratos";
+  if (modoOficial()) return contratosValidados(grade);
   const registros = (s.agendasOficiais ??= {});
   for (const [
     id,

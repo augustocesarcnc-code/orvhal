@@ -1,3 +1,5 @@
+import { modoOficial, açãoOficial, ativarAventuraOficial } from "./aventura-oficial.js";
+import { contaAtiva } from "./campaign-account.js";
 import { sincronizarCampanha } from "./system-journey.js";
 import { s } from "./save.js";
 import { RK, TEMAS } from "./dungeons.js";
@@ -68,7 +70,12 @@ export function telaLicenca(pai) {
     `Especialização: ${CLASSES[s.classe]?.[0] ?? "Em formação"} · Fendas: ${s.tot.f} · Operações: ${s.operacoesConcluidas ?? 0}`,
     dados,
   );
-  if (!s.registroCacador) {
+  if (!s.registroCacador && modoOficial()) {
+    bt("Emitir licença de caçador",()=>void açãoOficial("hunterLicense"),pai).className = "primario";
+  } else if (!s.registroCacador && contaAtiva()) {
+    el("p","Seren arquiva a ficha anterior e usa os feitos verificados pela Associação.",pai);
+    bt("Emitir licença e iniciar aventura oficial",()=>void ativarAventuraOficial(),pai).className = "primario";
+  } else if (!s.registroCacador) {
     bt(
       "Emitir licença de caçador",
       () => {
@@ -81,6 +88,7 @@ export function telaLicenca(pai) {
       pai,
     ).className = "primario";
   }
+  if (modoOficial()) return;
   for (const [id, [nome, habilitada, requisito]] of Object.entries(LICENCAS)) {
     const item = el("article", "", pai);
     item.className = "atlas-info";

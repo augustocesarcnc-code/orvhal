@@ -1,3 +1,4 @@
+import COMPANHEIROS from "./companheiros-veyr.json" with { type: "json" };
 import DADOS_GUILDA from "./guildas-dados.json" with { type: "json" };
 import { CLASSES } from "./catalogs.js";
 import { PECAS } from "./arsenal.js";
@@ -23,19 +24,9 @@ let canal = "sis";
 
 const aliados = [];
 
-const ALIADOS = {
-  Kael: ["peito2", "elmo1"],
-  Maelis: ["camisa", "cab2|#e8e8f0"],
-  Rovan: ["peito0", "cab3|#3a3238"],
-  Élia: ["camisa", "cab2|#c6e1ee"],
-};
-
-export const EQUIPE_NPC = {
-  Kael: "Tanque",
-  Maelis: "Mago",
-  Rovan: "Arqueiro",
-  Élia: "Curandeiro",
-};
+const padrão = Object.entries(COMPANHEIROS).slice(0,4);
+const ALIADOS = Object.fromEntries(padrão.map(([n,perfil])=>[n,perfil.clothes]));
+export const EQUIPE_NPC = Object.fromEntries(padrão.map(([n,perfil])=>[n,perfil.role]));
 
 const sorte = (l) => l[Math.floor(Math.random() * l.length)];
 

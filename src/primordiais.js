@@ -1,4 +1,4 @@
-import { modoOficial, rotaPendente } from "./aventura-oficial.js";
+import { modoOficial, fichaOficial, açãoOficial } from "./aventura-oficial.js";
 import { abrirMundo } from "./mundo-certificado.js";
 import { selecionarSaqueArsenal } from "./arsenal-expansao.js";
 import { PECAS } from "./arsenal.js";
@@ -89,6 +89,8 @@ export function telaRotas(pai) {
 }
 
 export function telaPresidente(pai) {
+  const oficial = modoOficial() ? fichaOficial() : null;
+  const vitórias = oficial ? oficial.ilhasConcluidas ?? {} : registroMar().vitorias;
   el("h3", "Odran Veyl · Presidente da Associação", pai);
   el(
     "p",
@@ -97,7 +99,7 @@ export function telaPresidente(pai) {
   );
   el(
     "p",
-    registroMar().vitorias.nharok
+    vitórias.nharok
       ? "“O relatório de Kharum confirmou a segunda costa. A corte de Vortharys acendeu sem que ninguém tocasse as fornalhas.”"
       : "“Valdrak tem os únicos navios capazes de atravessar as marés interrompidas. Leve minha convocação à Capitã Yara.”",
     pai,
@@ -108,7 +110,7 @@ export function telaPresidente(pai) {
     : "Odran autoriza caçadores de Rank C a investigar a passagem selada. A retirada fica bloqueada durante o confronto.", pai);
   bt("Consultar ordem rubra na Central", () => abrir("portal"), pai);
   for (const [id, ilha] of Object.entries(ILHAS)) {
-    const emitida = registroMar().autorizacoes[id];
+    const emitida = oficial ? oficial.convocacoes?.[id] : registroMar().autorizacoes[id];
     el("h3", ilha.ordem, pai);
     el(
       "p",
@@ -118,6 +120,7 @@ export function telaPresidente(pai) {
     bt(
       emitida ? "Convocação emitida" : `Emitir convocação para ${ilha.nome}`,
       () => {
+        if (oficial) return void açãoOficial("authorizeVoyage",{island:id});
         registroMar().autorizacoes[id] = true;
         salvar();
         menu();
@@ -127,7 +130,7 @@ export function telaPresidente(pai) {
         emitida ||
         s.lv < ilha.nivel ||
         s.rankOficial < ilha.rank ||
-        (id === "vortharys" && !registroMar().vitorias.nharok),
+        (id === "vortharys" && !vitórias.nharok),
       ),
     );
   }
@@ -153,12 +156,13 @@ export function telaEmbarque(pai) {
   el("h3", ilha.ordem, pai);
   el(
     "p",
-    modoOficial() ? "Expedição oficial individual. Grupos, raids e cavernas ainda aguardam migração." : `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
+    modoOficial() ? "Expedição oficial solo, com grupo de caçadores ou com dois destacamentos NPC da guilda. As cavernas aguardam migração." : `Risco elevado. Uma derrota ou abandono durante combate custa ${perdas(ilha)} XP neste nível. Pode perder até um nível. Uma segunda penalidade em 24 horas pode reduzir um rank se você cair abaixo do nível exigido pelo rank atual.`,
     pai,
   );
   el(
     "p",
-    "Retirada segura pela praia, fora de combate, sem penalidade. O chefe e a caverna rendem espólios exclusivos.",
+    modoOficial() ? "Derrota ou retirada após entrar em combate pode custar XP. A retirada antes do combate é livre." :
+      "Retirada segura pela praia, fora de combate, sem penalidade. O chefe e a caverna rendem espólios exclusivos.",
     pai,
   );
   const formacao = el("select", "", el("label", "Formação ", pai));
@@ -180,8 +184,11 @@ export function telaEmbarque(pai) {
         `Grupo ${i + 1} · ${equipe.map((q) => q.join(" — ")).join(", ")}`,
         pai,
       );
+  const oficial = modoOficial() ? fichaOficial() : null;
   const ultima = registroMar().historico[0];
-  if (ultima)
+  if (oficial?.ultimaPerdaMar)
+    el("p",`Última perda de XP · ${ILHAS[oficial.ultimaPerdaMar.ilha].nome} · −${oficial.ultimaPerdaMar.xp} XP`,pai);
+  else if (ultima)
     el(
       "p",
       `Última penalidade registrada · ${ILHAS[ultima.ilha].nome} · −${ultima.custo} XP (${ultima.causa}).`,
@@ -193,7 +200,8 @@ export function telaEmbarque(pai) {
     el("label", " Li e aceito o risco desta expedição ", pai),
   );
   aviso.type = "checkbox";
-  const apto = modoOficial() ? modo === "solo" && s.lv>=ilha.nivel && meuRank()>=ilha.rank : podeEmbarcar(escolha, modo);
+  const apto = oficial ? Boolean(oficial.convocacoes?.[escolha] &&
+    (modo!=="raid" || s.guilda || s.guildaFundada) && s.lv>=ilha.nivel && meuRank()>=ilha.rank) : podeEmbarcar(escolha,modo);
   if (!apto)
     el(
       "p",
@@ -255,7 +263,7 @@ function equipes(originais, formacao) {
 }
 
 export async function embarcar(id, formacao) {
-  if (modoOficial()) return formacao === "solo" ? abrirMundo(0,"maritima",id) : rotaPendente();
+  if (modoOficial()) return abrirMundo(0,"maritima",id,formacao==="grupo",formacao);
   if (
     runtime.local !== "valdrak" ||
     runtime.ativo ||

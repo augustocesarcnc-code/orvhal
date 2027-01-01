@@ -92,12 +92,16 @@ const feito = () => {
   menu();
 };
 
+import { convocaçãoVigente } from "./guildas-era.js";
+import { painelGrupoOficial } from "./grupo-oficial.js";
+
 const TIT = {
   perso: "Criação de personagem",
   editarBarra: "Editar barra de habilidades",
   menuJogo: "Menu do jogo",
   sistema: "Jornada do caçador",
   treino: "Salão de Treinamento",
+  exércitoMundo: "Exército em combate",
   inv: "Inventário",
   bau: "Baú de armazenamento",
   presidente: "Presidência da Associação",
@@ -337,7 +341,8 @@ function menu() {
       b.disabled = true;
       MI[k][0] = "Retirada selada";
     }
-    if (k === "sair" && runtime.mundo?.state === "vitória") MI[k][0] = "Retornar à Associação";
+    if (k === "sair" && runtime.mundo?.state === "vitória")
+      MI[k][0] = runtime.mundo.type==="maritima" ? "Retornar a Valdrak" : "Retornar à Associação";
     b.title = MI[k][0];
     b.setAttribute("aria-label", MI[k][0]);
     b.innerHTML = svg(MI[k][1]);
@@ -410,7 +415,12 @@ function menu() {
     } else ações.push(["Técnica","skill","2","pulso"]);
     ações.push(["Guarda","guard","H","escudo"],["Esquiva","dash",oficiais ? "C" : "X","avanco"]);
     if (runtime.mundo.pocoes) ações.push(["Poção","potion","9","cura"]);
-    if (fichaDoMundo()?.vestigio) ações.push(["Convocar","summon","L","pulso"],["Dispensar","dismiss","J","gelo"]);
+    if (runtime.mundo.army && Object.keys(runtime.mundo.army).length) {
+      slot(iconeCombate("pulso"),"Exército",()=>abrir("exércitoMundo"),null,"I");
+      ações.push(["Convocar","summon","L","pulso"],["Dispensar","dismiss","J","gelo"]);
+    } else if (!runtime.mundo.army && fichaDoMundo()?.vestigio) {
+      ações.push(["Convocar","summon","L","pulso"],["Dispensar","dismiss","J","gelo"]);
+    }
     for (const [nome,comando,tecla,ícone] of ações)
       slot(iconeCombate(ícone),nome,()=>intençãoMundo(comando),null,tecla).dataset.mundo = comando;
   } else {
@@ -551,6 +561,22 @@ function menu() {
     el("p", runtime.marcoContinente.fala, d);
   }
   if (runtime.aba === "perso") perso(d);
+  if (runtime.aba === "exércitoMundo" && runtime.mundo?.army) {
+    const luta = runtime.mundo;
+    el("p",`${luta.summons.length}/${luta.summonLimit} entidades em campo`,d);
+    for (const entidade of Object.values(luta.army)) {
+      const ficha = el("article","",d);
+      ficha.className = "atlas-info";
+      const ativa = luta.summons.some(a=>a.id===entidade.id);
+      el("strong",entidade.nome,ficha);
+      el("p",`Rank ${ENTIDADES[entidade.id].rank} · ${entidade.role} · ${entidade.cost} EN`,ficha);
+      bt(ativa ? "Dispensar" : "Convocar",()=>{
+        intençãoMundo(ativa ? "dismiss" : "summon",entidade.id);
+        abrir("exércitoMundo");
+      },ficha,!ativa && (luta.summonCooldowns[entidade.id]>0 || luta.mana<entidade.cost ||
+        luta.summons.length>=luta.summonLimit || ["treino","individual"].includes(luta.type)));
+    }
+  }
   if (runtime.aba === "treino") telaTreino(d);
   if (runtime.aba === "menuJogo") {
     d.classList.add("menu-jogo-acoes");
@@ -584,12 +610,11 @@ function menu() {
   if (runtime.aba === "contratos") contratosOficiais(d);
   if (runtime.aba === "patrulha") abaExp(d);
   if (runtime.aba === "poder") abaPoderes(d);
+  if (runtime.aba === "grupo" && modoOficial()) painelGrupoOficial(d);
   if (runtime.aba === "grupo") {
-    el(
-      "p",
-      "Grupo de até 5 caçadores, incluindo você. Todos os companheiros são NPCs.",
-      d,
-    );
+    el("h3","Companheiros de Veyr",d);
+    el("p",modoOficial() ? "Até quatro NPCs podem acompanhar uma entrada individual." :
+      "Grupo de até cinco caçadores, incluindo você.",d);
     for (const n in ALIADOS)
       bt(
         `${aliados.some((a) => a.n === n) ? "Remover" : "Convidar"} ${n}`,
@@ -611,7 +636,15 @@ function menu() {
     if (modoOficial()) {
       for(let i=0;i<=meuRank();i++)
         bt(i===0 ? "E · Cripta" : `${RK[i]} · ${TEMAS[i][0]}`,()=>void entrar(i),d);
-      if(meuRank()>=1) bt("Entrar na Fenda Dupla",()=>void abrirMundo(1,"dupla"),d);
+      const registro = fichaDoMundo();
+      const convocação = convocaçãoVigente();
+      if (convocação) bt("Responder à ruptura em Veyr",()=>void abrirMundo(convocação.rank,"ruptura"),d,
+        registro.rupturaConcluida===convocação.id || registro.rank<convocação.rank);
+      if (registro.descobertaBosque) bt("Atravessar a Fenda Oculta",()=>void entrar(0,"oculta"),d);
+      if (registro.rank===6 && registro.despertar)
+        for (let i=7;i<=9;i++) if (i===7 || registro.vitoriasAvancadas?.[i-1])
+          bt(`${RK[i]} · ${TEMAS[i][0]}`,()=>void entrar(i),d);
+      if (meuRank()>=1 && registro.capitulo>=3) bt("Entrar na Fenda Dupla",()=>void abrirMundo(1,"dupla"),d);
       if(meuRank()>=2) bt("Entrar na Fenda Vermelha",()=>void entrar(2,"vermelha"),d);
       if(s.segundoDespertar) {
         bt("Entrar na Fenda Individual",()=>void abrirMundo(2,"individual"),d);

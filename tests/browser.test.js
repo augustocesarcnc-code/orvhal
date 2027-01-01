@@ -3024,7 +3024,7 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   await page.evaluate(async()=> (await import("/src/interface.js")).abrir("portal"));
   await botao(page,"E · Cripta").click();
   const lerMundo = async()=> (await import("/src/runtime.js")).runtime.mundo;
-  await page.waitForFunction(lerMundo);
+  await page.locator("body.em-combate").waitFor();
   const anterior = await page.evaluate(lerMundo);
   await page.keyboard.down("w");
   try {
@@ -3037,7 +3037,7 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   await page.screenshot({path:"artifacts/ascensao53-cripta.png",animations:"disabled"});
   await page.reload();
   await entrar(page);
-  await page.waitForFunction(lerMundo);
+  await page.locator("body.em-combate").waitFor();
   assert.equal((await page.evaluate(lerMundo)).id,anterior.id);
   let atraso = 0;
   let requests = 0;
@@ -3087,10 +3087,10 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   assert.equal(estado.characters[0].cristaisMana,0);
   await page.locator("#topo").getByRole("button",{name:"Fendas",exact:true}).click();
   await botao(page,"E · Cripta").click();
-  await page.waitForFunction(lerMundo);
+  await page.locator("body.em-combate").waitFor();
   await page.keyboard.down("w");
   try {
-    await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo.y<590);
+    await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo?.y<590);
   } finally {
     await page.keyboard.up("w");
   }
@@ -3116,4 +3116,70 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   assert.equal(aprimorado.characters[0].cristaisMana,18);
   assert.equal(aprimorado.characters[0].bag[0].up,1);
   assert.deepEqual(errors,[]);
+});
+
+test("Grupo oficial sincroniza dois navegadores autenticados e retoma a mesma Fenda", async (t)=>{
+  const líder = await browser.newPage({viewport:{width:1440,height:900}});
+  const membro = await browser.newPage({viewport:{width:1440,height:900}});
+  t.after(()=>Promise.all([líder.close(),membro.close()]));
+  const erros = [];
+  async function criar(page,nome,classe,email) {
+    page.on("pageerror",error=>erros.push(error.message));
+    assert.equal((await page.request.post(url+"/api/register",
+      {data:{email,password:"Grupo-Veyr-953"}})).status(),201);
+    await page.goto(url);
+    await entrar(page);
+    await page.getByLabel("Nome").fill(nome);
+    await page.getByLabel("Classe inicial").selectOption(classe);
+    await botao(page,"Começar aventura").click();
+    await page.locator("#painel").waitFor({state:"hidden"});
+    await page.evaluate(async()=> (await import("/src/interface.js")).abrir("avaliacao"));
+    await page.getByText("Migrar para a aventura unificada",{exact:true}).click();
+    await botao(page,"Ativar aventura oficial").click();
+    await page.getByText("Registro oficial de Auren",{exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#topo").getByRole("button",{name:"Grupo",exact:true}).click();
+  }
+  await Promise.all([criar(líder,"Talia","guerreiro","talia@example.test"),
+                     criar(membro,"Nilo","clerigo","nilo@example.test")]);
+  await botao(líder,"Criar grupo oficial").click();
+  await botao(líder,"Gerar código de convite").click();
+  const convite = líder.getByText(/Convite válido por dez minutos/);
+  await convite.waitFor();
+  const código = (await convite.innerText()).split(" · ").at(-1);
+  await membro.getByLabel("Código de convite").fill(código);
+  await botao(membro,"Aceitar convite").click();
+  await membro.getByText("2 de 5 caçadores",{exact:true}).waitFor();
+  await líder.getByText("2 de 5 caçadores",{exact:true}).waitFor();
+  await líder.getByLabel("Entrar em grupo pelo próximo portal").check();
+  await líder.keyboard.press("Escape");
+  await botao(líder,"Fendas").click();
+  await botao(líder,"E · Cripta").click();
+  const ler = async()=> (await import("/src/runtime.js")).runtime.mundo;
+  await Promise.all([líder.locator("body.em-combate").waitFor(),membro.locator("body.em-combate").waitFor()]);
+  const mundo = await líder.evaluate(ler);
+  assert.equal((await membro.evaluate(ler)).id,mundo.id);
+  const posição = mundo.party[0].y;
+  let atraso = 80;
+  await membro.route("**/api/world",async rota=>{
+    await new Promise(resolver=>setTimeout(resolver,atraso));
+    await rota.continue();
+  });
+  await membro.keyboard.down("w");
+  try {
+    await líder.waitForFunction(async y=>(await import("/src/runtime.js")).runtime.mundo?.party?.[0]?.y<y-25,posição);
+  } finally {
+    await membro.keyboard.up("w");
+  }
+  atraso = 180;
+  await membro.reload();
+  await entrar(membro);
+  await membro.locator("body.em-combate").waitFor();
+  assert.equal((await membro.evaluate(ler)).id,mundo.id);
+  await botao(líder,"Fugir").click();
+  await líder.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
+  assert.equal((await membro.evaluate(ler)).state,"active");
+  await botao(membro,"Fugir").click();
+  await membro.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
+  assert.deepEqual(erros,[]);
 });

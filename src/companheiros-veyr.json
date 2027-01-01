@@ -1,0 +1,8 @@
+{
+  "Kael": {"class":"guardiao","role":"Tanque","clothes":["peito2","elmo1"]},
+  "Maelis": {"class":"mago","role":"Mago","clothes":["camisa","cab2|#e8e8f0"]},
+  "Rovan": {"class":"arqueiro","role":"Arqueiro","clothes":["peito0","cab3|#3a3238"]},
+  "Élia": {"class":"clerigo","role":"Curandeiro","clothes":["camisa","cab2|#c6e1ee"]},
+  "Neral": {"class":"guerreiro","role":"Guerreiro","clothes":["peito0","cab2"]},
+  "Sira": {"class":"assassino","role":"Assassino","clothes":["peito0","cab3"]}
+}

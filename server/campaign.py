@@ -3,7 +3,7 @@ import json
 import re
 from time import time_ns
 if __package__:
-    from . import world, certified_items, migration
+    from . import world, certified_items, migration, parties, summons, journey
     from .registry import settle, record
     from .guilds import mutate_guild
     from .registry import FIELD, mutate_registry
@@ -11,6 +11,9 @@ else:
     import world
     import certified_items
     import migration
+    import parties
+    import summons
+    import journey
     from registry import settle, record
     from guilds import mutate_guild
     from registry import FIELD, mutate_registry
@@ -34,7 +37,7 @@ CREATE TABLE IF NOT EXISTS certified_operations (
   operation TEXT,
   PRIMARY KEY (account, operation)
 );
-""" + migration.SCHEMA
+""" + migration.SCHEMA + parties.SCHEMA
 
 SLOTS = {"arma", "elmo", "peito", "pernas", "botas", "escudo", "anel",
          "amuleto", "capa", "luvas", "cinto", "brinco"}
@@ -65,6 +68,9 @@ def public_state(revision, state):
                     character = migration.project(character,registered)
                 character[FIELD] = {**registered, "combate": world.combat_profile(registered)
                                     if registered.get("classe") in world.PROFILES else None}
+                if migration.unified(registered):
+                    character[FIELD]["entidades"] = summons.roster(registered)
+                    character[FIELD]["contratosVisiveis"] = journey.contracts(registered,character,time_ns()//1_000_000_000)
         guild = character and character.get("guildaFundada")
         if guild and guild.get("era") == 5:
             # The operation outcome becomes public to the owner on settlement.
@@ -210,8 +216,11 @@ def mutate(conn, account, data):
         elif kind == "certified":
             if active_world(conn, account, slot, time_ns()//1_000_000):
                 raise ValueError("Encerre a Fenda em tempo real antes de editar o registro.")
-            certified_items.manage(registers[slot], state.setdefault("certifiedVault", []),
-                                   state.setdefault("certifiedMaterials", {}), data)
+            if data.get("command") in journey.ACTIONS:
+                journey.manage(registers[slot],characters[slot],data)
+            else:
+                certified_items.manage(registers[slot],state.setdefault("certifiedVault",[]),
+                                       state.setdefault("certifiedMaterials",{}),data)
         elif kind in ("registry", "guild"):
             if active_world(conn, account, slot, time_ns()//1_000_000):
                 raise ValueError("Encerre a Fenda em tempo real antes de editar o registro.")
@@ -258,8 +267,76 @@ def save_campaign(conn, account, revision, content, operation):
 
 
 def active_world(conn, account, slot, now):
-    return conn.execute("SELECT 1 FROM world_instances WHERE account=? AND slot=? AND active_until>?",
+    return parties.active(conn,account,slot,now) or conn.execute("SELECT 1 FROM world_instances WHERE account=? AND slot=? AND active_until>?",
                         (account,slot,now)).fetchone() is not None
+
+
+def world_character(conn, account, slot):
+    _, state, _ = load(conn,account)
+    return state["characters"][slot], state.get("registers",[None,None,None])[slot]
+
+
+def settle_world(register, fight, now):
+    if fight["state"]=="vitória" and fight["type"]!="treino":
+        settle(register,fight,now//1000)
+        if fight["type"]=="guilda":
+            register["mandatoDia"] = now//world.DAY
+        register["abates"] = register.get("abates",0)+fight["count"]
+        if migration.unified(register):
+            if fight["rank"]==0 and fight["type"]=="comum":
+                register["vitoriasCripta"] = register.get("vitoriasCripta",0)+1
+            if "players" in fight:
+                register["vitoriasGrupo"] = register.get("vitoriasGrupo",0)+1
+            journey.finish(register,fight,now//1000)
+        loot = certified_items.reward(register,fight,now=now//1000)
+        if loot:
+            register["historico"][0]["saque"] = loot
+            if migration.unified(register):
+                fight["loot"] = {"item":loot,"x":fight["x"]+18,"y":fight["y"]+6}
+    else:
+        rank = fight["rank"]
+        fallback = world.GUARDIANS[rank] if rank<len(world.GUARDIANS) else world.ROUTE_BOSSES[rank][0]
+        boss = next((mob["nome"] for mob in fight["enemies"] if mob["chefe"]),fallback)
+        lost = journey.voyage_loss(register,fight,now//1000) if fight["type"]=="maritima" else 0
+        record(register,{"id":fight["id"],"guardiao":boss,"quando":now//1000,
+                         "resultado":fight["state"],"golpes":fight.get("contacts",0),
+                         "dano":fight.get("damage",0),"perdaXp":lost})
+
+
+def party_input(conn, account, group, arena, data, now):
+    seat = group["seat"]
+    previous = arena["players"][seat]["potions_used"]
+    status, changed = parties.advance(arena,seat,data,now)
+    if status==429:
+        return status,{"error":"Aguarde o próximo passo da simulação."}
+    if changed:
+        used = arena["players"][seat]["potions_used"]-previous
+        ended = arena["state"]!="active"
+        if used or ended:
+            for row in parties.members(conn,group["id"]):
+                own = row["account"]==account
+                if row["seat"] not in arena["players"] or not ended and not own:
+                    continue
+                revision, state, last = load(conn,row["account"])
+                register = state["registers"][row["slot"]]
+                if own and used:
+                    register["materiais"]["pocao"] -= used
+                if ended:
+                    actor = arena["players"][row["seat"]]
+                    outcome = actor["state"] if actor["state"]!="active" else arena["state"]
+                    if (outcome=="vitória" and (actor.get("contribution",0)<=0
+                            or now-actor["seen"]>parties.RECONNECT_WINDOW)):
+                        outcome = "sem participação"
+                    actor["state"] = outcome
+                    fight = {**arena,**actor}
+                    settle_world(register,fight,now)
+                    if "loot" in fight:
+                        actor["loot"] = fight["loot"]
+                content = json.dumps(state,ensure_ascii=False,separators=(",",":"))
+                save_campaign(conn,row["account"],revision+1,content,last)
+        parties.save_arena(conn,group,arena)
+    return 200,{"world":parties.player_view(arena,seat,now)}
+
 
 
 def mutate_world(conn, account, data, now=None):
@@ -267,9 +344,27 @@ def mutate_world(conn, account, data, now=None):
     if not integer(slot,0,2):
         return 400, {"error":"Personagem inválido."}
     action = data.get("action")
-    if action != "resume":
+    if action not in ("resume","partyStatus"):
         conn.execute("BEGIN IMMEDIATE")
     now = time_ns()//1_000_000 if now is None else now
+    group = parties.membership(conn,account,slot)
+    if action in parties.ACTIONS:
+        try:
+            return 200,parties.lobby(conn,account,slot,data,now,group,
+                                     lambda owner,index:world_character(conn,owner,index),
+                                     lambda owner,index:active_world(conn,owner,index,now))
+        except ValueError as error:
+            return 422,{"error":str(error)}
+    if group and group["arena"]:
+        arena = json.loads(group["arena"])
+        if group["seat"] in arena["players"]:
+            try:
+                if action=="input" and data.get("encounter")==arena["id"]:
+                    return party_input(conn,account,group,arena,data,now)
+                if action in ("resume","start") and group["active_until"]>now:
+                    return 200,{"world":parties.player_view(arena,group["seat"],now)}
+            except ValueError as error:
+                return 422,{"error":str(error)}
     row = conn.execute("SELECT body FROM world_instances WHERE account=? AND slot=?", (account,slot)).fetchone()
     fight = json.loads(row["body"]) if row else None
     if action == "resume":
@@ -305,20 +400,9 @@ def mutate_world(conn, account, data, now=None):
                 if used:
                     register["materiais"]["pocao"] -= used
                 if ended:
-                    if fight["state"] == "vitória" and fight["type"] != "treino":
-                        settle(register,fight,now//1000)
-                        if fight["type"] == "guilda":
-                            register["mandatoDia"] = now//world.DAY
-                        register["abates"] = register.get("abates",0)+fight["count"]
-                        loot = certified_items.reward(register,fight,now=now//1000)
-                        if loot:
-                            register["historico"][0]["saque"] = loot
-                            if migration.unified(register):
-                                fight["loot"] = {"item":loot, "x":fight["x"]+18, "y":fight["y"]+6}
-                    else:
-                        record(register, {"id":fight["id"], "guardiao":world.GUARDIANS[fight["rank"]],
-                                          "quando":now//1000, "resultado":fight["state"],
-                                          "golpes":fight.get("contacts",0), "dano":fight.get("damage",0)})
+                    if fight["state"]=="vitória" and fight.get("companions") and not fight.get("contribution",0):
+                        fight["state"] = "sem participação"
+                    settle_world(register,fight,now)
                 content = json.dumps(state,ensure_ascii=False,separators=(",", ":"))
                 save_campaign(conn,account,revision+1,content,last)
         else:

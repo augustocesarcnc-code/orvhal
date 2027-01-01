@@ -134,9 +134,8 @@ let fenda = 0;
 
 async function entrar(r, tipo = "comum") {
   if (modoOficial()) {
-    const rota = tipo === "oculta" ? "secreta" : tipo;
-    if (!["comum","vermelha","dupla","secreta","individual"].includes(rota)) return rotaPendente();
-    return abrirMundo(r,rota);
+    if (!["comum","vermelha","dupla","secreta","oculta","individual"].includes(tipo)) return rotaPendente();
+    return abrirMundo(r,tipo);
   }
   if (runtime.carregando || (s.fendaRubra && (tipo !== "vermelha" || runtime.ativo)) ||
       (tipo === "vermelha" && (r !== 2 || runtime.ativo || (!s.fendaRubra && s.rankOficial < 2))))

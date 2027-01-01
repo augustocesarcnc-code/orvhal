@@ -1,0 +1,7 @@
+[
+  ["solo","Solo","Eliminar a vanguarda","Abata 10 criaturas",0,10,3600,45,5,"Cripta dos Esquecidos","Individual"],
+  ["grupo","Grupo","Fechar a passagem","Feche uma Fenda com companhia",0,1,7200,85,10,"Fenda ativa","Grupo oficial"],
+  ["guilda","Guilda","Serviço de fronteira","Conclua uma operação delegada",1,1,14400,180,15,"Regiões do atlas","Filiação a uma guilda"],
+  ["especial","Especial","Conter a ruptura","Defenda Veyr de uma ruptura",2,1,21600,300,25,"Pátio de Veyr","Credencial de área restrita"],
+  ["ressonancia","Inteligência","Ressonância da Cripta","Feche a Cripta para medir a ressonância do selo",0,1,10800,120,12,"Cripta dos Esquecidos","Arquivo impossível descoberto"]
+]

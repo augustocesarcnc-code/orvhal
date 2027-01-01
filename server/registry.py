@@ -18,6 +18,7 @@ CLASSES = {
     "clerigo": (19, 9, 14), "guardiao": (19, 9, 10), "assassino": (24, 11, 5),
 }
 FIELD = "registroOficial"
+GUILD_CYCLE = 480
 
 
 def require(condition, message):
@@ -54,11 +55,17 @@ def settle(register, fight, now):
         register["xp"] -= register["nivel"]*60
         register["nivel"] += 1
         register["pontos"] = register.get("pontos", 0)+3
-    register["vitorias"][rank] += 1
+    fallback = GUARDIANS[rank] if rank<len(GUARDIANS) else "Guardião do Alto Véu"
+    boss = next((m["nome"] for m in fight.get("enemies",[]) if m["chefe"]),fallback)
+    if rank<len(GUARDIANS):
+        register["vitorias"][rank] += 1
+    else:
+        advanced = register.setdefault("vitoriasAvancadas",{})
+        advanced[str(rank)] = advanced.get(str(rank),0)+1
     if rank not in register["bosses"]:
         register["bosses"].append(rank)
-        register["conquistas"].append("Selo de " + GUARDIANS[rank])
-    record(register, {"id": fight["id"], "guardiao": next((m["nome"] for m in fight.get("enemies",[]) if m["chefe"]),GUARDIANS[rank]), "quando": now,
+        register["conquistas"].append("Selo de " + (fallback if register.get("migration")!=1 else boss))
+    record(register, {"id": fight["id"], "guardiao":boss, "quando": now,
                       "resultado": "vitória", "xp": experience, "cristais": payout,
                       "tipo": fight.get("type","prova")})
     register["incursao"] = None

@@ -121,7 +121,7 @@ export function resolverProva(sucesso) {
 export async function iniciarProva(tipo, alvo = "") {
   if (modoOficial()) {
     if (tipo === "dupla") return abrirMundo(1,"dupla");
-    if (tipo === "individual" && alvo !== "testemunha") return abrirMundo(2,"individual");
+    if (tipo === "individual") return abrirMundo(2,alvo==="testemunha" ? "testemunha" : "individual");
     return rotaPendente();
   }
   const sistema = s.sistema;

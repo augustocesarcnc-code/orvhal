@@ -7,14 +7,17 @@ from uuid import uuid4
 
 if __package__:
     from .registry import require
+    from . import summons, world
 else:
     from registry import require
+    import summons
+    import world
 
 CAPACITY = 48
 VAULT_CAPACITY = 60
 ATTRIBUTES = ("forca", "vigor", "espirito", "agil")
 TITLES = {"comum":"Primeira Vigília", "vermelha":"Atravessador do Selo", "dupla":"Vigia das Duas Margens",
-          "secreta":"Cartógrafo do Véu", "individual":"Testemunha do Limiar", "expedicao":"Batedor de Veyr", "maritima":"Vigia do Mar", "guilda":"Arauto da Guilda"}
+          "secreta":"Cartógrafo do Véu", "oculta":"Batedor das Passagens", "ruptura":"Defensor de Veyr", "testemunha":"Guardião da Testemunha", "individual":"Testemunha do Limiar", "expedicao":"Batedor de Veyr", "maritima":"Vigia do Mar", "guilda":"Arauto da Guilda"}
 
 
 PRICES = (90, 180, 360, 700, 1400)
@@ -82,14 +85,11 @@ def reward(register, fight, random=None, now=None):
         if not daily or daily["dia"] != today:
             daily = register["diario"] = {"dia":today,"vitorias":0,"recebido":False}
         daily["vitorias"] = min(2,daily["vitorias"]+1)
-        chapter = register.get("capitulo",1)
-        if variant == "comum" and chapter in (1,2):
-            register["capitulo"] = chapter+1
-        elif variant == "dupla" and chapter == 3:
-            register["capitulo"] = 4
         materials["fragmento"] = min(99999, materials.get("fragmento",0)+1)
         materials["mana"] = min(99999, materials.get("mana",0)+1)
-    if register.get("despertar") and rank >= 2:
+    if register.get("migration")==1:
+        summons.mark_echo(register,fight)
+    elif register.get("despertar") and rank >= 2:
         register["eco"] = {"id":fight["id"], "rank":rank}
     return loot
 
@@ -127,6 +127,7 @@ def manage(register, shared, stacks, data, random=None):
         materials[material] -= 1
         register["cristais"] = min(999999, register["cristais"]+SUPPLIES[material]//3)
     elif command == "buy":
+        require(register.get("migration")!=1,"Use o catálogo oficial do mercado.")
         require(len(inventory) < CAPACITY, "Inventário certificado cheio.")
         debit(register, 70)
         inventory.append(issue(0,"mercado"))
@@ -194,11 +195,15 @@ def manage(register, shared, stacks, data, random=None):
                 "É necessária uma Pedra Rúnica e nível suficiente.")
         materials["runa"] -= 1
         register["habilidade"] = level+1
+    elif command in summons.ACTIONS:
+        require(register.get("migration")==1,"Ative a aventura oficial para gerenciar o exército.")
+        summons.manage(register,data,random,world.combat_profile(register))
     elif command == "claimDaily":
         daily = register.get("diario",{})
         require(register.get("migration")==1 and daily.get("dia")==day()
                 and daily.get("vitorias",0)>=2 and not daily.get("recebido"), "Recompensa diária indisponível.")
         daily["recebido"] = True
+        register["creditosSistema"] = min(99999,register.get("creditosSistema",0)+3)
         register["cristais"] = min(999999,register["cristais"]+25)
     elif command == "specialize":
         require(register.get("despertar") and register.get("missoes",{}).get("individual",0) > 0
@@ -210,6 +215,7 @@ def manage(register, shared, stacks, data, random=None):
         require(title in register.get("titulos", []), "Título indisponível.")
         register["titulo"] = title
     elif command == "extract":
+        require(register.get("migration")!=1,"Use o catálogo oficial de ecos.")
         echo = register.get("eco")
         require(echo and echo["id"] == data.get("encounter") and not register.get("vestigio"),
                 "Nenhum eco elegível para extração.")
@@ -219,6 +225,7 @@ def manage(register, shared, stacks, data, random=None):
         if success:
             register["vestigio"] = 1
     elif command == "evolve":
+        require(register.get("migration")!=1,"Use o catálogo oficial de entidades.")
         stage = register.get("vestigio",0)
         require(1 <= stage < 3 and materials.get("essencia",0) >= 3*stage and register["nivel"] >= 4*stage,
                 "O vestígio exige nível e essências certificados.")

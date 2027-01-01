@@ -6,9 +6,12 @@ from random import SystemRandom
 from uuid import uuid4
 
 if __package__:
-    from .registry import GUARDIANS, require
+    from .registry import GUARDIANS, GUILD_CYCLE, crisis, require
+    from . import summons, journey
 else:
-    from registry import GUARDIANS, require
+    from registry import GUARDIANS, GUILD_CYCLE, crisis, require
+    import summons
+    import journey
 
 STEP = 50
 LEASE = 350
@@ -36,10 +39,12 @@ ROUTE_BOSSES = (
     ("Rei Ossário","caveira","esq"), ("O Afogado","zombie","#8fbf7a"),
     ("Chefe Rikk","goblin","#9ccf5a"), ("Gorum","orc","#6f9f5f"),
     ("Alfa Cinzento","wolf","#b0a8a0"), ("Astério","minotaur","#b07a5a"),
-    ("Troll de gelo","troll","#9fd8ff"),
+    ("Troll de gelo","troll","#9fd8ff"), ("Conde Varn","vampire","#e0c0d8"),
+    ("Senhor das brasas","minotaur","#ff6a4a"), ("O Primordial","vampire","#9a6bff"),
 )
-TYPES = {"comum": 0, "vermelha": 2, "dupla": 1, "secreta": 3, "individual": 2}
+TYPES = {"comum": 0, "vermelha": 2, "dupla": 1, "secreta": 3, "individual": 2, "oculta": 0}
 ROUTES = json.loads(Path(__file__).with_name("routes.json").read_text())
+NPCS = json.loads((Path(__file__).resolve().parents[1]/"src"/"companheiros-veyr.json").read_text())
 
 
 def plan(rank, kind, route=None):
@@ -75,11 +80,24 @@ def wave(fight):
     rank, phase = fight["rank"], fight["phase"]
     base = phase * 10
     room = fight.get("room")
+    if fight["type"]=="ruptura":
+        rank = fight["rank"]
+        if phase==1:
+            enemies = [enemy(n+1,"Invasor da Brecha",737+n*47,590,34+rank*12) for n in range(4)]
+            for mob in enemies:
+                mob["tema"] = ["zombie","#788bc6"]
+        else:
+            enemies = [enemy(10,"Arauto da Brecha",823,590,155+34*rank,True),
+                       *[enemy(11+n,"Escolta da Brecha",x,614,40+rank*8) for n,x in enumerate((773,873))]]
+            for mob in enemies:
+                mob["tema"] = ["orc","#bb7363"]
+        fight["enemies"] = enemies
+        return
     if fight["type"] == "treino":
         fight["enemies"] = [enemy(i, name, x, y, 999999) for i, (x,y,name) in
                             enumerate(((483,446,"Boneco de combate"),(732,439,"Alvo de arco"),(596,328,"Foco mágico")),1)]
         return
-    name = GUARDIANS[rank]
+    name = GUARDIANS[rank] if rank<len(GUARDIANS) else ROUTE_BOSSES[rank][0]
     life = 120 + rank*34 + (phase-1)*40
     if room:
         _, bx, by = room["pontos"][-1]
@@ -90,7 +108,7 @@ def wave(fight):
         escorts = room["pontos"][1:3]
         if room.get("chefe"):
             name, species, tint, life, _ = room["chefe"]
-        elif fight["type"] in (*TYPES,"guilda"):
+        elif fight["type"] in (*TYPES,"guilda","testemunha"):
             name, species, tint = ROUTE_BOSSES[rank]
     else:
         bx, by = 600, 440
@@ -102,6 +120,14 @@ def wave(fight):
         boss["tema"] = room["tema"]
     elif room:
         boss["tema"] = [species,tint]
+    variants = {
+        "vermelha":("Varkel, o Carcereiro Rubro","minotaur","#ba8fff"),
+        "individual":("Contraface","vampire","#9e87bf"),
+        "oculta":("Guardião da Capela","caveira","#9ec3b2"),
+        "testemunha":("Neral, o Carcereiro do Fio Partido","vampire","#7ad7cb"),
+    }
+    if room and fight["type"] in variants:
+        boss["nome"],*boss["tema"] = variants[fight["type"]]
     if fight["type"] == "dupla" and phase == 1:
         boss["nome"] = "Sentinela da Primeira Margem"
     enemies = [boss]
@@ -138,7 +164,7 @@ def combat_profile(register):
     return {"hp":hp+gems.count("esmeralda")*7, "mana":mana+gems.count("safira")*4,
             "reach":reach, "cadence":max(290,cadence-agility*(5 if weapon_type=="arco" else 3)),
             "power":power+register["nivel"]*2+build.get("forca",0)*2+gems.count("rubi")*3,
-            "defense":3+build.get("vigor",0)+2*bool(register.get("titulo"))+
+            "defense":3+build.get("vigor",0)+(3 if register.get("titulo")=="Sobrevivente do Limiar" else 2*bool(register.get("titulo")))+
                       sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2,
             "skill":register.get("habilidade",0), "specialty":register.get("especializacao"),
             "arcane": 1+min(.45,spirit*.015), "healing": 1+min(.3,spirit*.01)}
@@ -150,21 +176,41 @@ def start(register, data, now, guild_member=False):
             "Conclua a inscrição e encerre a incursão de Auren antes de entrar.")
     unified = register.get("migration") == 1
     route = data.get("route")
+    breach = crisis(now//1000//GUILD_CYCLE) if kind=="ruptura" and unified else None
+    if kind=="ruptura":
+        require(breach and register["rank"]>=breach["rank"] and register.get("rupturaConcluida")!=breach["id"],
+                "A convocação expirou, já foi concluída ou exige rank C.")
+        rank = breach["rank"]
     expedition = kind in ("expedicao","maritima") and unified
     room = plan(0,kind,route) if expedition and isinstance(route,str) else None
     if expedition:
         require(room and room["rank"] <= register["rank"] and room.get("nivel",1) <= register["nivel"],
                 "Expedição indisponível para o nível ou rank oficial.")
+        if kind=="maritima":
+            require(register.get("convocacoes",{}).get(route),"Apresente a convocação de Odran para esta ilha.")
         rank = room["rank"]
+    witness = (kind=="testemunha" and unified and register["rank"]>=2 and register.get("despertar")
+               and register.get("especializacao") and register.get("testemunhaConvocada")
+               and not register.get("testemunhaLiberta"))
+    if witness:
+        rank = 2
     mandate = kind == "guilda" and unified and guild_member and type(rank) is int and rank == 5 and register["rank"]>=5
     if mandate:
         require(register.get("mandatoDia") != now//DAY, "O mandato de hoje já foi concluído.")
     training = kind == "treino" and unified and type(rank) is int and rank == 0
-    require(training or expedition or mandate or (isinstance(kind,str) and kind in TYPES and type(rank) is int
-            and TYPES[kind] <= rank <= register["rank"] and rank < len(GUARDIANS)),
+    advanced = (unified and kind=="comum" and type(rank) is int and 7<=rank<len(ROUTE_BOSSES)
+                and register["rank"]==6 and register.get("despertar")
+                and (rank==7 or register.get("vitoriasAvancadas",{}).get(str(rank-1),0)>0))
+    hidden = (unified and kind=="oculta" and type(rank) is int and rank==0
+              and register.get("descobertaBosque"))
+    require(training or expedition or mandate or breach or advanced or hidden or witness or (isinstance(kind,str) and kind in TYPES
+            and kind not in ("oculta","testemunha") and type(rank) is int and TYPES[kind]<=rank<=register["rank"] and rank<len(GUARDIANS)),
             "Fenda indisponível para este rank.")
     require(kind not in ("secreta", "individual") or register.get("despertar"),
             "O Segundo Despertar é exigido nesta Fenda.")
+    if unified and kind=="dupla" and register.get("capitulo",1)<4:
+        require(register.get("capitulo",1)==3 and register.get("chavesOficiais",{}).get("dupla",1)>0,
+                "Conclua o Arquivo Impossível para receber a Chave Bifurcada.")
     stats = combat_profile(register)
     hp, mana = stats["hp"], stats["mana"]
     fight = {"id": str(uuid4()), "rank": rank, "type": kind, "phase": 1, "state": "active",
@@ -175,14 +221,23 @@ def start(register, data, now, guild_member=False):
              "stats": stats, "pocoes": register.get("materiais",{}).get("pocao",0), "potions_used": 0,
              "entity": None, "affinity": register.get("vestigio", 0)}
     if unified:
+        if breach:
+            room = ROUTES["ruptura"]
+            fight["crisis"] = breach["id"]
         room = room or plan(rank,kind)
         fight["room"] = room
+        fight["route"] = route if expedition else None
         fight["abilities"] = {
             name: {"cost":cost,"cooldown":cooldown,"level":level,"radius":radius,"multiplier":multiplier,
                    "available":register["nivel"]>=level}
             for name,cost,cooldown,level,radius,multiplier in ABILITIES
         }
         fight["class"] = register["classe"]
+        fight["army"] = summons.profiles(register)
+        fight["activeSummons"] = {}
+        fight["preferredSummon"] = register.get("entidadePreferida")
+        power = stats["power"]*5+stats["defense"]*6+hp*.5
+        fight["summonLimit"] = 1+int(power>=280 and mana>=82)+int(power>=430 and mana>=120)
         fight.update(room["entrada"])
     if training:
         fight["deadline"] = now+30_000
@@ -194,7 +249,60 @@ def start(register, data, now, guild_member=False):
         fight["enemies"] = []
     else:
         wave(fight)
+    if unified:
+        journey.watch(register,fight,now//1000)
+        assign_companions(fight,data,guild_member)
     return fight
+
+
+def assign_companions(fight, data, guild_member):
+    names = data.get("companions",[])
+    require(isinstance(names,list) and len(names)<=4 and all(isinstance(n,str) and n in tuple(NPCS)[:4] for n in names)
+            and len(names)==len(set(names)),"Escolha até quatro companheiros de Veyr.")
+    raid = data.get("formation")=="raid"
+    if raid:
+        require(fight["type"]=="maritima" and guild_member,"A raid marítima exige vínculo com uma guilda.")
+        names = list(NPCS)
+        for mob in fight["enemies"]:
+            hp = round(mob["max"]*1.34)
+            mob.update(vida=hp,max=hp)
+        fight["formation"] = "raid"
+    if names:
+        require(fight["type"] not in ("individual","testemunha","treino"),"Esta rota é individual.")
+        fight["companions"] = [
+            {"id":"npc:"+name,"name":name,"class":NPCS[name]["class"],"role":NPCS[name]["role"],
+             "x":fight["x"],"y":fight["y"],"direction":[0,-1],"next":fight["time"]+500,
+             "looks":{},"life":0,"maxLife":0,"online":True,"state":"active","summons":[]}
+            for name in names
+        ]
+
+
+def tick_companions(fight, now):
+    room = fight["room"]
+    for actor in fight["companions"]:
+        nearby = (m for m in targets(fight) if hypot(m["x"]-fight["x"],m["y"]-fight["y"])<=210)
+        mob = min(nearby,key=lambda m:hypot(m["x"]-actor["x"],m["y"]-actor["y"]),default=None)
+        target = mob or fight
+        x,y = target["x"]-actor["x"],target["y"]-actor["y"]
+        role = actor["role"]
+        if hypot(x,y)>(110 if mob and role in ("Mago","Arqueiro","Curandeiro") else 34):
+            move(actor,x,y,110*STEP/1000,room)
+            actor["direction"] = [x,y]
+            continue
+        if not mob or now<actor["next"] or not clear_path(room,actor["x"],actor["y"],mob["x"],mob["y"]):
+            continue
+        actor["next"] = now+1250
+        actor["event"] = {"seq":now,"action":"attack"}
+        damage = round(fight["stats"]["power"]*(.16 if fight.get("formation")=="raid" else .23))
+        mob["vida"] = max(0,mob["vida"]-max(1,damage))
+        if mob["vida"]==0:
+            fight["count"] += 1
+        if role=="Curandeiro" and fight["vida"]<fight["vidaMax"]*.72 and now>=actor.get("support",0):
+            fight["vida"] = min(fight["vidaMax"],fight["vida"]+round(fight["vidaMax"]*.14))
+            actor["support"] = now+10000
+        if role=="Tanque" and now>=actor.get("support",0):
+            fight["guard"] = max(fight["guard"],now+1150)
+            actor["support"] = now+11000
 
 
 def move(actor, dx, dy, distance, room=None):
@@ -221,7 +329,9 @@ def strike(fight, target, amount):
         fight["damage"] += amount
         fight["contacts"] += 1
         return
-    target["vida"] = max(0, target["vida"]-amount)
+    actual = min(target["vida"],amount)
+    fight["contribution"] = fight.get("contribution",0)+actual
+    target["vida"] -= actual
     if target["vida"] == 0:
         fight["count"] += 1
 
@@ -230,7 +340,7 @@ def targets(fight):
     return [m for m in fight["enemies"] if m["vida"] > 0]
 
 
-def tick(fight, t):
+def tick_actor(fight, t):
     dx, dy, sprint = fight["motion"]
     if t <= fight["until"] and (dx or dy):
         running = sprint and fight["stamina"] >= 1.5
@@ -243,30 +353,48 @@ def tick(fight, t):
     if not running:
         fight["stamina"] = min(100, fight["stamina"]+0.55)
     fight["mana"] = min(fight["manaMax"], fight["mana"]+0.10)
-    if fight["type"] == "treino":
-        return
-    for mob in targets(fight):
+
+
+def tick_enemies(arena, actors, t):
+    room = arena.get("room")
+    for mob in targets(arena):
         if t < mob.get("frozen",0):
             continue
-        x, y = fight["x"]-mob["x"], fight["y"]-mob["y"]
-        distance = hypot(x,y)
         if mob["attack"] and t >= mob["attack"]:
             aim_x, aim_y = mob["aim"]
-            if hypot(fight["x"]-aim_x, fight["y"]-aim_y) <= (72 if mob["chefe"] else 44) and t >= fight["evade"] and clear_path(fight.get("room"),mob["x"],mob["y"],fight["x"],fight["y"]):
-                damage = max(1, (fight.get("room",{}).get("chefe",["",0,0,0,19])[4] if mob["chefe"] else 9)+fight["rank"]*3-fight["stats"]["defense"])
-                fight["vida"] -= max(1, damage//3) if t < fight["guard"] else damage
-                if mob["chefe"] and t >= fight["guard"]:
-                    fight["slow"] = t+650
+            for actor in actors:
+                if (actor["vida"] <= 0 or t < actor["evade"]
+                        or hypot(actor["x"]-aim_x,actor["y"]-aim_y) > (72 if mob["chefe"] else 44)
+                        or not clear_path(room,mob["x"],mob["y"],actor["x"],actor["y"])):
+                    continue
+                base = (room or {}).get("chefe",["",0,0,0,19])[4] if mob["chefe"] else 9
+                damage = max(1,base+arena["rank"]*3-actor["stats"]["defense"])
+                actor["vida"] -= max(1,damage//3) if t < actor["guard"] else damage
+                if mob["chefe"] and t >= actor["guard"]:
+                    actor["slow"] = t+650
             mob["attack"], mob["aim"] = 0, None
-        elif not mob["attack"]:
-            if distance <= (130 if mob["chefe"] else 52) and t >= mob["next"]:
-                charge = 570 if mob["chefe"] else 360
-                if mob["chefe"] and mob["vida"]*2 < mob["max"]:
-                    charge -= 120
-                mob["attack"], mob["next"] = t+charge, t+1200+charge
-                mob["aim"] = [fight["x"], fight["y"]]
-            elif distance > 38:
-                move(mob, x, y, (72 if mob["chefe"] else 88)*STEP/1000, fight.get("room"))
+        if mob["attack"]:
+            continue
+        reachable = (actor for actor in actors if actor["vida"] > 0)
+        target = min(reachable,key=lambda actor:hypot(actor["x"]-mob["x"],actor["y"]-mob["y"]),default=None)
+        if not target:
+            continue
+        x, y = target["x"]-mob["x"], target["y"]-mob["y"]
+        distance = hypot(x,y)
+        if distance <= (130 if mob["chefe"] else 52) and t >= mob["next"]:
+            charge = 570 if mob["chefe"] else 360
+            if mob["chefe"] and mob["vida"]*2 < mob["max"]:
+                charge -= 120
+            mob["attack"], mob["next"] = t+charge, t+1200+charge
+            mob["aim"] = [target["x"],target["y"]]
+        elif distance > 38:
+            move(mob,x,y,(72 if mob["chefe"] else 88)*STEP/1000,room)
+
+
+def tick_summon(fight, t):
+    if "activeSummons" in fight:
+        update_army(fight,t)
+        return
     entity = fight["entity"]
     if entity and t >= entity["until"]:
         fight["entity"] = None
@@ -276,11 +404,88 @@ def tick(fight, t):
         if target:
             strike(fight, target, 8+3*fight["affinity"])
             entity["next"] = t+800
+
+
+def update_army(fight, now):
+    active = fight["activeSummons"]
+    room = fight["room"]
+    for identity, entity in list(active.items()):
+        if now>=entity["until"]:
+            del active[identity]
+            continue
+        if hypot(fight["x"]-entity["x"],fight["y"]-entity["y"])>210:
+            move(entity,fight["x"]-entity["x"],fight["y"]-entity["y"],145*STEP/1000,room)
+            continue
+        target = min((mob for mob in targets(fight)
+                      if hypot(fight["x"]-mob["x"],fight["y"]-mob["y"])<=220
+                      and clear_path(room,entity["x"],entity["y"],mob["x"],mob["y"])),
+                     key=lambda mob:hypot(entity["x"]-mob["x"],entity["y"]-mob["y"]),default=None)
+        if not target:
+            move(entity,fight["x"]-entity["x"],fight["y"]-entity["y"],(105 if hypot(fight["x"]-entity["x"],fight["y"]-entity["y"])>38 else 0)*STEP/1000,room)
+            continue
+        ranged = entity["role"] in ("Mago","Curandeiro","Arqueiro")
+        x,y = target["x"]-entity["x"],target["y"]-entity["y"]
+        if hypot(x,y)>(145 if ranged else 43):
+            move(entity,x,y,(165 if entity["role"]=="Assassino" else 125)*STEP/1000,room)
+            continue
+        if now<entity["next"]:
+            continue
+        entity["next"] = now+900
+        entity["attack"] = now
+        entity["strikes"] += 1
+        bonus = 1.14 if any(other["commander"] for other in active.values() if other is not entity) else 1
+        damage = max(1,round(fight["stats"]["power"]*(entity["power"]+entity["grade"]*.05)*bonus))
+        if entity["role"]=="Assassino" and target["vida"]<target["max"]*.4:
+            damage = round(damage*1.66)
+        strike(fight,target,damage)
+        if entity["role"]=="Tanque" and entity["strikes"]%4==0:
+            fight["guard"] = max(fight["guard"],now+(1700 if entity["tech"]=="guarda" else 1150))
+        if entity["role"]=="Curandeiro" and entity["strikes"]%3==0:
+            fight["vida"] = min(fight["vidaMax"],fight["vida"]+round(fight["vidaMax"]*.16))
+        if entity["tech"] in ("cristal","tormenta") and entity["strikes"]%3==0:
+            for nearby in targets(fight):
+                if hypot(target["x"]-nearby["x"],target["y"]-nearby["y"])<=56 and clear_path(room,target["x"],target["y"],nearby["x"],nearby["y"]):
+                    strike(fight,nearby,max(1,damage//2))
+                    if entity["tech"]=="cristal":
+                        nearby["frozen"] = now+(450 if nearby["chefe"] else 1200)
+
+
+def summon_command(fight, action, target, now):
+    available, active = fight["army"], fight["activeSummons"]
+    if target is not None and (not isinstance(target,str) or target not in available):
+        return
+    if action=="dismiss":
+        entity = target if target else next(iter(active),None)
+        if entity in active:
+            del active[entity]
+        return
+    if fight["type"] in ("individual","testemunha","treino") or len(active)>=fight["summonLimit"]:
+        return
+    def ready(identity):
+        return identity not in active and fight["mana"]>=available[identity]["cost"] and now>=fight["next"].get("summon:"+identity,0)
+    preferred = fight["preferredSummon"]
+    identity = target if target is not None else (preferred if preferred in available and ready(preferred) else next((key for key in available if ready(key)),None))
+    if identity is None or not ready(identity):
+        return
+    profile = available[identity]
+    fight["mana"] -= profile["cost"]
+    fight["next"]["summon:"+identity] = now+36000
+    active[identity] = {**profile,"x":fight["x"],"y":fight["y"],"until":now+12000+2000*profile["grade"],
+                        "next":now+400,"attack":0,"strikes":0}
+
+
+def tick(fight, t):
+    tick_actor(fight,t)
+    if fight["type"] != "treino":
+        tick_enemies(fight,[fight],t)
+        tick_summon(fight,t)
+        if fight.get("companions") and fight["vida"]>0:
+            tick_companions(fight,t)
     if fight["vida"] <= 0:
         fight["state"] = "derrota"
 
 
-def ability(fight, name, now, random):
+def ability(fight, name, now, random, allies=()):
     profile = fight["abilities"][name]
     if not profile["available"] or now < fight["next"].get("contact",0) or fight["mana"] < profile["cost"]:
         return
@@ -316,6 +521,15 @@ def ability(fight, name, now, random):
             fight["vida"] = fight["vidaMax"]
         if classe == "guardiao":
             fight["evade"] = now+10000
+    healed = 0
+    if classe == "clerigo" and name in ("cura","suprema"):
+        for ally in allies:
+            if (0 < ally["vida"] < ally["vidaMax"] and distance(ally) <= 135
+                    and clear_path(fight["room"],fight["x"],fight["y"],ally["x"],ally["y"])):
+                amount = min(ally["vidaMax"]-ally["vida"],round(ally["vidaMax"]*(.32 if name=="cura" else .55)))
+                ally["vida"] += amount
+                healed += amount
+        fight["contribution"] = fight.get("contribution",0)+healed
     hits = []
     if multiplier:
         for mob in mobs:
@@ -335,10 +549,13 @@ def ability(fight, name, now, random):
                       "x":origin["x"],"y":origin["y"],"damage":sum(hit["damage"] for hit in hits)}
 
 
-def command(fight, action, target, now, random):
+def command(fight, action, target, now, random, allies=()):
+    if action in ("summon","dismiss") and "army" in fight:
+        summon_command(fight,action,target,now)
+        return
     if isinstance(action,str) and action in fight.get("abilities",{}):
         if now >= fight["next"].get(action,0):
-            ability(fight,action,now,random)
+            ability(fight,action,now,random,allies)
         return
     if action not in COMMANDS or (action == "skill" and "abilities" in fight) or now < fight["next"].get(action, 0):
         return
@@ -398,6 +615,20 @@ def command(fight, action, target, now, random):
         fight["entity"] = None
 
 
+def intention(actor, data, now):
+    x, y, sprint = data.get("x",0), data.get("y",0), data.get("sprint",False)
+    require(type(x) is int and type(y) is int and abs(x)<=1 and abs(y)<=1 and type(sprint) is bool,
+            "Direção inválida.")
+    actor["motion"], actor["until"] = [x,y,sprint], now+LEASE
+    if x or y:
+        actor["dir"] = [x,y]
+
+
+def next_phase(fight):
+    maximum = {"dupla":2,"ruptura":2,"testemunha":3,"individual":3}.get(fight["type"],1)
+    return fight["phase"]<maximum
+
+
 def advance(fight, data, now, random=None):
     seq = data.get("seq")
     require(type(seq) is int and 1 <= seq <= 2**31-1, "Sequência inválida.")
@@ -421,12 +652,7 @@ def advance(fight, data, now, random=None):
         if now - fight["time"] >= LEASE:
             fight["time"] = start_time
         if fight["state"] == "active":
-            x, y, sprint = data.get("x", 0), data.get("y", 0), data.get("sprint", False)
-            require(type(x) is int and type(y) is int and abs(x) <= 1 and abs(y) <= 1 and type(sprint) is bool,
-                    "Direção inválida.")
-            fight["motion"], fight["until"] = [x,y,sprint], now+LEASE
-            if x or y:
-                fight["dir"] = [x,y]
+            intention(fight,data,now)
             fight["seq"] = seq
             command(fight, data.get("command"), data.get("target"), now, random)
             seal = fight.get("seal")
@@ -435,7 +661,7 @@ def advance(fight, data, now, random=None):
                     fight["seal"] = None
                     wave(fight)
             elif not targets(fight):
-                if fight["type"] == "dupla" and fight["phase"] == 1:
+                if next_phase(fight):
                     fight["phase"] = 2
                     wave(fight)
                 else:
@@ -449,7 +675,9 @@ def describe(fight, now):
                                            "deadline","mana","manaMax","stamina","phase","event","entity")},
             "serverTime": now, "bounds": BOUNDS, "seal": fight.get("seal"),
             "room": fight.get("room"), "loot": fight.get("loot"), "pocoes": fight.get("pocoes",0), "contacts": fight.get("contacts"), "damage": fight.get("damage"),
-            "abilities":fight.get("abilities"),
+            "party":fight.get("companions",[]), "abilities":fight.get("abilities"),"army":fight.get("army"),"containment":fight.get("containment"),
+            "summons":list(fight.get("activeSummons",{}).values()),"summonLimit":fight.get("summonLimit"),
+            "summonCooldowns":{identity:max(0,fight["next"].get("summon:"+identity,0)-now) for identity in fight.get("army",{})},
             "cooldowns": {action:max(0,fight["next"].get(action,0)-now)
                           for action in (*COMMANDS,*fight.get("abilities",{}))},
             "enemies": [{k:v for k,v in m.items() if k != "next"} for m in targets(fight)]}

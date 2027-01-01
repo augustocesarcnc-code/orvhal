@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 from time import time_ns
 from uuid import uuid4
 
-from server import campaign, world
+from server import campaign, journey, summons, world
 
 
 class WorldTransaction(unittest.TestCase):
@@ -196,7 +196,7 @@ class WorldTransaction(unittest.TestCase):
 
     def test_migrated_routes_use_original_arena_and_on_foot_entry(self):
         register = self.official()
-        register.update(migration=1,rank=6,nivel=30,despertar=1)
+        register.update(migration=1,rank=6,nivel=30,despertar=1,convocacoes={"nharok":True,"vortharys":True})
         routes = [({"rank":rank},arena) for rank,arena in enumerate(world.ROUTES["fendas"][:7])]
         routes.extend(({"type":kind,"route":identity},arena)
                       for kind, group in (("expedicao","expedicoes"),("maritima","ilhas"))
@@ -238,6 +238,173 @@ class WorldTransaction(unittest.TestCase):
         with self.assertRaises(ValueError):
             world.start(register,data,self.clock,guild_member=True)
         self.assertEqual(world.start(register,data,self.clock+world.DAY,guild_member=True)["type"],"guilda")
+
+    def test_group_shares_enemies_and_settles_only_participating_slots(self):
+        self.db.execute("INSERT INTO accounts VALUES (3)")
+        self.db.commit()
+        for account in (1,2,3):
+            if account!=1:
+                self.change("save",account=account,character={**self.character,"classe":"arqueiro"})
+            self.change("migrate",account=account)
+
+        def call(action, account=1, expected=200, **kwargs):
+            with self.db:
+                status, result = campaign.mutate_world(
+                    self.db,account,dict(action=action,slot=0,**kwargs),self.clock)
+            self.assertEqual(status,expected,result)
+            return result
+
+        created = call("partyCreate")["party"]
+        token = call("partyInvite")["invite"]
+        call("partyJoin",account=2,code=token)
+        call("partyJoin",account=3,code=token)
+        call("partyStart",account=2,expected=422,rank=0)
+        group = call("partyStart",rank=0)["world"]
+        fight_id = group["id"]
+        call("partyInvite",expected=422)
+        self.change("certified",422,account=2,command="purchase",product="pocao")
+        with self.db:
+            self.db.execute("INSERT INTO accounts VALUES (4)")
+        call("input",account=4,expected=409,encounter=fight_id,seq=1)
+        self.assertEqual(call("resume",account=2)["world"]["id"],fight_id)
+        call("input",account=2,expected=422,encounter=fight_id,seq=1,x=1000)
+        for _ in range(240):
+            if group["state"]!="active":
+                break
+            self.clock += 125
+            for account in (1,2):
+                group = call("resume",account=account)["world"]
+                if group["state"]!="active":
+                    break
+                mob = min(group["enemies"],key=lambda m:(m["x"]-group["x"])**2+(m["y"]-group["y"])**2)
+                dx,dy = mob["x"]-group["x"],mob["y"]-group["y"]
+                step = lambda delta:(1 if delta>0 else -1) if abs(delta)>38 else 0
+                action = "onda" if group["mana"]>=16 and not group["cooldowns"]["onda"] and dx*dx+dy*dy<110**2 else "attack"
+                group = call("input",account=account,encounter=fight_id,seq=group["seq"]+1,
+                             x=step(dx),y=step(dy),command=action)["world"]
+                if group["state"]!="active":
+                    break
+        self.assertEqual(group["state"],"vitória")
+        self.assertEqual(call("input",encounter=fight_id,seq=1)["world"]["state"],"vitória")
+        for account in (1,2,3):
+            record = campaign.snapshot(self.db,account)["characters"][0]["registroOficial"]
+            self.assertEqual(record["cristais"],42 if account<3 else 0)
+            self.assertEqual(record["historico"][0]["resultado"],"vitória" if account<3 else "sem participação")
+        self.assertEqual(call("partyLeave")["party"],None)
+        self.assertEqual(call("partyStatus",account=2)["party"]["id"],created["id"])
+
+    def test_official_army_only_summons_owned_entities_and_enforces_mana_and_limit(self):
+        register = self.official()
+        register.update(migration=1,despertar=1,nivel=30,atributos={"espirito":30,"forca":30},
+                        vestigio=2,creditosSistema=20)
+        self.assertEqual(summons.roster(register)["varkel"]["grade"],2)
+        won = world.start(register,{"rank":0},self.clock)
+        summons.mark_echo(register,won)
+        echo = register["ecosEntidades"]["ossario"]
+        class Draw:
+            def random(self):
+                return 0
+        data = {"command":"extractEntity","entity":"ossario","encounter":echo["encounter"]}
+        summons.manage(register,data,Draw(),world.combat_profile(register))
+        with self.assertRaises(ValueError):
+            summons.manage(register,data,Draw(),world.combat_profile(register))
+        summons.manage(register,{"command":"evolveEntity","entity":"ossario"},Draw(),{})
+        summons.manage(register,{"command":"nameEntity","entity":"ossario","name":"Farol"},Draw(),{})
+        fight = world.start(register,{"rank":0},self.clock)
+        self.assertEqual(fight["summonLimit"],3)
+        mana = fight["mana"]
+        world.command(fight,"summon","gorum",self.clock,None)
+        self.assertEqual(fight["mana"],mana)
+        world.command(fight,"summon","ossario",self.clock,None)
+        world.command(fight,"summon","varkel",self.clock,None)
+        self.assertEqual(fight["mana"],mana-45)
+        self.assertEqual(fight["activeSummons"]["ossario"]["nome"],"Farol")
+        world.command(fight,"dismiss","ossario",self.clock,None)
+        world.command(fight,"summon","ossario",self.clock+100,None)
+        self.assertNotIn("ossario",fight["activeSummons"])
+        self.assertEqual(register["creditosSistema"],16)
+        target = fight["enemies"][0]
+        target.update(x=fight["x"],y=fight["y"]-20)
+        life = target["vida"]
+        world.tick_summon(fight,self.clock+800)
+        self.assertLess(target["vida"],life)
+
+    def test_story_key_and_contracts_advance_from_verified_results(self):
+        register = self.official()
+        register.update(migration=1,rank=1)
+        with self.assertRaises(ValueError):
+            world.start(register,{"rank":1,"type":"dupla"},self.clock)
+        self.change("migrate")
+        self.change("certified",command="acceptContract",contract="solo")
+        for iteration in range(4):
+            self.win()
+            if iteration==1:
+                self.assertEqual(self.official()["chavesOficiais"],{"dupla":1})
+            if iteration==2:
+                self.change("certified",422,command="claimContract",contract="solo")
+        self.change("certified",command="claimContract",contract="solo")
+        self.change("certified",422,command="claimContract",contract="solo")
+        self.assertEqual(self.official()["cristais"],4*42+45)
+        official = self.official()
+        self.assertEqual(official["merito"],5)
+        official["rank"] = 1
+        double = world.start(official,{"rank":1,"type":"dupla"},self.clock)
+        journey.finish(official,double,self.clock//1000)
+        self.assertEqual(official["capitulo"],4)
+        self.assertEqual(official["chavesOficiais"]["dupla"],0)
+
+    def test_raid_npcs_require_guild_and_eligible_maritime_destination(self):
+        register = self.official()
+        register.update(migration=1,rank=4,nivel=29,convocacoes={"nharok":True})
+        args = {"type":"maritima","route":"nharok","formation":"raid"}
+        with self.assertRaises(ValueError):
+            world.start(register,args,self.clock)
+        fight = world.start(register,args,self.clock,guild_member=True)
+        self.assertEqual(len(fight["companions"]),6)
+        self.assertEqual(fight["enemies"][0]["max"],round(740*1.34))
+        with self.assertRaises(ValueError):
+            world.start(register,{"rank":0,"companions":["Rovan","Rovan"]},self.clock)
+
+    def test_high_rank_portals_and_rupture_validate_their_own_unlocks(self):
+        register = self.official()
+        register.update(migration=1,rank=6,nivel=32,despertar=1)
+        with self.assertRaises(ValueError):
+            world.start(register,{"rank":8},self.clock)
+        temple = world.start(register,{"rank":7},self.clock)
+        temple["state"] = "vitória"
+        campaign.settle_world(register,temple,self.clock)
+        self.assertEqual(register["rank"],6)
+        self.assertEqual(register["vitoriasAvancadas"]["7"],1)
+        self.assertEqual(world.start(register,{"rank":8},self.clock)["room"]["arte"],"forja")
+        opened = (self.clock//480000//3*3+2)*480000
+        with self.assertRaises(ValueError):
+            world.start(register,{"type":"ruptura"},opened-1)
+        breach = world.start(register,{"type":"ruptura","rank":0},opened)
+        self.assertEqual((breach["rank"],breach["room"]["arte"],len(breach["enemies"])),(2,"cidade",4))
+        breach["phase"] = 2
+        world.wave(breach)
+        self.assertEqual(breach["enemies"][0]["nome"],"Arauto da Brecha")
+        breach["state"] = "vitória"
+        campaign.settle_world(register,breach,opened)
+        self.assertEqual(register["rupturasContidas"],1)
+        with self.assertRaises(ValueError):
+            world.start(register,{"type":"ruptura"},opened+2)
+
+    def test_presidential_call_validates_island_and_loss_uses_verified_encounter(self):
+        register = self.official()
+        register.update(migration=1,rank=4,nivel=30,xp=150,pontos=3)
+        character = self.character
+        with self.assertRaises(ValueError):
+            world.start(register,{"type":"maritima","route":"nharok"},self.clock)
+        with self.assertRaises(ValueError):
+            journey.manage(register,character,{"command":"authorizeVoyage","island":"vortharys"})
+        journey.manage(register,character,{"command":"authorizeVoyage","island":"nharok"})
+        voyage = world.start(register,{"type":"maritima","route":"nharok"},self.clock)
+        voyage["state"] = "retirada"
+        self.assertEqual(journey.voyage_loss(register,voyage,self.clock//1000),0)
+        voyage["state"] = "derrota"
+        self.assertGreater(journey.voyage_loss(register,voyage,self.clock//1000),0)
+        self.assertEqual(register["nivel"],29)
 
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()

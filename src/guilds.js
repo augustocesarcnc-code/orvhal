@@ -36,7 +36,7 @@ function abaGuilda(d) {
     ]);
     filtro(filtros, "especialidade", "Especialidade", [
       ["", "Todas"],
-      ...ESPECIALIDADES.map((n) => [n, n]),
+      ...ESPECIALIDADES_GUILDA.map((n) => [n, n]),
     ]);
     filtro(filtros, "prestigio", "Reputação exigida", [
       ["", "Qualquer"],
@@ -108,7 +108,6 @@ function abaGuilda(d) {
 }
 export { bonusG, abaGuilda };
 
-const ESPECIALIDADES = ESPECIALIDADES_GUILDA;
 const FILTROS = {};
 const FUNCOES = ["Recruta", "Oficial", "Estrategista"];
 
@@ -140,7 +139,7 @@ function telaFundacao(pai) {
       "",
       el("label", " Especialidade ", setor),
     );
-    for (const perfil of ESPECIALIDADES)
+    for (const perfil of ESPECIALIDADES_GUILDA)
       el("option", perfil, especialidade).value = perfil;
     bt(
       "Fundar guilda",

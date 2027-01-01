@@ -2,8 +2,10 @@
 from datetime import datetime, timezone
 if __package__:
     from .registry import CLASSES, initial, require
+    from .journey import license_for
 else:
     from registry import CLASSES, initial, require
+    from journey import license_for
 
 
 VERSION = 1
@@ -31,6 +33,7 @@ def activate(character, register):
     candidate["classe"] = chosen
     candidate["migration"] = VERSION
     candidate.setdefault("capitulo", 1)
+    license_for(candidate)
     return candidate
 
 
@@ -76,7 +79,8 @@ def project(character, register):
                   pocoes=stash.get("pocao",0), hab={0:register.get("habilidade",0)},
                   gemas={key:stash.get(key,0) for key in ("rubi","safira","esmeralda","topazio")},
                   materiais={key:stash.get(key,0) for key in ("fragmento","mana","essencia","retorno","runa")},
-                  segundoDespertar=register.get("despertar"),
+                  segundoDespertar=register.get("despertar"),registroCacador=register.get("licenca"),
+                  meritoAssociacao=register.get("merito",0),
                   tot={"k":register.get("abates",0), "f":sum(wins), "por":dict(enumerate(wins))},
                   tutorial=5, fendaRubra=False,
                   sistema={"manifesto":register.get("capitulo",1)>=2, "capitulo":register.get("capitulo",1)})

@@ -9,15 +9,14 @@ from time import time
 from random import SystemRandom
 
 if __package__:
-    from .registry import AFFINITIES, FIELD, crisis, ledger
+    from .registry import AFFINITIES, FIELD, GUILD_CYCLE as CYCLE, crisis, ledger
 else:
-    from registry import AFFINITIES, FIELD, crisis, ledger
+    from registry import AFFINITIES, FIELD, GUILD_CYCLE as CYCLE, crisis, ledger
 
 DATA = json.loads((Path(__file__).resolve().parents[1] / "src" / "guildas-dados.json").read_text())
 CANDIDATES = DATA["candidatos"]
 ROLES = DATA["cargos"]
 MAX_FUNDS = 999999
-CYCLE = 480
 
 
 def check(ok, message):
@@ -291,13 +290,20 @@ def mutate_guild(char, data, clock=None, random=None):
             guild["minerais"] = min(MAX_FUNDS,guild["minerais"]+(task["mineral"] if result == "sucesso" else 1))
         if result == "sucesso":
             guild["vitorias"] += 1
-            sistema = char.get("sistema")
-            if isinstance(sistema, dict) and char.get(FIELD, {}).get("despertar") and task["tipo"] == "Resposta emergencial":
-                sistema["sigilos"] = number(sistema.get("sigilos")) + 2
-                if op.get("emergencia"):
-                    if not isinstance(sistema.get("marcas"), dict):
-                        sistema["marcas"] = {}
-                    sistema["marcas"]["testemunha"] = True
+            official = char.get(FIELD,{})
+            if official.get("despertar") and task["tipo"]=="Resposta emergencial":
+                if official.get("migration")==1:
+                    official["creditosSistema"] = min(99999,official.get("creditosSistema",0)+2)
+                    if op.get("emergencia"):
+                        official["testemunhaConvocada"] = True
+                else:
+                    sistema = char.get("sistema")
+                    if isinstance(sistema,dict):
+                        sistema["sigilos"] = number(sistema.get("sigilos"))+2
+                        if op.get("emergencia"):
+                            if not isinstance(sistema.get("marcas"),dict):
+                                sistema["marcas"] = {}
+                            sistema["marcas"]["testemunha"] = True
         guild["reputacao"] = max(0,guild["reputacao"]+({"sucesso":5,"parcial":1,"retirada":-2}[result]))
         for name in op["equipe"]:
             career = guild["carreira"].setdefault(name, {"xp":0,"operações":0,"lealdade":65,"indisponivel":0})

@@ -1,3 +1,10 @@
+import COMPANHEIROS from "./companheiros-veyr.json" with { type: "json" };
+import { aliados } from "./party.js";
+import { ENTIDADES } from "./entidades-catalogo.js";
+import { dissiparEntidade } from "./reliquias.js";
+import { somVFX } from "./audio.js";
+import { entrarComGrupo, pedirGrupo } from "./grupo-oficial.js";
+import { CAB, CORES, PELES } from "./catalogs.js";
 import { modoOficial, projetarOficial } from "./aventura-oficial.js";
 import { ativarAmbiente } from "./ambientes.js";
 import { campanha, contaAtiva, atualizarCampanha, sincronizarCampanha } from "./campaign-account.js";
@@ -44,19 +51,27 @@ async function montar(fenda) {
   sessão = { snap:fenda, recebido:agora, envio:agora, plano:null, espera:null, ultimoEvento:0 };
   Object.assign(runtime, { mundo:fenda, ativo:true, local:"cripta", arteCampo:arte, criptaNova:false,
     campoFenda:null, treino:null, exploracao:null, aba:"", alvo:null, teclas:{}, ms:[], drops:[],
-    efeitos:[], meteoros:[], tremor:0, furia:0, barreira:0, rec:Array(9).fill(0), portalAtual:null });
+    grupoMundo:[], efeitos:[], meteoros:[], tremor:0, furia:0, barreira:0, rec:Array(9).fill(0), portalAtual:null });
   Object.assign(runtime.h,{x:fenda.x,y:fenda.y,vida:fenda.vida,energia:fenda.mana,golpe:0});
   reconciliar(sessão, fenda);
   transicaoPortal(true, fenda.rank, fenda.type);
+  if (fenda.containment && fenda.containment.until>fenda.serverTime)
+    avisar("extraordinario","Protocolo de Contenção · derrote "+fenda.containment.boss+" antes do prazo.");
   menu();
 }
 
-export async function abrirMundo(rank, type, route) {
+export async function abrirMundo(rank, type, route,
+  grupo = !(["treino","individual","testemunha"].includes(type)) && entrarComGrupo(), formation) {
   if (abrindo || runtime.ativo || !contaAtiva()) return;
   abrindo = true;
   try {
     await sincronizarCampanha();
-    const fenda = await pedido({ action:"start", rank, type, route });
+    const fenda = grupo
+      ? (await pedirGrupo("partyStart",{rank,type,route})).world
+      : await pedido({ action:"start",rank,type,route,formation,
+          companions:modoOficial() && !["individual","testemunha","treino"].includes(type) && formation!=="solo"
+            ? aliados.filter(a=>Object.hasOwn(COMPANHEIROS,a.n)).map(a=>a.n) : [] });
+    if (!fenda || fenda.state!=="active") return false;
     await montar(fenda);
     return true;
   } catch (erro) {
@@ -67,18 +82,21 @@ export async function abrirMundo(rank, type, route) {
 }
 
 export async function retomarMundo() {
-  if (!fichaDoMundo()?.classe || runtime.ativo) return;
+  if (!fichaDoMundo()?.classe || runtime.ativo || abrindo) return;
+  abrindo = true;
   try {
     const fenda = await pedido({ action:"resume" });
     if (fenda?.state === "active") await montar(fenda);
   } catch (erro) {
     avisar("interface", erro.message);
+  } finally {
+    abrindo = false;
   }
 }
 
-export function intençãoMundo(action) {
+export function intençãoMundo(action, target) {
   if (!sessão || sessão.snap.state !== "active") return;
-  sessão.plano = action;
+  sessão.plano = {command:action,target};
 }
 
 export function retirarMundo() {
@@ -127,6 +145,29 @@ function reconciliar(atual, resposta) {
     m.preparaMundo = prepara;
     return m;
   });
+  const companheiros = new Map(runtime.grupoMundo.map(e=>[e.id,e]));
+  runtime.grupoMundo = (resposta.party ?? []).filter(p=>p.state!=="retirada").map(p=>{
+    const aliado = companheiros.get(p.id) ?? {
+      id:p.id,n:p.name,x:p.x,y:p.y,aliado:1,golpe:0,ang:0,anda:0,
+      traje:COMPANHEIROS[p.id.startsWith("npc:") ? p.name : ""] && p.id.startsWith("npc:") ?
+        ["corpo","camisa","calca","cabeca",...COMPANHEIROS[p.name].clothes] : camadasCom(slot=>{
+        const modelo = p.looks.gear?.[slot];
+        return modelo || slot==="arma" ? {slot,modelo,armaTipo:armas[p.class],t:0,up:0} : null;
+      },(CAB[p.looks.cab] ?? CAB[0])+(CORES[p.looks.cor] && p.looks.cor ? "|"+CORES[p.looks.cor] : ""),
+      PELES[p.looks.pele] && p.looks.pele ? "|"+PELES[p.looks.pele] : ""),
+    };
+    aliado.anda = Math.hypot(aliado.x-p.x,aliado.y-p.y)>2 ? aliado.anda || .05 : 0;
+    Object.assign(aliado,{ax:p.x,ay:p.y,ang:Math.atan2(p.direction[1],p.direction[0]),
+      vida:p.life,max:p.maxLife,opacidade:p.online && (p.life>0 || p.id.startsWith("npc:")) ? 1 : .42});
+    if (p.event && p.event.seq!==aliado.seq && (p.life>0 || p.id.startsWith("npc:"))) {
+      aliado.seq = p.event.seq;
+      const perfil = MOVIMENTOS[p.event.action==="suprema" ? p.class : p.event.action] ?? GOLPES[armas[p.class]];
+      if (p.event.action==="attack" || p.event.hits)
+        animarCombate(aliado,perfil,()=>{},{classe:p.class,habilidade:Boolean(p.event.hits)});
+    }
+    return aliado;
+  });
+  if (resposta.army) reconciliarExército(resposta);
   const evento = resposta.event;
   if (evento && evento.seq > atual.ultimoEvento) {
     atual.ultimoEvento = evento.seq;
@@ -168,21 +209,53 @@ function reconciliar(atual, resposta) {
   }
 }
 
+function reconciliarExército(resposta) {
+  const própria = resposta.summons.map(e=>({...e,key:"local:"+e.id}));
+  const remota = (resposta.party ?? []).flatMap(p=>p.summons.map(e=>({...e,key:p.id+":"+e.id})));
+  const anteriores = new Map(runtime.invocacoes.map(e=>[e.key,e]));
+  runtime.invocacoes = [...própria,...remota].map(e=>{
+    const ativo = anteriores.get(e.key) ?? {key:e.key,entidade:e.id,n:e.nome,x:e.x,y:e.y,anda:0,golpe:0,ang:0};
+    if (!anteriores.delete(e.key) && e.key.startsWith("local:")) {
+      const perfil = ENTIDADES[e.id];
+      runtime.efeitos.push({tecelagem:[e.x,e.y-10,perfil.cor,false],t:.9});
+      efeitoCombate("pulso",e.x,e.y-10,perfil.raro ? 79 : 56,0,.83);
+      somVFX("pulso",perfil.raro ? 332 : 224,"preparacao");
+    }
+    const dx = e.x-ativo.x, dy = e.y-ativo.y;
+    if (Math.hypot(dx,dy)>2) {
+      ativo.ang = Math.atan2(dy,dx);
+      ativo.anda ||= .05;
+    } else ativo.anda = 0;
+    if (e.attack>0 && ativo.attack!==e.attack) ativo.golpe = .42;
+    Object.assign(ativo,{ax:e.x,ay:e.y,attack:e.attack,n:e.nome,comandante:e.commander,opacidade:.82});
+    return ativo;
+  });
+  for (const anterior of anteriores.values()) dissiparEntidade(anterior);
+}
+
 async function fechar(atual, estado) {
+  const destino = atual.snap.type==="maritima" ? "valdrak" : atual.snap.type==="ruptura" ? "cidade" : "associacao";
+  let capítulo;
   try {
+    const antes = fichaDoMundo()?.capitulo;
     await atualizarCampanha();
     projetarOficial();
-    await ativarAmbiente("associacao");
+    const depois = fichaDoMundo()?.capitulo;
+    if (depois>antes) capítulo = depois;
+    await ativarAmbiente(destino);
   } catch (erro) {
     avisar("interface", erro.message);
   } finally {
     if (sessão !== atual) return;
     sessão = null;
-    Object.assign(runtime,{mundo:null,ativo:false,criptaNova:false,local:"associacao",arteCampo:"associacao",
-      ms:[],drops:[],efeitos:[],alvo:null,teclas:{},aba:modoOficial() ? "" : "avaliacao"});
+    Object.assign(runtime,{mundo:null,ativo:false,criptaNova:false,local:destino,arteCampo:destino,
+      ms:[],grupoMundo:[],drops:[],efeitos:[],alvo:null,teclas:{},aba:modoOficial() ? "" : "avaliacao"});
     novo();
-    Object.assign(runtime.h,{x:600,y:603});
+    Object.assign(runtime.h,{x:destino==="cidade" ? 824 : 600,y:destino==="valdrak" ? 728 : destino==="cidade" ? 675 : 603});
     transicaoPortal(false,atual.snap.rank,atual.snap.type);
+    const mensagem = {2:"A segunda inscrição se abriu. Eu conheço a data do seu próximo retorno.",
+      3:"O Arquivo Impossível registrou a Chave Bifurcada.",4:"Seren encontrou a linha apagada."}[capítulo];
+    if (mensagem) avisar("extraordinario",mensagem);
     avisar("mundo", estado === "vitória" ? (modoOficial() ? "Fenda concluída. Auren recebeu o registro." : "Fenda certificada concluída. Auren recebeu o registro.") : "Fenda encerrada · "+estado);
     menu();
   }
@@ -192,7 +265,7 @@ async function enviar(atual, x, y, sprint) {
   atual.ocupado = true;
   const início = performance.now();
   const comando = atual.plano;
-  const pacote = atual.espera ?? {action:"input", encounter:atual.snap.id, seq:atual.snap.seq+1, x,y,sprint,command:comando};
+  const pacote = atual.espera ?? {action:"input", encounter:atual.snap.id, seq:atual.snap.seq+1, x,y,sprint,...comando};
   if (!atual.espera) atual.plano = null;
   atual.espera = pacote;
   try {
@@ -262,7 +335,14 @@ export function passoMundo(dt) {
   h.dor = Math.max(0,h.dor-dt);
   avancarMovimento(h);
   avancarArte(h,dt,false);
-  if (f.entity) {
+  if (f.army) {
+    for (const a of runtime.invocacoes) {
+      a.x += (a.ax-a.x)*interpolação;
+      a.y += (a.ay-a.y)*interpolação;
+      if (a.anda) a.anda += dt;
+      a.golpe = Math.max(0,a.golpe-dt);
+    }
+  } else if (f.entity) {
     const aliada = runtime.invocacoes[0] ?? { entidade:"varkel", n:f.entity.nome, esc:1.1,
       x:h.x-34, y:h.y+14, ang:h.ang, anda:0, golpe:0 };
     aliada.x += (h.x-34-aliada.x)*interpolação;
@@ -270,6 +350,14 @@ export function passoMundo(dt) {
     aliada.anda = previsão ? aliada.anda+dt : 0;
     runtime.invocacoes = [aliada];
   } else if (runtime.invocacoes.length) runtime.invocacoes = [];
+  for (const a of runtime.grupoMundo) {
+    a.x += (a.ax-a.x)*interpolação;
+    a.y += (a.ay-a.y)*interpolação;
+    if (a.anda) a.anda += dt;
+    a.golpe = Math.max(0,a.golpe-dt);
+    avancarMovimento(a);
+    avancarArte(a,dt,false);
+  }
   for (const m of runtime.ms) {
     m.x += (m.ax-m.x)*interpolação;
     m.y += (m.ay-m.y)*interpolação;

@@ -11,6 +11,7 @@
     {"arte":"forja","salas":[[404,553,796,758],[325,326,891,619],[374,133,822,424]],"obstaculos":[[423,497,480,554]],"entrada":{"x":600,"y":710},"pontos":[["Ponte de Escória",612,626],["Fundição Partido-Ferro",761,463],["Câmara dos Foles",484,350],["Cadinho das Brasas",608,215]]},
     {"arte":"abismo","salas":[[442,550,755,758],[339,314,858,616],[395,132,814,420]],"obstaculos":[[775,467,839,533]],"entrada":{"x":600,"y":710},"pontos":[["Orla do Silêncio",615,620],["Memorial Suspenso",464,481],["Entre as Sombras",732,349],["Horizonte Primordial",601,218]]}
   ],
+  "ruptura": {"arte":"cidade","salas":[[707,514,958,755]],"obstaculos":[],"entrada":{"x":824,"y":675}},
   "treino": {"arte":"treino","salas":[[284,240,916,745]],"obstaculos":[],"entrada":{"x":600,"y":710},"pontos":[["Entrada",600,705],["Esquiva",435,470],["Alvos",757,404],["Arena",600,320]]},
   "cripta": {"arte":"cripta","salas":[[347,205,851,729]],"obstaculos":[],"entrada":{"x":600,"y":685},"pontos":[["Cripta",600,600],["Vigia",485,505],["Vigia",715,505],["Sentinela",600,440]]},
   "expedicoes": {

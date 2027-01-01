@@ -271,7 +271,7 @@ function desenhar(t) {
           ),
           runtime.h,
         ]
-      : [...runtime.ms, ...(runtime.treino || runtime.mundo ? [] : companhia), ...runtime.invocacoes, runtime.h];
+      : [...runtime.ms, ...(runtime.mundo ? runtime.grupoMundo : runtime.treino ? [] : companhia), ...runtime.invocacoes, runtime.h];
   if (s.cfg.part)
     for (const e of runtime.efeitos) {
       if (!e.fantasma) continue;
@@ -318,7 +318,16 @@ function desenhar(t) {
     ctx.fillText(s.nome || "", runtime.h.x, runtime.h.y - 40);
     if (!areaCivil() && !runtime.treino) {
       ctx.fillStyle = "#d9a6ff";
-      for (const a of aliados) ctx.fillText(a.n, a.x, a.y - 40);
+      for (const a of runtime.mundo ? runtime.grupoMundo : aliados) {
+        ctx.fillText(a.n,a.x,a.y-40);
+        if (runtime.mundo && a.max) {
+          ctx.fillStyle = "#243149";
+          ctx.fillRect(a.x-19,a.y-34,38,3);
+          ctx.fillStyle = "#8fc7e1";
+          ctx.fillRect(a.x-19,a.y-34,38*a.vida/a.max,3);
+          ctx.fillStyle = "#d9a6ff";
+        }
+      }
       for (const a of runtime.invocacoes) {
         ctx.fillStyle = ENTIDADES[a.entidade].cor;
         ctx.fillText(a.n, a.x, a.y - 37);

@@ -32,6 +32,8 @@ O bloco abaixo pede esse mesmo caminho. Ele cria uma cópia consistente do SQLit
   nova=$(git rev-parse FETCH_HEAD)
   git cat-file -e "$nova:server/world.py"
   git cat-file -e "$nova:server/migration.py"
+  git cat-file -e "$nova:server/parties.py"
+  git cat-file -e "$nova:server/summons.py"
 
   umask 077
   backup=$(mktemp -d /root/orvhal-era53-XXXXXXXX)
@@ -67,7 +69,7 @@ PY
 )
 ```
 
-Depois da publicação, faça a validação com uma conta de teste. Abra **Auren → Migrar para a aventura unificada**, baixe a cópia anterior e entre na Cripta pelo menu **Fendas**. Recarregue durante a luta, confirme a retomada e confira o registro depois de uma vitória e de uma ação na forja. A ativação é por personagem. A ficha legada fica arquivada e somente os feitos e bens já verificados entram no registro oficial.
+Depois da publicação, faça a validação com uma conta de teste. Abra **Auren → Migrar para a aventura unificada**, baixe a cópia anterior e entre na Cripta pelo menu **Fendas**. Recarregue durante a luta, confirme a retomada e confira o registro depois de uma vitória e de uma ação na forja. A ativação é por personagem. A ficha legada fica arquivada e somente os feitos e bens já verificados entram no registro oficial. Depois, use duas contas de teste para gerar e aceitar um convite, entrar juntas numa Fenda, reconectar e conferir a mesma instância. Confirme no registro que o prêmio foi creditado uma vez aos participantes elegíveis. O grupo, a composição da instância e os recibos ficam no SQLite. Faça a simulação de reinício em homologação antes de levar a atualização ao domínio de produção.
 
 Valide a entrega real de e-mails com um cadastro e uma recuperação em uma caixa controlada por você. A suíte automatizada testa o protocolo e as mensagens em SMTP simulado. O processo de publicação mantém a configuração SMTP da unidade.
 
