@@ -194,6 +194,51 @@ class WorldTransaction(unittest.TestCase):
         self.assertEqual(self.official()["migration"],1)
         self.assertEqual(self.change("migrationArchive")[1]["archive"]["personagemOriginal"]["lv"],99)
 
+    def test_migrated_routes_use_original_arena_and_on_foot_entry(self):
+        register = self.official()
+        register.update(migration=1,rank=6,nivel=30,despertar=1)
+        routes = [({"rank":rank},arena) for rank,arena in enumerate(world.ROUTES["fendas"][:7])]
+        routes.extend(({"type":kind,"route":identity},arena)
+                      for kind, group in (("expedicao","expedicoes"),("maritima","ilhas"))
+                      for identity,arena in world.ROUTES[group].items())
+        for action,arena in routes:
+            with self.subTest(action=action):
+                fight = world.start(register,action,self.clock)
+                self.assertEqual(fight["room"],arena or world.ROUTES["cripta"])
+                self.assertTrue(world.floor(fight["room"],fight["x"],fight["y"]))
+                boss = next(mob for mob in fight["enemies"] if mob["chefe"])
+                self.assertTrue(world.floor(fight["room"],boss["x"],boss["y"]))
+                if "rank" in action:
+                    self.assertEqual(boss["nome"],world.ROUTE_BOSSES[action["rank"]][0])
+
+    def test_official_weapon_and_primary_attributes_change_combat_profile(self):
+        register = self.official()
+        register.update(migration=1,classe="arqueiro")
+        initial = world.combat_profile(register)
+        register.update(atributos={"agil":10},equipado="weapon",
+                        itens=[{"id":"weapon","armaTipo":"arco","tier":1,"up":0}])
+        altered = world.combat_profile(register)
+        self.assertLess(altered["cadence"],initial["cadence"])
+        self.assertGreater(altered["reach"],initial["reach"])
+        self.assertGreater(altered["power"],initial["power"])
+        register.update(classe="mago",atributos={"espirito":10},
+                        itens=[{"id":"weapon","armaTipo":"cajado","tier":1,"up":0}])
+        mage = world.combat_profile(register)
+        self.assertGreater(mage["mana"],altered["mana"])
+        self.assertGreater(mage["arcane"],altered["arcane"])
+
+    def test_guild_mandate_requires_membership_and_unpaid_day(self):
+        register = self.official()
+        register.update(migration=1,rank=5,nivel=20)
+        data = {"type":"guilda","rank":5}
+        with self.assertRaises(ValueError):
+            world.start(register,data,self.clock)
+        self.assertEqual(world.start(register,data,self.clock,guild_member=True)["type"],"guilda")
+        register["mandatoDia"] = self.clock//world.DAY
+        with self.assertRaises(ValueError):
+            world.start(register,data,self.clock,guild_member=True)
+        self.assertEqual(world.start(register,data,self.clock+world.DAY,guild_member=True)["type"],"guilda")
+
     def test_variants_keep_special_rules_in_the_simulation(self):
         register = self.official()
         register.update(rank=3, despertar=self.clock//1000)

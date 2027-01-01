@@ -307,6 +307,8 @@ def mutate_world(conn, account, data, now=None):
                 if ended:
                     if fight["state"] == "vitória" and fight["type"] != "treino":
                         settle(register,fight,now//1000)
+                        if fight["type"] == "guilda":
+                            register["mandatoDia"] = now//world.DAY
                         register["abates"] = register.get("abates",0)+fight["count"]
                         loot = certified_items.reward(register,fight,now=now//1000)
                         if loot:

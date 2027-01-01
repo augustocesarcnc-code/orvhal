@@ -1,4 +1,4 @@
-import { modoOficial } from "./aventura-oficial.js";
+import { fichaOficial, modoOficial } from "./aventura-oficial.js";
 import { abrirMundo } from "./mundo-certificado.js";
 import { contaAtiva } from "./campaign-account.js";
 import { ORDENS, ESPECIALIDADES_GUILDA, apresentarOrdem, critériosIngresso, recebeuProposta, painelEra, solicitarIngresso, fichaSede } from "./guildas-era.js";
@@ -267,7 +267,9 @@ function telaMandato(pai) {
   el("h3", "Selo do Reino Perdido", item);
   if (modoOficial()) {
     el("p","Mandato oficial individual. Requer rank S e vínculo com uma guilda.",item);
-    bt("Iniciar incursão de guilda",()=>void abrirMundo(5,"guilda"),item,meuRank()<5);
+    const concluído = fichaOficial().mandatoDia === Math.floor(Date.now()/86400000);
+    bt(concluído ? "Mandato concluído hoje" : "Iniciar incursão de guilda",
+      ()=>void abrirMundo(5,"guilda"),item,concluído || meuRank()<5);
     return;
   }
   el(

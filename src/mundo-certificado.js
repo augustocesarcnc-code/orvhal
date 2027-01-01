@@ -16,12 +16,12 @@ export const fichaDoMundo = () => campanha()?.characters[slotAtivo()]?.registroO
 const armas = {guerreiro:"espada", arqueiro:"arco", mago:"cajado",
   clerigo:"cajado", guardiao:"maça", assassino:"adaga"};
 export function aparênciaMundo() {
-  if (modoOficial()) return aplicarRefino(camadasCom(usa));
   const ficha = fichaDoMundo();
   const armaTipo = armas[ficha?.classe] ?? "espada";
   const item = ficha?.itens?.find(peça => peça.id === ficha.equipado);
+  const arma = (modoOficial() ? usa("arma") : null) ?? {slot:"arma",armaTipo,t:item?.tier ?? 0,up:item?.up ?? 0};
   return aplicarRefino(camadasCom(slot => slot === "arma" ?
-    {slot,armaTipo,t:item?.tier ?? 0,up:item?.up ?? 0} : usa(slot)));
+    arma : usa(slot)));
 }
 const INTERVALO = 120;
 let sessão, abrindo = false;

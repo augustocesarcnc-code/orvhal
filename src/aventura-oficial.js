@@ -4,6 +4,7 @@ import { s, migrar } from "./save.js";
 import { runtime } from "./runtime.js";
 import { avisar } from "./sistema.js";
 import { menu } from "./interface.js";
+import { atualizarTutorial } from "./tutorial.js";
 
 const personagem = () => campanha()?.characters[slotAtivo()];
 export const fichaOficial = () => personagem()?.registroOficial;
@@ -18,6 +19,7 @@ export function projetarOficial() {
   for (const key of Object.keys(s)) if (!(key in atualizado)) delete s[key];
   Object.assign(s, atualizado);
   runtime.sel = s.bag.find(i => i.id === id) ?? null;
+  atualizarTutorial();
 }
 
 export async function ativarAventuraOficial() {

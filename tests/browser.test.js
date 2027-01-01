@@ -2105,6 +2105,7 @@ test("aviso importante toma o rodapé no celular sem ocultar avisos da Associaç
   });
   await faixa.getByText("Aviso de Valdrak.").waitFor();
   assert.equal(await faixa.getByText("Progresso rotineiro.").count(), 0);
+  assert.ok(await faixa.evaluate(e=>Math.abs(document.querySelector("#barra").getBoundingClientRect().top-e.getBoundingClientRect().bottom)<=16));
 });
 
 test("galeria veste as 36 coleções e mostra as peças do mesmo arsenal do jogo", async () => {
@@ -3018,6 +3019,7 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   await page.getByText("Migrar para a aventura unificada",{exact:true}).click();
   await botao(page,"Ativar aventura oficial").click();
   await page.getByText("Registro oficial de Auren",{exact:true}).waitFor();
+  assert.equal(await page.locator("#tutorial").count(),0);
   await page.keyboard.press("Escape");
   await page.evaluate(async()=> (await import("/src/interface.js")).abrir("portal"));
   await botao(page,"E · Cripta").click();
@@ -3083,5 +3085,35 @@ test("Aventura unificada usa a Fenda do menu e retoma a instância autenticada",
   const estado = await (await page.request.get(url+"/api/campaign")).json();
   assert.equal(estado.characters[0].registroOficial.migration,1);
   assert.equal(estado.characters[0].cristaisMana,0);
+  await page.locator("#topo").getByRole("button",{name:"Fendas",exact:true}).click();
+  await botao(page,"E · Cripta").click();
+  await page.waitForFunction(lerMundo);
+  await page.keyboard.down("w");
+  try {
+    await page.waitForFunction(async()=> (await import("/src/runtime.js")).runtime.mundo.y<590);
+  } finally {
+    await page.keyboard.up("w");
+  }
+  const limite = Date.now()+24000;
+  let combate = await page.evaluate(lerMundo);
+  while (combate?.state==="active" && Date.now()<limite) {
+    await page.keyboard.press(combate.cooldowns.onda>0 || combate.mana<16 ? "1" : "3");
+    await new Promise(resolve=>setTimeout(resolve,200));
+    combate = await page.evaluate(lerMundo);
+  }
+  assert.equal(combate?.state,"vitória");
+  assert.equal(combate.loot.item.up,0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("e");
+  await page.waitForFunction(async()=> !(await import("/src/runtime.js")).runtime.mundo);
+  const final = await (await page.request.get(url+"/api/campaign")).json();
+  assert.equal(final.characters[0].cristaisMana,42);
+  assert.equal(final.characters[0].bag[0].id,combate.loot.item.id);
+  await botao(page,"Forja").click();
+  await botao(page,"Aprimorar por 24 Cristais").click();
+  await botao(page,"Aprimorar por 33 Cristais").waitFor();
+  const aprimorado = await (await page.request.get(url+"/api/campaign")).json();
+  assert.equal(aprimorado.characters[0].cristaisMana,18);
+  assert.equal(aprimorado.characters[0].bag[0].up,1);
   assert.deepEqual(errors,[]);
 });

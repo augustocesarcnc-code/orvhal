@@ -13,6 +13,7 @@ else:
 STEP = 50
 LEASE = 350
 DURATION = 360_000
+DAY = 86_400_000
 BOUNDS = (347, 851, 205, 729)
 COMMANDS = ("attack", "skill", "guard", "dash", "summon", "dismiss", "potion")
 ABILITIES = (
@@ -26,6 +27,17 @@ PROFILES = {
     "guerreiro": (96, 450, 23), "arqueiro": (235, 620, 21), "mago": (205, 650, 20),
     "clerigo": (150, 570, 20), "guardiao": (91, 510, 22), "assassino": (78, 370, 22),
 }
+WEAPONS = {
+    "espada": (101,445,0), "montante": (123,680,8), "machado": (116,620,6),
+    "lanca": (159,495,2), "maça": (95,600,5), "adaga": (77,345,0),
+    "arco": (244,625,0), "cajado": (210,590,0),
+}
+ROUTE_BOSSES = (
+    ("Rei Ossário","caveira","esq"), ("O Afogado","zombie","#8fbf7a"),
+    ("Chefe Rikk","goblin","#9ccf5a"), ("Gorum","orc","#6f9f5f"),
+    ("Alfa Cinzento","wolf","#b0a8a0"), ("Astério","minotaur","#b07a5a"),
+    ("Troll de gelo","troll","#9fd8ff"),
+)
 TYPES = {"comum": 0, "vermelha": 2, "dupla": 1, "secreta": 3, "individual": 2}
 ROUTES = json.loads(Path(__file__).with_name("routes.json").read_text())
 
@@ -78,6 +90,8 @@ def wave(fight):
         escorts = room["pontos"][1:3]
         if room.get("chefe"):
             name, species, tint, life, _ = room["chefe"]
+        elif fight["type"] in (*TYPES,"guilda"):
+            name, species, tint = ROUTE_BOSSES[rank]
     else:
         bx, by = 600, 440
         escorts = [("Vigia da Cripta",485,505),("Vigia da Cripta",715,505)]
@@ -86,6 +100,8 @@ def wave(fight):
         boss["tema"] = [species,tint]
     elif room and room.get("tema"):
         boss["tema"] = room["tema"]
+    elif room:
+        boss["tema"] = [species,tint]
     if fight["type"] == "dupla" and phase == 1:
         boss["nome"] = "Sentinela da Primeira Margem"
     enemies = [boss]
@@ -107,14 +123,25 @@ def combat_profile(register):
     hp = 132 + register["nivel"]*6 + build.get("vigor", 0)*8
     mana = 36 + (12 if register.get("despertar") else 0) + build.get("espirito", 0)*3
     reach, cadence, power = PROFILES[register["classe"]]
+    agility, spirit = build.get("agil",0), build.get("espirito",0)
+    unified = register.get("migration") == 1
+    weapon_type = weapon.get("armaTipo") if weapon and unified else None
     if weapon:
         power += weapon["tier"]*4 + weapon["up"]*2
+    if weapon_type in WEAPONS:
+        reach, cadence, bonus = WEAPONS[weapon_type]
+        power += bonus
+        if weapon_type == "cajado":
+            mana += 6+weapon["tier"]*4
+    if unified and register["classe"] == "arqueiro":
+        power += agility//2
     return {"hp":hp+gems.count("esmeralda")*7, "mana":mana+gems.count("safira")*4,
-            "reach":reach, "cadence":max(290,cadence-build.get("agil",0)*3),
+            "reach":reach, "cadence":max(290,cadence-agility*(5 if weapon_type=="arco" else 3)),
             "power":power+register["nivel"]*2+build.get("forca",0)*2+gems.count("rubi")*3,
             "defense":3+build.get("vigor",0)+2*bool(register.get("titulo"))+
                       sum(2+item["tier"]+item["up"] for item in gear)+gems.count("topazio")*2,
-            "skill":register.get("habilidade",0), "specialty":register.get("especializacao")}
+            "skill":register.get("habilidade",0), "specialty":register.get("especializacao"),
+            "arcane": 1+min(.45,spirit*.015), "healing": 1+min(.3,spirit*.01)}
 
 
 def start(register, data, now, guild_member=False):
@@ -130,6 +157,8 @@ def start(register, data, now, guild_member=False):
                 "Expedição indisponível para o nível ou rank oficial.")
         rank = room["rank"]
     mandate = kind == "guilda" and unified and guild_member and type(rank) is int and rank == 5 and register["rank"]>=5
+    if mandate:
+        require(register.get("mandatoDia") != now//DAY, "O mandato de hoje já foi concluído.")
     training = kind == "treino" and unified and type(rank) is int and rank == 0
     require(training or expedition or mandate or (isinstance(kind,str) and kind in TYPES and type(rank) is int
             and TYPES[kind] <= rank <= register["rank"] and rank < len(GUARDIANS)),
@@ -275,7 +304,8 @@ def ability(fight, name, now, random):
     elif name == "meteoro":
         origin = nearest
     elif name == "cura":
-        fight["vida"] = min(fight["vidaMax"],fight["vida"]+round(fight["vidaMax"]*(.5 if classe=="clerigo" else .35)))
+        fraction = .5*stats.get("healing",1) if classe=="clerigo" else .35
+        fight["vida"] = min(fight["vidaMax"],fight["vida"]+round(fight["vidaMax"]*fraction))
     elif name == "barreira":
         fight["evade"] = now+(7000 if classe=="guardiao" else 5000)
     elif name == "furia":
@@ -295,7 +325,7 @@ def ability(fight, name, now, random):
             power = stats["power"] * multiplier * (1+.15*stats["skill"])
             power *= (1.5 if fight.get("fury",0)>now else 1)*(1.5 if critical else 1)
             if classe == "mago":
-                power *= 1.35
+                power *= 1.35*stats.get("arcane",1)
             damage = round(power)
             strike(fight,mob,damage)
             hits.append({"id":mob["id"],"x":mob["x"],"y":mob["y"],"damage":damage,"critical":critical})
